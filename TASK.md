@@ -47,15 +47,6 @@ Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The
 
 ## High Priority Tasks
 
-- [ ] **ACLI-004 — Implement CLI help command**
-  - **Goal:** Users can discover ACLI and its commands through `acli --help` and command-level help.
-  - **Depends on:** ACLI-003.
-  - **Acceptance criteria:**
-    - `acli --help` (and the short help option if supported) prints usage, description, and available commands/options, and exits with the success code.
-    - Each registered command exposes its own help output.
-    - Automated CLI tests cover help output for the root command and at least one subcommand.
-    - Tests are executed via the Gradle Wrapper and recorded as evidence (not just configured).
-
 - [ ] **ACLI-005 — Implement version command**
   - **Goal:** Users can query the ACLI version with `acli --version`.
   - **Depends on:** ACLI-003.
@@ -147,6 +138,14 @@ None.
 - [x] **ACLI-002 — Configure Gradle Wrapper**
   - **Evidence:** `gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties` (`distributionUrl` for `gradle-9.3.0-bin.zip`). `gradlew.bat --version` reported Gradle `9.3.0` on 2026-12-21.
   - **Note:** Wrapper verification was performed on Windows. The Unix `gradlew` script is present but was not exercised in the recorded verification.
+
+- [x] **ACLI-004 — Implement CLI help command**
+  - Root and short help options verified.
+  - Doctor subcommand help verified.
+  - Three automated CLI tests passing.
+  - Evidence:
+    - `.\gradlew.bat test --console=plain`
+    - `.\gradlew.bat build --console=plain`
 
 - [x] **ACLI-008 — Establish initial engineering documentation**
   - **Evidence:** Initial documentation baseline created: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `TASK.md`, and the `docs/` tree (`docs/project.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/requirements.md`, `docs/development/setup.md`, `docs/development/coding-standards.md`, `docs/development/testing.md`, `docs/development/build-system.md`, `docs/decisions/ADR-001-cli-technology.md`, `docs/decisions/ADR-002-project-architecture.md`, `docs/decisions/ADR-003-code-generation.md`, `docs/specifications/cli-commands.md`, `docs/specifications/project-configuration.md`, `docs/specifications/android-support.md`).
