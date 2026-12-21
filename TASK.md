@@ -11,7 +11,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 - A task may be checked `[x]` **only when its acceptance criteria are met and evidence is recorded** (files, commands run, observed results). Partial work stays `[ ]` with a note in "In Progress".
 - IDs are permanent and unique (`ACLI-001`, `ACLI-002`, ...). Do not renumber completed tasks.
 - Completed tasks are preserved as history; do not delete them.
-- Proposed or planned libraries (Clikt, Mordant, kotlinx.serialization, YAML, KotlinPoet, Mustache) are not approved dependencies until the relevant approval task accepts the choice and a task adds them with justification (for the CLI stack, ACLI-014 reviews ADR-001 before ACLI-003).
+- Clikt and Mordant are approved by [ADR-001](docs/decisions/ADR-001-cli-technology.md) (ACLI-014, Accepted) but must not be added to the build until ACLI-003. Remaining proposed libraries (kotlinx.serialization, YAML, KotlinPoet, Mustache, per [ADR-003](docs/decisions/ADR-003-code-generation.md), still Proposed) remain unapproved until their decision is accepted and a task adds them with justification.
 
 ## Project Status
 
@@ -23,7 +23,8 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | Usable as a CLI? | No — no ACLI commands exist |
 | Build | Gradle build succeeds via wrapper (`gradlew.bat build`, `:test NO-SOURCE`) |
 | Tests | **Zero tests**; test task is `NO-SOURCE` |
-| CLI runtime | Not bootstrapped (`Main.kt` is the default Kotlin template; no Clikt/Mordant; no `application` plugin) |
+| CLI technology | Accepted ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt 5.2.1 + Mordant 3.1.1; not yet added to the build |
+| CLI runtime | Not bootstrapped (`Main.kt` is the default Kotlin template; CLI dependencies not yet added; no `application` plugin) |
 | CI | Not configured (no `.github/` workflows) |
 | License | No `LICENSE` file exists yet |
 | Documentation baseline | Established (this documentation set) |
@@ -45,23 +46,13 @@ Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The
 
 ## High Priority Tasks
 
-- [ ] **ACLI-014 — Review and accept the CLI technology decision (ADR-001)**
-  - **Goal:** Resolve the Proposed status of [ADR-001](docs/decisions/ADR-001-cli-technology.md) so CLI runtime work can proceed on an approved dependency set.
-  - **Depends on:** Nothing; decision task.
-  - **Scope hints:** Review the ADR in the context of the planned command surface and Kotlin/JVM foundation; record the final CLI dependency list (Clikt, Mordant, and any related libraries). This is a review/decision task only.
-  - **Acceptance criteria:**
-    - ADR-001 is reviewed and its status is updated to Accepted or superseded (or explicitly rejected with the alternative decision recorded).
-    - The final decision on Clikt, Mordant, and the CLI dependency list is recorded, including exact coordinates and versions if decided.
-    - No dependencies are added by this task.
-    - Related docs (including this tracker, README status, and build-system docs) reflect the decision.
-
 - [ ] **ACLI-003 — Bootstrap CLI runtime and entry point**
   - **Goal:** Replace the template entry point with a real ACLI CLI runtime built on the approved CLI stack.
-  - **Depends on:** ACLI-014 (ADR-001 review and approval of the CLI runtime dependency list — Clikt, Mordant, and any related additions). Coordinate with ACLI-007 on command/application boundaries and with ACLI-010 if the version catalog exists by then.
-  - **Scope hints:** Apply the Gradle `application` plugin and configure the ACLI main class; add approved CLI dependencies; create the `acli` root command wired to a Mordant terminal; remove or replace the template `Main.kt` behavior. Do not add Android Gradle Plugin or engine features here.
+  - **Depends on:** ACLI-014 (completed; ADR-001 Accepted with approved stack Clikt 5.2.1 + Mordant 3.1.1). Coordinate with ACLI-007 on command/application boundaries and with ACLI-010 if the version catalog exists by then.
+  - **Scope hints:** Apply the Gradle `application` plugin and configure the ACLI main class; add the approved CLI dependencies (Clikt 5.2.1 and Mordant 3.1.1) and verify Kotlin/stdlib compatibility as noted in ADR-001; create the `acli` root command wired to a Mordant terminal; remove or replace the template `Main.kt` behavior. Do not add Android Gradle Plugin or engine features here.
   - **Acceptance criteria:**
     - `application` plugin and main class are configured so the CLI entry point can be launched through Gradle/distribution tasks.
-    - Approved CLI dependencies are declared in the build (with justification in the task notes or commit).
+    - Approved CLI dependencies (`com.github.ajalt.clikt:clikt:5.2.1` and `com.github.ajalt.mordant:mordant:3.1.1`) are declared in the build with justification in the task notes, and the resolved `kotlin-stdlib` version is recorded per the ADR-001 compatibility note.
     - The root `acli` command exists with a placeholder behavior if no subcommands are ready; no template "Hello, Kotlin!" output remains as the entry point.
     - `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) succeeds, with the command and outcome recorded as evidence.
     - `README.md` and relevant docs no longer describe the entry point as a template only; verification notes are added here.
@@ -109,7 +100,7 @@ Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The
   - **Goal:** Consistent, safe terminal output for humans, scripts, and diagnostics.
   - **Acceptance criteria:**
     - Conventions distinguish primary command output from diagnostics and errors (stdout vs. stderr) and describe verbosity levels.
-    - Mordant-based terminal styling (per ADR-001, once accepted), with plain/non-interactive output behavior defined for CI and piped output.
+    - Mordant-based terminal styling (per ADR-001, Accepted), with plain/non-interactive output behavior defined for CI and piped output.
     - Rules prohibit printing secrets and sensitive environment values in logs and errors.
     - Documented in [docs/development/coding-standards.md](docs/development/coding-standards.md) and/or [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md).
   - **Note:** Can be defined in parallel with ACLI-003; implementation follows once the CLI runtime exists.
@@ -171,17 +162,20 @@ None.
   - **Evidence:** Initial documentation baseline created: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `TASK.md`, and the `docs/` tree (`docs/project.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/requirements.md`, `docs/development/setup.md`, `docs/development/coding-standards.md`, `docs/development/testing.md`, `docs/development/build-system.md`, `docs/decisions/ADR-001-cli-technology.md`, `docs/decisions/ADR-002-project-architecture.md`, `docs/decisions/ADR-003-code-generation.md`, `docs/specifications/cli-commands.md`, `docs/specifications/project-configuration.md`, `docs/specifications/android-support.md`).
   - **Note:** Documentation-only change; no source, build, or configuration files were modified. Status claims reflect the verified repository state; proposed designs are labeled as such.
 
+- [x] **ACLI-014 — Review and accept the CLI technology decision (ADR-001)**
+  - **Evidence:** [ADR-001](docs/decisions/ADR-001-cli-technology.md) status updated to **Accepted** (2026-12-21). Approved CLI dependency list recorded: `com.github.ajalt.clikt:clikt:5.2.1` and `com.github.ajalt.mordant:mordant:3.1.1` (both Apache-2.0; scope `implementation` once added; Mordant declared explicitly; versions verified against Maven Central on 2026-12-21). Excluded options recorded (`clikt-core` alone, `clikt-markdown`, `mordant-coroutines`, `mordant-markdown`, `mordant-jvm-*`, `clikt-test`). Related docs updated: `README.md`, `AGENTS.md`, `docs/project.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/development/build-system.md`, `docs/development/coding-standards.md`, `docs/specifications/cli-commands.md`.
+  - **Note:** Documentation-only decision task; no dependencies were added and no Gradle, source, or configuration files were changed. Follow-up for ACLI-003: add Clikt 5.2.1 + Mordant 3.1.1, verify compilation/resolution, and record the resolved `kotlin-stdlib` version (Clikt 5.2.1 declares 2.4.21; project Kotlin plugin is 2.4.10).
+
 ## Blocked Tasks
 
-- **ACLI-003 — Bootstrap CLI runtime and entry point** is blocked by **ACLI-014** (ADR-001 is still Proposed; CLI dependencies are not approved yet). ACLI-004 and ACLI-005 depend on ACLI-003 and have not started.
+None. `ACLI-014` is complete, so `ACLI-003` is now unblocked.
 
 Known dependencies between tasks:
 
-- ACLI-003 depends on ACLI-014 (review and acceptance of ADR-001 and the CLI dependency list).
+- ACLI-003 depended on ACLI-014 (completed; ADR-001 Accepted).
 - ACLI-004 and ACLI-005 depend on ACLI-003 (CLI runtime must exist first) and have not started.
 - ACLI-011 depends on ACLI-006 to verify meaningful test execution in CI (CI can be scaffolded earlier, but it only proves the build until tests exist).
 - ACLI-010 is independent but should land before additional libraries are added.
-- ACLI-014 is a decision task with no task dependencies; it can proceed immediately.
 - ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 can proceed in parallel where they do not require the CLI runtime.
 
 ## Next Milestones

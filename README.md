@@ -44,8 +44,8 @@ All capabilities below are **Planned** unless marked otherwise. None is implemen
 | --- | --- | --- |
 | Language / platform | Kotlin/JVM (Kotlin JVM plugin `2.4.10`, JVM toolchain 21) | **Implemented** |
 | Build | Gradle Kotlin DSL with Gradle Wrapper `9.3.0` | **Implemented** |
-| CLI framework | Clikt ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Proposed** |
-| Terminal output | Mordant ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Proposed** |
+| CLI framework | Clikt `5.2.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Planned** (accepted, not yet added) |
+| Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Planned** (accepted, not yet added) |
 | Serialization | kotlinx.serialization ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Configuration format | YAML ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Kotlin code generation | KotlinPoet ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
@@ -64,7 +64,7 @@ ACLI is at the very beginning of **Phase 1 — Foundation**. The verified state 
 | Default entry point | **Implemented** | `src/main/kotlin/Main.kt` is the default Kotlin template (`package org.example`) only; it is **not** an ACLI CLI |
 | Gradle build | **Implemented** | `gradlew.bat build --console=plain` succeeds; `:test NO-SOURCE` because no test sources exist |
 | Automated tests | **Planned** | `testImplementation(kotlin("test"))` and `useJUnitPlatform()` are configured, but there are zero tests |
-| CLI dependencies and commands | **Planned** | No Clikt, Mordant, `application` plugin, or ACLI commands yet; CLI library choices are **Proposed** in [ADR-001](docs/decisions/ADR-001-cli-technology.md) |
+| CLI dependencies and commands | **Planned** | No Clikt, Mordant, `application` plugin, or ACLI commands yet; Clikt `5.2.1` and Mordant `3.1.1` are **Accepted** in [ADR-001](docs/decisions/ADR-001-cli-technology.md) (not yet added) |
 | Engineering documentation | **Implemented** | This documentation baseline (see [Documentation](#documentation)) |
 | CI and releases | **Planned** | No `.github/` workflows and no releases; no `LICENSE` file exists yet (see [License](#license)) |
 | Target architecture | **Proposed** | See [docs/architecture.md](docs/architecture.md) and [ADR-002](docs/decisions/ADR-002-project-architecture.md) |
@@ -119,7 +119,7 @@ In short: keep changes focused, add tests for behavior, run the wrapper build be
 | [docs/development/coding-standards.md](docs/development/coding-standards.md) | Kotlin, Java, error handling, logging, and documentation conventions |
 | [docs/development/testing.md](docs/development/testing.md) | Testing strategy and current test state |
 | [docs/development/build-system.md](docs/development/build-system.md) | Gradle, wrapper, dependency, and module conventions |
-| [docs/decisions/ADR-001-cli-technology.md](docs/decisions/ADR-001-cli-technology.md) | Proposed CLI technology: Kotlin/JVM + Clikt + Mordant |
+| [docs/decisions/ADR-001-cli-technology.md](docs/decisions/ADR-001-cli-technology.md) | Accepted CLI technology: Kotlin/JVM + Clikt `5.2.1` + Mordant `3.1.1` |
 | [docs/decisions/ADR-002-project-architecture.md](docs/decisions/ADR-002-project-architecture.md) | Proposed project architecture and dependency direction |
 | [docs/decisions/ADR-003-code-generation.md](docs/decisions/ADR-003-code-generation.md) | Proposed code and template generation approach |
 | [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md) | Proposed CLI command surface and behavior |

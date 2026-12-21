@@ -71,7 +71,8 @@ When a version catalog is adopted, plugin versions should come from the catalog'
 ## Dependency declaration
 
 - Current dependencies: only `testImplementation(kotlin("test"))` from Maven Central.
-- **Proposed** ACLI libraries (pending [ADR-001](../decisions/ADR-001-cli-technology.md) / [ADR-003](../decisions/ADR-003-code-generation.md) acceptance) — **not yet added, and exact coordinates/versions are not yet chosen**: Clikt, Mordant, kotlinx.serialization, a YAML library (not yet chosen), KotlinPoet, and Mustache.
+- **Approved (not yet added):** Clikt `5.2.1` (`com.github.ajalt.clikt:clikt:5.2.1`) and Mordant `3.1.1` (`com.github.ajalt.mordant:mordant:3.1.1`), accepted in [ADR-001](../decisions/ADR-001-cli-technology.md) (`ACLI-014`) for addition in `ACLI-003`.
+- **Proposed** ACLI libraries (pending [ADR-003](../decisions/ADR-003-code-generation.md) acceptance) — **not yet added, and exact coordinates/versions are not yet chosen**: kotlinx.serialization, a YAML library (not yet chosen), KotlinPoet, and Mustache.
 - **Planned** test suites: JUnit 5 / Kotlin Test (the test task and `kotlin("test")` are configured, but no test suite exists).
 - Add a dependency only when a task needs it and the choice is approved/justified (see [ADR-001](../decisions/ADR-001-cli-technology.md) and [ADR-003](../decisions/ADR-003-code-generation.md)).
 - Prefer stable releases; avoid dynamic versions (`+`, `latest.release`), snapshots, and unmaintained libraries. Check license compatibility before adoption.
