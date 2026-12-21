@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "verification-before-completion",
+    "owner":  "obra",
+    "repo":  "superpowers",
+    "path":  "skills/verification-before-completion",
+    "branch":  "main",
+    "sha":  "a4cb0b69aaefeab540947a7f1642bdaad810e37a",
+    "source":  "manual"
+}

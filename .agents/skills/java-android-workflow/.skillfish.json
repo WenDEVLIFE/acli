@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "java-android-workflow",
+    "owner":  "gaelic-ghost",
+    "repo":  "socket",
+    "path":  "plugins/android-dev-skills/skills/java-android-workflow",
+    "branch":  "main",
+    "sha":  "51c2e7670177aad538f8f73c1851ccc5eecb94c6",
+    "source":  "manual"
+}

@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "testing-lint-workflow",
+    "owner":  "gaelic-ghost",
+    "repo":  "socket",
+    "path":  "plugins/android-dev-skills/skills/testing-lint-workflow",
+    "branch":  "main",
+    "sha":  "85212a3b6edf9e717759f8b87ac815a99fe2a6f1",
+    "source":  "manual"
+}

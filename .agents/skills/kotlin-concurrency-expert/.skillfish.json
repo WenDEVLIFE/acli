@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "kotlin-concurrency-expert",
+    "owner":  "new-silvermoon",
+    "repo":  "awesome-android-agent-skills",
+    "path":  ".github/skills/concurrency_and_networking/kotlin-concurrency-expert",
+    "branch":  "main",
+    "sha":  "5c493e24cc99bb3721df294cff355aee800a8bc1",
+    "source":  "manual"
+}

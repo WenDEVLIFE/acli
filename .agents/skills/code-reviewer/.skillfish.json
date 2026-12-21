@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "code-reviewer",
+    "owner":  "mamamou",
+    "repo":  "ai-coding-skills",
+    "path":  "skills/code-reviewer",
+    "branch":  "main",
+    "sha":  "d2773fc8023427e480ff5def27999790c6ef1f24",
+    "source":  "manual"
+}

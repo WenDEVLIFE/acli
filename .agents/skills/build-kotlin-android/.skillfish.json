@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "build-kotlin-android",
+    "owner":  "gaelic-ghost",
+    "repo":  "socket",
+    "path":  "plugins/android-dev-skills/skills/build-kotlin-android",
+    "branch":  "main",
+    "sha":  "31c33a020668436fb1644616ee04a015433306b4",
+    "source":  "manual"
+}

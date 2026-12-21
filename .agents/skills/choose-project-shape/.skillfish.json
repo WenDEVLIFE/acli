@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "choose-project-shape",
+    "owner":  "gaelic-ghost",
+    "repo":  "socket",
+    "path":  "plugins/android-dev-skills/skills/choose-project-shape",
+    "branch":  "main",
+    "sha":  "f626826e5ab7b8c5721f03e0c8179b555ffd2bf4",
+    "source":  "manual"
+}

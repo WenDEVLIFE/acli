@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "gradle-wrapper-upgrade",
+    "owner":  "gradle",
+    "repo":  "gradle-skills",
+    "path":  "skills/gradle-wrapper-upgrade",
+    "branch":  "main",
+    "sha":  "c9262c946301ae1ac1c7d02bdaaa6a5662d77d32",
+    "source":  "manual"
+}

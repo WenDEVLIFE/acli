@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "test-driven-development",
+    "owner":  "obra",
+    "repo":  "superpowers",
+    "path":  "skills/test-driven-development",
+    "branch":  "main",
+    "sha":  "847144cf0824095922c0d4875648b9fa74877e1a",
+    "source":  "manual"
+}

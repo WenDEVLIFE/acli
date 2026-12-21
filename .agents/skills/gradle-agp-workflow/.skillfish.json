@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "name": "gradle-agp-workflow",
+  "owner": "gaelic-ghost",
+  "repo": "socket",
+  "path": "plugins/android-dev-skills/skills/gradle-agp-workflow",
+  "branch": "main",
+  "sha": "203e6234bd63d25a7e0aa2ea1fdf5083e8beab04",
+  "source": "manual"
+}

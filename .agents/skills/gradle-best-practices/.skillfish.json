@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "gradle-best-practices",
+    "owner":  "gradle",
+    "repo":  "gradle-skills",
+    "path":  "skills/gradle-best-practices",
+    "branch":  "main",
+    "sha":  "363e6683a4934a0197943e9c37b44258deb7a89d",
+    "source":  "manual"
+}

@@ -1,0 +1,10 @@
+{
+    "version":  2,
+    "name":  "requesting-code-review",
+    "owner":  "obra",
+    "repo":  "superpowers",
+    "path":  "skills/requesting-code-review",
+    "branch":  "main",
+    "sha":  "b2a4b3c5b773e5b342afcdeb024e731a63bf063b",
+    "source":  "manual"
+}
