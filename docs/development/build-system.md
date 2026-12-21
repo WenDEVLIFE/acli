@@ -12,7 +12,7 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }` |
 | Test task | **Implemented** | Test task and `kotlin("test")` configured; no tests exist (`:test NO-SOURCE`) |
 | Version Catalog | **Planned** | `gradle/libs.versions.toml` does **not** exist yet (`ACLI-010`) |
-| `application` plugin / CLI runtime | **Planned** | No `run` task; tracked as `ACLI-003` |
+| `application` plugin / CLI runtime | **Implemented** | `mainClass.set("org.example.MainKt")`; `run` and `installDist` tasks available (`ACLI-003`) |
 | Multi-module build | **Proposed** | One root module today; module layout proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
 | CI | **Planned** | No `.github/` workflows (`ACLI-011`) |
 
@@ -35,10 +35,11 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 
 ### `build.gradle.kts`
 
-- Applies `kotlin("jvm") version "2.4.10"`.
+- Applies `kotlin("jvm") version "2.4.10"` and `application`.
 - `group = "org.example"`, `version = "1.0-SNAPSHOT"`.
 - Repositories: `mavenCentral()`.
-- Dependencies: `testImplementation(kotlin("test"))` only.
+- Dependencies: `implementation("com.github.ajalt.clikt:clikt:5.2.1")`, `implementation("com.github.ajalt.mordant:mordant:3.1.1")`, and `testImplementation(kotlin("test"))`.
+- `application { mainClass.set("org.example.MainKt") }`.
 - `kotlin { jvmToolchain(21) }`.
 - `tasks.test { useJUnitPlatform() }`.
 
@@ -46,7 +47,7 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 
 - `kotlin.code.style=official`.
 
-No other build configuration exists: no `application` plugin, no CLI libraries, no version catalog, no Android Gradle Plugin, no extra repositories.
+No other build configuration exists: no version catalog, no Android Gradle Plugin, no extra repositories.
 
 ## Gradle Kotlin DSL conventions
 
@@ -62,7 +63,7 @@ No other build configuration exists: no `application` plugin, no CLI libraries, 
 | --- | --- | --- | --- |
 | `org.gradle.toolchains.foojay-resolver-convention` | `1.0.0` | `settings.gradle.kts` | **Implemented** |
 | `kotlin("jvm")` | `2.4.10` | `build.gradle.kts` | **Implemented** |
-| Gradle `application` plugin | — | `build.gradle.kts` (`ACLI-003`) | **Planned** |
+| Gradle `application` plugin | bundled with Gradle | `build.gradle.kts` (`ACLI-003`) | **Implemented** |
 
 The Android Gradle Plugin (AGP) is **never applied to the ACLI build or runtime**; it belongs only to Android projects that ACLI creates, inspects, or manages.
 
@@ -70,8 +71,8 @@ When a version catalog is adopted, plugin versions should come from the catalog'
 
 ## Dependency declaration
 
-- Current dependencies: only `testImplementation(kotlin("test"))` from Maven Central.
-- **Approved (not yet added):** Clikt `5.2.1` (`com.github.ajalt.clikt:clikt:5.2.1`) and Mordant `3.1.1` (`com.github.ajalt.mordant:mordant:3.1.1`), accepted in [ADR-001](../decisions/ADR-001-cli-technology.md) (`ACLI-014`) for addition in `ACLI-003`.
+- Current dependencies from Maven Central: `implementation("com.github.ajalt.clikt:clikt:5.2.1")`, `implementation("com.github.ajalt.mordant:mordant:3.1.1")`, and `testImplementation(kotlin("test"))`.
+- **Approved and implemented ([ADR-001](../decisions/ADR-001-cli-technology.md), `ACLI-014` / `ACLI-003`):** Clikt `5.2.1` (`com.github.ajalt.clikt:clikt:5.2.1`) and Mordant `3.1.1` (`com.github.ajalt.mordant:mordant:3.1.1`). Note: `kotlin-stdlib` is declared at `2.4.10` through the Kotlin plugin and resolved to `2.4.21` via Gradle conflict resolution.
 - **Proposed** ACLI libraries (pending [ADR-003](../decisions/ADR-003-code-generation.md) acceptance) — **not yet added, and exact coordinates/versions are not yet chosen**: kotlinx.serialization, a YAML library (not yet chosen), KotlinPoet, and Mustache.
 - **Planned** test suites: JUnit 5 / Kotlin Test (the test task and `kotlin("test")` are configured, but no test suite exists).
 - Add a dependency only when a task needs it and the choice is approved/justified (see [ADR-001](../decisions/ADR-001-cli-technology.md) and [ADR-003](../decisions/ADR-003-code-generation.md)).
@@ -94,7 +95,8 @@ Gradle's base/Kotlin JVM lifecycle tasks are available, including `build`, `asse
 | --- | --- |
 | `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) | Compiles, assembles, and runs `check`. Verified on 2026-12-21: `BUILD SUCCESSFUL`; `:test NO-SOURCE`. |
 | `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. No test sources exist, so it reports `NO-SOURCE`. |
-| `gradlew.bat run` | **Not available** — the `application` plugin is not applied. |
+| `gradlew.bat run --console=plain` (or `./gradlew run --console=plain`) | Compiles and runs `org.example.MainKt` (`AcliCommand`). Verified: succeeded. |
+| `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/`. Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
 
 The `build` task succeeding does not mean tests ran or passed.
 

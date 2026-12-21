@@ -34,7 +34,7 @@ Versions were verified against Maven Central metadata on 2026-12-21. Scope will 
 
 **Not approved (intentionally excluded for now):** `clikt-core` alone (would lose the built-in Mordant features), `clikt-markdown`, `mordant-coroutines`, `mordant-markdown`, the `mordant-jvm-*` interface variants, and `clikt-test` (no such artifact exists; Clikt's test helper is part of the main `clikt` module). No DI container, logging framework, or coroutines dependency is approved by this decision.
 
-**Compatibility note to verify in ACLI-003:** Clikt 5.2.1's POM declares `org.jetbrains.kotlin:kotlin-stdlib:2.4.21`, while the project's Kotlin Gradle plugin is `2.4.10` (Mordant 3.1.1 declares `2.4.10`). `ACLI-003` must verify compilation and dependency resolution and record the resolved `kotlin-stdlib` version. If they are incompatible, choose a compatible Clikt patch release or align the Kotlin plugin in a separate, documented change. No build configuration is changed by this ADR.
+**Compatibility note (verified in ACLI-003):** Clikt `5.2.1`'s POM declares `org.jetbrains.kotlin:kotlin-stdlib:2.4.21`, while the project's Kotlin Gradle plugin declares `2.4.10` (Mordant `3.1.1` declares `2.4.10`). During `ACLI-003` verification, Gradle resolved `kotlin-stdlib` to **`2.4.21`** through dependency conflict resolution. `gradlew.bat build`, `run`, `installDist`, and the generated Windows launcher (`acli.bat` and `acli.bat --help` on Java 21) all succeeded.
 
 ## Alternatives considered
 

@@ -6,7 +6,7 @@ _Create. Configure. Engineer. Maintain._
 ACLI is a command-line tool for creating, configuring, inspecting, validating, generating, and maintaining native Android projects. Its long-term vision is to be a comprehensive Android project engineering tool that supports projects across the Android project lifecycle.
 
 > **Project status: early development — Phase 1 (Foundation), in progress.**
-> ACLI is not yet a usable CLI. The repository currently contains a Kotlin/JVM Gradle scaffold, the Gradle Wrapper, build configuration, and the default Kotlin template in `src/main/kotlin/Main.kt`. **No ACLI commands are implemented**, no CLI libraries are declared, and there are no tests, CI workflows, or releases yet.
+> ACLI now has a bootstrapped root CLI runtime (`AcliCommand` using Clikt `5.2.1` and Mordant `3.1.1`) configured with the Gradle `application` plugin (`org.example.MainKt`). It prints placeholder output and supports `--help`, but **no feature subcommands are implemented**, and there are no tests, CI workflows, or releases yet.
 
 ## Vision
 
@@ -44,8 +44,8 @@ All capabilities below are **Planned** unless marked otherwise. None is implemen
 | --- | --- | --- |
 | Language / platform | Kotlin/JVM (Kotlin JVM plugin `2.4.10`, JVM toolchain 21) | **Implemented** |
 | Build | Gradle Kotlin DSL with Gradle Wrapper `9.3.0` | **Implemented** |
-| CLI framework | Clikt `5.2.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Planned** (accepted, not yet added) |
-| Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Planned** (accepted, not yet added) |
+| CLI framework | Clikt `5.2.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Implemented** |
+| Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Implemented** |
 | Serialization | kotlinx.serialization ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Configuration format | YAML ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Kotlin code generation | KotlinPoet ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
@@ -61,10 +61,10 @@ ACLI is at the very beginning of **Phase 1 — Foundation**. The verified state 
 | Gradle project scaffold | **Implemented** | `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` |
 | Gradle Wrapper | **Implemented** | Gradle `9.3.0`; verified with `gradlew.bat --version` |
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }`; Foojay toolchain resolver `1.0.0` configured in `settings.gradle.kts` |
-| Default entry point | **Implemented** | `src/main/kotlin/Main.kt` is the default Kotlin template (`package org.example`) only; it is **not** an ACLI CLI |
+| Root CLI entry point | **Implemented** | `AcliCommand` in `src/main/kotlin/Main.kt` (`org.example.MainKt`) uses Clikt `5.2.1` and a Mordant `3.1.1` `Terminal`; prints placeholder output and supports `--help` |
 | Gradle build | **Implemented** | `gradlew.bat build --console=plain` succeeds; `:test NO-SOURCE` because no test sources exist |
 | Automated tests | **Planned** | `testImplementation(kotlin("test"))` and `useJUnitPlatform()` are configured, but there are zero tests |
-| CLI dependencies and commands | **Planned** | No Clikt, Mordant, `application` plugin, or ACLI commands yet; Clikt `5.2.1` and Mordant `3.1.1` are **Accepted** in [ADR-001](docs/decisions/ADR-001-cli-technology.md) (not yet added) |
+| CLI dependencies and commands | **Implemented** (root only) | Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1` are configured (`ACLI-003`). Feature subcommands are **Planned** |
 | Engineering documentation | **Implemented** | This documentation baseline (see [Documentation](#documentation)) |
 | CI and releases | **Planned** | No `.github/` workflows and no releases; no `LICENSE` file exists yet (see [License](#license)) |
 | Target architecture | **Proposed** | See [docs/architecture.md](docs/architecture.md) and [ADR-002](docs/decisions/ADR-002-project-architecture.md) |
@@ -92,11 +92,13 @@ Use the wrapper from the repository root:
 | --- | --- | --- |
 | Build | `gradlew.bat build --console=plain` | `./gradlew build --console=plain` |
 | Test | `gradlew.bat test --console=plain` | `./gradlew test --console=plain` |
+| Run | `gradlew.bat run --console=plain` | `./gradlew run --console=plain` |
+| Install distribution | `gradlew.bat installDist --console=plain` | `./gradlew installDist --console=plain` |
 
 Important current limitations:
 
 - The build succeeds, but the `test` task reports `NO-SOURCE` because there are no test files. **No tests have run or passed.**
-- There is no `run` task and `./gradlew run` does not work: the `application` plugin is not applied. `Main.kt` is a placeholder template only.
+- The generated Windows distribution launcher (`build\install\acli\bin\acli.bat`) requires a **Java 21** runtime because the application is compiled for Java 21. Running it with Java 17 fails; see [docs/development/setup.md](docs/development/setup.md) for selecting Java 21.
 - The first wrapper run and dependency resolution require network access.
 
 See [docs/development/testing.md](docs/development/testing.md) and [docs/development/build-system.md](docs/development/build-system.md) for details.

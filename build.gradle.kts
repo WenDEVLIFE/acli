@@ -1,5 +1,6 @@
 plugins {
     kotlin("jvm") version "2.4.10"
+    application
 }
 
 group = "org.example"
@@ -10,7 +11,14 @@ repositories {
 }
 
 dependencies {
+    implementation("com.github.ajalt.clikt:clikt:5.2.1")
+    implementation("com.github.ajalt.mordant:mordant:3.1.1")
+
     testImplementation(kotlin("test"))
+}
+
+application {
+    mainClass.set("org.example.MainKt")
 }
 
 kotlin {

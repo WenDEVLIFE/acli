@@ -20,11 +20,11 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
 | Phase | Phase 1 — Foundation (in progress) |
-| Usable as a CLI? | No — no ACLI commands exist |
-| Build | Gradle build succeeds via wrapper (`gradlew.bat build`, `:test NO-SOURCE`) |
+| Usable as a CLI? | Partial — root `AcliCommand` placeholder and `--help` work; no feature subcommands exist |
+| Build | Gradle build, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, `:test NO-SOURCE`) |
 | Tests | **Zero tests**; test task is `NO-SOURCE` |
-| CLI technology | Accepted ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt 5.2.1 + Mordant 3.1.1; not yet added to the build |
-| CLI runtime | Not bootstrapped (`Main.kt` is the default Kotlin template; CLI dependencies not yet added; no `application` plugin) |
+| CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
+| CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | CI | Not configured (no `.github/` workflows) |
 | License | No `LICENSE` file exists yet |
 | Documentation baseline | Established (this documentation set) |
@@ -33,29 +33,19 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 **Phase 1 — Foundation (in progress).**
 
-The repository currently contains only the initial foundation:
+The repository currently contains the Phase 1 foundation:
 
 - A Kotlin/JVM Gradle project scaffold (`kotlin("jvm") version "2.4.10"`, JVM toolchain 21, Maven Central, `kotlin("test")` with JUnit Platform).
 - The Gradle Wrapper pinned to Gradle `9.3.0`.
-- The default template entry point `src/main/kotlin/Main.kt` (prints a greeting and a small loop; it is **not** an ACLI CLI).
+- The Gradle `application` plugin with `mainClass = "org.example.MainKt"`, Clikt `5.2.1`, and Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`).
+- A root `AcliCommand` wired to a Mordant `Terminal`, replacing the template greeting and loop (placeholder output and `--help` work).
 - This initial engineering documentation baseline.
 
-What is **not** present yet: CLI dependencies, `application` plugin, any ACLI command, test sources, CI, dependency management, Android support, code generation, architecture modules, or a license.
+What is **not** present yet: feature subcommands, automated tests, CI, version catalog, Android support, code generation, architecture modules, or a license.
 
 Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The next tasks are the high-priority items below.
 
 ## High Priority Tasks
-
-- [ ] **ACLI-003 — Bootstrap CLI runtime and entry point**
-  - **Goal:** Replace the template entry point with a real ACLI CLI runtime built on the approved CLI stack.
-  - **Depends on:** ACLI-014 (completed; ADR-001 Accepted with approved stack Clikt 5.2.1 + Mordant 3.1.1). Coordinate with ACLI-007 on command/application boundaries and with ACLI-010 if the version catalog exists by then.
-  - **Scope hints:** Apply the Gradle `application` plugin and configure the ACLI main class; add the approved CLI dependencies (Clikt 5.2.1 and Mordant 3.1.1) and verify Kotlin/stdlib compatibility as noted in ADR-001; create the `acli` root command wired to a Mordant terminal; remove or replace the template `Main.kt` behavior. Do not add Android Gradle Plugin or engine features here.
-  - **Acceptance criteria:**
-    - `application` plugin and main class are configured so the CLI entry point can be launched through Gradle/distribution tasks.
-    - Approved CLI dependencies (`com.github.ajalt.clikt:clikt:5.2.1` and `com.github.ajalt.mordant:mordant:3.1.1`) are declared in the build with justification in the task notes, and the resolved `kotlin-stdlib` version is recorded per the ADR-001 compatibility note.
-    - The root `acli` command exists with a placeholder behavior if no subcommands are ready; no template "Hello, Kotlin!" output remains as the entry point.
-    - `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) succeeds, with the command and outcome recorded as evidence.
-    - `README.md` and relevant docs no longer describe the entry point as a template only; verification notes are added here.
 
 - [ ] **ACLI-004 — Implement CLI help command**
   - **Goal:** Users can discover ACLI and its commands through `acli --help` and command-level help.
@@ -165,6 +155,19 @@ None.
 - [x] **ACLI-014 — Review and accept the CLI technology decision (ADR-001)**
   - **Evidence:** [ADR-001](docs/decisions/ADR-001-cli-technology.md) status updated to **Accepted** (2026-12-21). Approved CLI dependency list recorded: `com.github.ajalt.clikt:clikt:5.2.1` and `com.github.ajalt.mordant:mordant:3.1.1` (both Apache-2.0; scope `implementation` once added; Mordant declared explicitly; versions verified against Maven Central on 2026-12-21). Excluded options recorded (`clikt-core` alone, `clikt-markdown`, `mordant-coroutines`, `mordant-markdown`, `mordant-jvm-*`, `clikt-test`). Related docs updated: `README.md`, `AGENTS.md`, `docs/project.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/development/build-system.md`, `docs/development/coding-standards.md`, `docs/specifications/cli-commands.md`.
   - **Note:** Documentation-only decision task; no dependencies were added and no Gradle, source, or configuration files were changed. Follow-up for ACLI-003: add Clikt 5.2.1 + Mordant 3.1.1, verify compilation/resolution, and record the resolved `kotlin-stdlib` version (Clikt 5.2.1 declares 2.4.21; project Kotlin plugin is 2.4.10).
+
+- [x] **ACLI-003 — Bootstrap CLI runtime and entry point**
+  - **Evidence:**
+    - `build.gradle.kts` applies the Gradle `application` plugin with `mainClass.set("org.example.MainKt")` and declares `implementation("com.github.ajalt.clikt:clikt:5.2.1")` and `implementation("com.github.ajalt.mordant:mordant:3.1.1")`.
+    - Dependency resolution note: `kotlin-stdlib` is declared at `2.4.10` through the Kotlin Gradle plugin, and Gradle resolves `kotlin-stdlib` to `2.4.21` via conflict resolution.
+    - `AcliCommand` is implemented with Clikt and a Mordant `Terminal`; template greeting and loop removed; placeholder root command output and `--help` work.
+    - Verified commands and outcomes:
+      - `gradlew.bat build --console=plain` — succeeded (`:test NO-SOURCE`; zero tests exist).
+      - `gradlew.bat run --console=plain` — succeeded.
+      - `gradlew.bat installDist --console=plain` — succeeded.
+      - Generated Windows launcher (`build\install\acli\bin\acli.bat`) and `--help` — succeeded using Java 21 at `%USERPROFILE%\.jdks\temurin-21` (Java 17 initially failed because the generated application was compiled for Java 21).
+    - Related docs updated: `README.md`, `TASK.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/decisions/ADR-001-cli-technology.md`.
+  - **Note:** No automated tests exist yet; `:test` still reports `NO-SOURCE`. No feature subcommands, AGP, or engine code were added.
 
 ## Blocked Tasks
 
