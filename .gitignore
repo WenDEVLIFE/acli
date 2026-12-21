@@ -43,3 +43,5 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+# Local AI runtime state
+.atl/
