@@ -15,11 +15,11 @@
 | Aspect | Status |
 | --- | --- |
 | Build structure | Single root Gradle module named `acli`; no subprojects |
-| Source code | Only `src/main/kotlin/Main.kt` (`package org.example`), the default Kotlin template |
-| CLI runtime | Not present — no Clikt, Mordant, `application` plugin, or commands |
-| Engines, core, integrations, templates | Not present |
-| Tests | None — `src/test/` exists with no test sources (`:test NO-SOURCE`) |
-| Architecture modules in the tree below | **All proposed; none exists** |
+| Source code | `src/main/kotlin/Main.kt` contains the root Clikt command (`AcliCommand`) |
+| CLI runtime | Kotlin/JVM application configured with Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1`; root command and `--help` are available; feature subcommands are not yet implemented |
+| Engines, core, integrations, templates | Not yet implemented |
+| Tests | Automated test source files are not yet present (`:test NO-SOURCE`) |
+| Architecture modules in the tree below | Proposed architecture areas do not yet exist as separate Gradle modules |
 
 ## Proposed target structure
 
@@ -195,6 +195,57 @@ Versioned generation inputs.
 
 `core/domain` and `core/common` support every area and are omitted from the diagram for readability.
 
+## Initial CLI Command Architecture
+
+The initial ACLI command set will use thin CLI handlers, application services for orchestration, and reusable engineering engines or supporting components.
+
+| CLI Command | Application Service | Supporting Engines / Components |
+|---|---|---|
+| `create` | `CreateProjectService` | Project Generation, Template |
+| `init` | `InitializeProjectService` | Project Inspection, Configuration |
+| `inspect` | `InspectProjectService` | Project Inspection |
+| `validate` | `ValidateProjectService` | Project Inspection, Compatibility |
+| `deps` | `ManageDependenciesService` | Dependency Management, Compatibility |
+| `generate` | `GenerateCodeService` | Code Generation, Template, Project Inspection |
+| `doctor` | `DiagnoseEnvironmentService` | Environment Detection, Compatibility |
+
+These names describe proposed responsibilities and service boundaries. They do not require separate Gradle modules or immediate implementation of every component.
+
+### Command Responsibilities
+
+- **create:** Creates a new Android project from a selected template and configuration.
+- **init:** Initializes ACLI configuration and project metadata in an existing Android project.
+- **inspect:** Examines project structure, configuration, and supported Android technologies without modifying files.
+- **validate:** Checks project configuration, dependencies, and compatibility against supported requirements.
+- **deps:** Inspects and manages project dependencies and version declarations.
+- **generate:** Generates code or project resources based on explicit user input and supported templates.
+- **doctor:** Diagnoses the local development environment and reports missing, misconfigured, or incompatible prerequisites.
+
+### Layering Rules
+
+1. CLI command handlers parse arguments, invoke application services, and render results. They must not contain project engineering logic.
+2. Application services coordinate use cases, enforce safety policies, and manage interactions between engines and supporting components.
+3. Engineering engines perform reusable inspection, generation, dependency, compatibility, and environment-related operations. They must not depend on CLI classes.
+4. Configuration and shared infrastructure remain separate supporting components rather than automatically becoming independent engines.
+5. All project modifications must pass through the safe-write and validation boundary.
+
+### Composition Root and Dependency Injection
+
+The CLI entry point is the composition root. It constructs the required services and their dependencies using constructor injection rather than global service locators or static registries.
+
+Conceptually:
+
+`Main.kt` → CLI application factory → engines → application services → command handlers
+
+Application services should receive interfaces or contracts where practical, allowing implementations to be replaced and tested independently. CLI handlers should receive application services rather than constructing engines or accessing the filesystem directly.
+
+Manual constructor injection is sufficient for the initial implementation. A dependency injection framework is not required.
+
+### Progressive Implementation
+
+The command architecture is a design boundary, not a requirement to implement every command immediately. ACLI will introduce services and engines as their capabilities become necessary.
+
+The initial repository remains a single Gradle module. Package organization may reflect these boundaries, but additional Gradle modules must only be introduced when actual implementation needs justify them.
 ## Core flows
 
 ### Command execution (read-only example: inspect)

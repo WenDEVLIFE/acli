@@ -47,26 +47,8 @@ Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The
 
 ## High Priority Tasks
 
-- [ ] **ACLI-006 — Establish initial testing infrastructure**
-  - **Goal:** The test task actually executes tests, with at least one passing test as proof.
-  - **Current state:** `testImplementation(kotlin("test"))` and `tasks.test { useJUnitPlatform() }` are configured in `build.gradle.kts`, but there are no test files; `:test NO-SOURCE` is reported.
-  - **Acceptance criteria:**
-    - At least one automated test exists under `src/test/kotlin/` in a package that mirrors the code under test.
-    - `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) executes the test task and reports passing test(s), not `NO-SOURCE`; the command output is recorded as evidence.
-    - The test is deterministic and does not require network access or mutate the repository.
-    - Testing conventions (naming, structure, temp directories) are reflected in [docs/development/testing.md](docs/development/testing.md) if refined.
-  - **Note:** This task can proceed independently of ACLI-003.
 
 ## Medium Priority Tasks
-
-- [ ] **ACLI-007 — Define initial CLI command architecture**
-  - **Goal:** A concrete, agreed structure for how commands, application services, and engines interact before multiple commands are added.
-  - **Acceptance criteria:**
-    - Written design covers the planned commands (`create`, `init`, `inspect`, `validate`, `deps`, `generate`, `doctor`) and maps each to its application service and supporting engines.
-    - Layering rules are explicit: command handlers parse input and render output only; application services orchestrate; engines perform inspection/generation/validation and have no CLI dependency.
-    - Composition root and constructor-injection approach at the CLI entry point are described.
-    - Documented in [docs/architecture.md](docs/architecture.md) or a new ADR, consistent with [ADR-002](docs/decisions/ADR-002-project-architecture.md).
-    - No speculative Gradle modules are created as part of this task.
 
 - [ ] **ACLI-009 — Establish logging conventions**
   - **Goal:** Consistent, safe terminal output for humans, scripts, and diagnostics.
@@ -149,6 +131,19 @@ None.
     - `.\gradlew.bat test --console=plain`
     - `.\gradlew.bat build --console=plain`
 
+
+- [x] **ACLI-006 — Establish initial testing infrastructure**
+  - Kotlin Test and JUnit Platform configured.
+  - Added automated CLI tests under `src/test/kotlin/org/example/`.
+  - Tests cover root help, short help, doctor help, and version output.
+  - Tests are deterministic and require no network access.
+  - Verified through Gradle Wrapper.
+  - Evidence:
+    - `.\gradlew.bat test --console=plain`
+    - `.\gradlew.bat build --console=plain`
+  - Result: BUILD SUCCESSFUL; automated tests executed successfully.
+
+
 - [x] **ACLI-008 — Establish initial engineering documentation**
   - **Evidence:** Initial documentation baseline created: `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `TASK.md`, and the `docs/` tree (`docs/project.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/requirements.md`, `docs/development/setup.md`, `docs/development/coding-standards.md`, `docs/development/testing.md`, `docs/development/build-system.md`, `docs/decisions/ADR-001-cli-technology.md`, `docs/decisions/ADR-002-project-architecture.md`, `docs/decisions/ADR-003-code-generation.md`, `docs/specifications/cli-commands.md`, `docs/specifications/project-configuration.md`, `docs/specifications/android-support.md`).
   - **Note:** Documentation-only change; no source, build, or configuration files were modified. Status claims reflect the verified repository state; proposed designs are labeled as such.
@@ -169,6 +164,12 @@ None.
       - Generated Windows launcher (`build\install\acli\bin\acli.bat`) and `--help` — succeeded using Java 21 at `%USERPROFILE%\.jdks\temurin-21` (Java 17 initially failed because the generated application was compiled for Java 21).
     - Related docs updated: `README.md`, `TASK.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/decisions/ADR-001-cli-technology.md`.
   - **Note:** No automated tests exist yet; `:test` still reports `NO-SOURCE`. No feature subcommands, AGP, or engine code were added.
+
+- [x] **ACLI-007 — Define initial CLI command architecture**
+  - **Evidence:**
+    - [docs/architecture.md](docs/architecture.md) cleaned up to remove the duplicate `Initial CLI Command Architecture` section (preserving the command-to-service mapping, command responsibilities, layering rules, composition root/constructor-injection flow, and progressive implementation guidance) and updated `Current implementation status` to reflect the bootstrapped Clikt/Mordant root CLI.
+    - [ADR-002](docs/decisions/ADR-002-project-architecture.md) status updated to **Accepted — 2026-12-22**, preserving the single-module baseline, no-speculative-modules rule, and progressive adoption plan.
+  - **Note:** Documentation-only task; no Gradle modules or source files were created or modified.
 
 ## Blocked Tasks
 

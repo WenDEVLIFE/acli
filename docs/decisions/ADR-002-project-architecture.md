@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** — not formally adopted. The repository is currently a single root Gradle module with `src/main/kotlin/Main.kt` only. No `apps/`, `core/`, `engines/`, `integrations/`, `templates/`, `tests/`, or `examples/` directories exist. **Do not create modules now.**
+**Accepted — 2026-12-22.** The repository remains a single root Gradle module (`acli`) with the bootstrapped root CLI entry point in `src/main/kotlin/Main.kt`. No `apps/`, `core/`, `engines/`, `integrations/`, `templates/`, `tests/`, or `examples/` Gradle modules exist. No speculative Gradle modules should be created; modules will be introduced progressively when real implementation needs justify them.
 
 ## Context
 
@@ -15,7 +15,7 @@ ACLI is planned to grow from a single CLI entry point into a tool that creates, 
 
 The architecture needs clear conceptual boundaries, an explicit dependency direction, and a progressive adoption path.
 
-## Decision (proposed)
+## Decision
 
 Adopt the target area structure and dependency rules described in [docs/architecture.md](../architecture.md), and introduce Gradle modules **progressively** as real code justifies them.
 
