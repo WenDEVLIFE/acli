@@ -28,3 +28,9 @@ kotlin {
 tasks.test {
     useJUnitPlatform()
 }
+
+tasks.processResources {
+    filesMatching("acli.properties") {
+        expand("version" to project.version)
+    }
+}

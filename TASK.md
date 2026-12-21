@@ -47,15 +47,6 @@ Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The
 
 ## High Priority Tasks
 
-- [ ] **ACLI-005 — Implement version command**
-  - **Goal:** Users can query the ACLI version with `acli --version`.
-  - **Depends on:** ACLI-003.
-  - **Acceptance criteria:**
-    - `acli --version` prints the ACLI version and exits with the success code.
-    - The reported version derives from a single source of truth (project version) and is not duplicated inconsistently across files.
-    - Automated test coverage exists for the version output.
-    - Tests are executed via the Gradle Wrapper and recorded as evidence.
-
 - [ ] **ACLI-006 — Establish initial testing infrastructure**
   - **Goal:** The test task actually executes tests, with at least one passing test as proof.
   - **Current state:** `testImplementation(kotlin("test"))` and `tasks.test { useJUnitPlatform() }` are configured in `build.gradle.kts`, but there are no test files; `:test NO-SOURCE` is reported.
@@ -144,6 +135,17 @@ None.
   - Doctor subcommand help verified.
   - Three automated CLI tests passing.
   - Evidence:
+    - `.\gradlew.bat test --console=plain`
+    - `.\gradlew.bat build --console=plain`
+
+
+- [x] **ACLI-005 — Implement version command**
+  - Added `--version` using Clikt's version option.
+  - Version is generated from the Gradle project version.
+  - Added automated version output test.
+  - Tests and build executed successfully.
+  - Evidence:
+    - `.\gradlew.bat run --args="--version" --console=plain`
     - `.\gradlew.bat test --console=plain`
     - `.\gradlew.bat build --console=plain`
 

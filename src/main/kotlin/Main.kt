@@ -8,6 +8,8 @@ import com.github.ajalt.clikt.core.main
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.core.terminal
 import com.github.ajalt.mordant.terminal.Terminal
+import com.github.ajalt.clikt.parameters.options.versionOption
+
 
 class AcliCommand : CliktCommand(name = "acli") {
 
@@ -19,6 +21,7 @@ class AcliCommand : CliktCommand(name = "acli") {
             terminal = Terminal()
         }
 
+        versionOption(AcliVersion.current)
         subcommands(DoctorCommand())
     }
 

@@ -32,4 +32,12 @@ class AcliHelpTest {
         assertEquals(0, result.statusCode)
         assertContains(result.stdout, "Check the development environment.")
     }
+
+    @Test
+    fun `version option displays project version`() {
+        val result = AcliCommand().test("--version")
+
+        assertEquals(0, result.statusCode)
+        assertContains(result.stdout, "acli version 1.0-SNAPSHOT")
+    }
 }
