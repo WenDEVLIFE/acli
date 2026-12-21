@@ -1,0 +1,105 @@
+# Testing Strategy
+
+## Current state
+
+| Item | Status |
+| --- | --- |
+| Test framework configuration | `testImplementation(kotlin("test"))` and `tasks.test { useJUnitPlatform() }` are configured in `build.gradle.kts` |
+| Planned test stack | JUnit 5 / Kotlin Test |
+| Test sources | **None** — `src/test/kotlin/` exists but contains no test files |
+| Test execution | `gradlew.bat test` / `./gradlew test` reports `:test NO-SOURCE` |
+| Verified build | `gradlew.bat build --console=plain` succeeded on 2026-12-21 with `:test NO-SOURCE` |
+| Existing test suite | **None. No test has run or passed.** |
+
+The build succeeding means the project compiles and assembles; it does **not** mean any behavior is tested. Establishing the first executable tests is tracked as `ACLI-006` in [TASK.md](../../TASK.md).
+
+## TDD strategy
+
+New behavior follows **Red → Green → Refactor**:
+
+1. **Red.** Write a small automated test that describes the desired behavior and watch it fail for the right reason.
+2. **Green.** Implement the smallest change that makes the test pass.
+3. **Refactor.** Improve names and structure without changing behavior, keeping tests green.
+
+For pure logic (domain models, compatibility rules, template rendering, change planning), unit tests come first. For file-system and process behavior, write integration tests against temporary projects. Bug fixes start with a regression test that fails before the fix.
+
+When a change cannot be driven by a test first (for example, exploratory Gradle configuration), add the test in the same change and state clearly what was verified manually.
+
+## Test levels
+
+All levels below are **Planned** until test infrastructure and the relevant code exist.
+
+| Level | Scope | Examples |
+| --- | --- | --- |
+| Unit tests | Pure functions and classes with no real filesystem, terminal, or network | Domain models, change-plan construction, compatibility rule evaluation, template parameter validation |
+| Integration tests | Engines and application services with real temporary directories and fixture projects | Project inspection against fixture Gradle files and manifests; dependency plan generation; safe-write conflict detection |
+| CLI tests | Command parsing, help output, exit codes, stdout/stderr separation | `acli --help`, `acli --version`, invalid options, command failures |
+| Generated project tests | Output produced by ACLI for managed Android projects | Verify generated file set and contents; run the generated project's own Gradle Wrapper build/tests where feasible |
+| Gradle build verification | The ACLI project itself builds through its wrapper | `gradlew.bat build --console=plain` (and `./gradlew build --console=plain`) |
+| Regression tests | A previously broken behavior stays fixed | A test reproducing the reported defect, added with the fix |
+
+### Unit tests
+
+- Fast, deterministic, and free of external processes.
+- Use fakes/stubs at engine and filesystem boundaries where appropriate.
+
+### Integration tests
+
+- Exercise real file parsing and safe-write behavior against a temporary directory created per test (for example JUnit's `@TempDir` or Kotlin test's temporary directory support).
+- Fixture projects should be minimal and committed under `src/test/resources/` when static, or built programmatically in the temp directory when variations matter.
+- Tests must clean up or isolate temporary directories; never write into the repository working tree.
+
+### CLI tests
+
+- Once the CLI runtime exists, test commands through the command layer, capturing stdout, stderr, and exit codes.
+- Cover help output, version output, invalid usage, successful read-only commands, conflict errors, and non-interactive behavior.
+- Avoid asserting exact ANSI styling unless explicitly testing terminal behavior; assert plain, stable output where possible.
+
+### Generated project tests
+
+- Generated Android projects must be validated with **actual builds/tests where feasible** — never assumed to work because files were written.
+- Validation is expected to use the generated project's own Gradle Wrapper and network access when dependencies are not already cached. If validation cannot run in a given environment (missing Android SDK, offline CI), the test or command must report that clearly instead of silently passing.
+- Start with fast structural checks (expected files, Gradle settings, manifest, configuration) and use build validation in dedicated tests or CI jobs that can provide the required environment.
+
+## Expectations for all tests
+
+- **Deterministic.** No uncontrolled clock, randomness, network, or machine-specific paths. Inject or fix time/randomness where relevant. Tests must not depend on execution order.
+- **Run through the Gradle Wrapper.** Use `gradlew.bat test --console=plain` on Windows or `./gradlew test --console=plain` on macOS/Linux. Do not rely on IDE-only runners as verification.
+- **No false claims.** Never state or imply tests passed without actually executing them. If no tests exist or a suite could not run, say so explicitly. `:test NO-SOURCE` is not a passing test run.
+- **Avoid network and external services** unless the test specifically requires them. Tests that require network access must be clearly identified and must not be the only coverage of core logic.
+- **No secrets or real credentials** in tests, fixtures, or output.
+- **Do not touch repository files** during a test run; all output goes to temporary directories.
+- **Fail loudly.** No skipped assertions, no swallowed exceptions, no tests that always pass.
+- **Don't delete or weaken tests** to make a change green.
+
+## Naming and structure
+
+- Test sources live under `src/test/kotlin/` and mirror the production package structure. Example (proposed): production `org.example.acli.engines.project.ProjectInspector` → test `org.example.acli.engines.project.ProjectInspectorTest`.
+- Test class names use `<Subject>Test`.
+- Test function names describe the behavior and expected outcome in plain language, for example `reports missing settings file`, `refuses to overwrite existing file`.
+- Shared test helpers belong near the tests that use them; cross-cutting fixtures belong in `src/test/resources/` or a future dedicated test module (see [architecture.md](../architecture.md)).
+- Use `src/test/resources/` for static fixture data. Do not commit large binaries or generated Gradle caches.
+
+## Test data and temporary directories
+
+- Prefer small, readable fixtures that represent a specific project shape (single-module Kotlin/Compose, Java/XML, multi-module, missing files, malformed files).
+- Build mutable fixtures in temporary directories so tests can be run in parallel and leave no residue.
+- Keep line endings and encodings explicit where they matter. Do not assume a specific OS path separator in test assertions.
+
+## Coverage and quality bar
+
+- Every new command, engine behavior, or bug fix has automated tests at the appropriate level.
+- No coverage tool or numeric threshold is configured; do not claim coverage until a tool is added and run.
+- When a behavior affects generated files or user projects, tests should assert both the resulting content/structure and failure modes (conflicts, invalid input, validation errors).
+- Reviewers check that tests actually exercise the change and would fail without it.
+
+## CI and future work
+
+CI is not configured yet (no `.github/` workflows). The planned CI workflow (`ACLI-011`) will run the wrapper build and test tasks and must fail if the test task reports `NO-SOURCE` instead of executing tests. See [build-system.md](build-system.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+## Related documents
+
+- [setup.md](setup.md) — environment and wrapper commands
+- [build-system.md](build-system.md) — Gradle configuration
+- [coding-standards.md](coding-standards.md) — coding conventions
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) — pull request testing requirements

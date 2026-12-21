@@ -1,0 +1,118 @@
+# Android Technology Support
+
+> **Status: Proposed.** **No Android support is implemented yet.** ACLI cannot detect, create, inspect, validate, or modify Android projects today; the repository contains only a Kotlin/JVM Gradle scaffold and the template `Main.kt`.
+
+## Fundamental boundary: ACLI is not an Android app
+
+- ACLI is a **Kotlin/JVM CLI application**. The **Android Gradle Plugin (AGP) is never applied to the ACLI CLI runtime or build**, and the Android SDK is not required to build ACLI itself.
+- AGP belongs **only** to the Android projects that ACLI creates, inspects, or manages. ACLI reads and reasons about those projects' build files; it does not adopt their build system.
+- Any invocation of a managed project's Gradle Wrapper is an explicit operation controlled by ACLI, not a dependency of the ACLI runtime.
+
+## Managed project profile (proposed)
+
+ACLI targets **native Android projects** built with Gradle. The intended profile is:
+
+- **Languages:** Kotlin and/or Java sources.
+- **UI toolkits:** Jetpack Compose and/or XML Views.
+- **Build scripts:** Gradle Kotlin DSL (`.gradle.kts`) with the project's own Gradle Wrapper.
+- **Dependency declarations:** Gradle Version Catalogs (`gradle/libs.versions.toml`) are a first-class target; other declaration forms are handled on a best-effort basis to be defined.
+- **Structure:** single-module projects first; multi-module projects inspected from Phase 2 and managed further in later phases.
+- **Toolchain validation:** AGP, Kotlin, Gradle, JDK, and Android SDK version compatibility.
+- **Engineering surfaces:** modules, dependencies, tests, and project/feature templates.
+
+All of this is **Proposed / Planned**. No version numbers, minimum AGP versions, or API levels are fixed by this document; compatibility rules will be explicit, versioned data introduced in later phases.
+
+## Support matrix
+
+| Capability | Proposed support | Roadmap phase | Status |
+| --- | --- | --- | --- |
+| Android project detection & inspection | Detect Gradle-based native Android projects; report modules, languages, UI signals, declared versions, and dependencies; read-only | Phase 2 | **Planned** |
+| Project diagnostics (`doctor`) | Identify missing/inconsistent build configuration with evidence and suggested remediation; read-only | Phase 2 / Phase 4 | **Planned** |
+| Kotlin projects | Create, inspect, validate, and generate for Kotlin Android projects | Phase 2–5 | **Planned** |
+| Java projects | Create, inspect, validate, and generate for Java Android projects | Phase 2–5 | **Planned** |
+| Jetpack Compose | Detect Compose usage; generate Compose UI and features | Phase 2 detection, Phase 3 creation, Phase 5 generation | **Planned** |
+| XML Views | Detect XML View usage; generate XML layouts/resources and feature wiring | Phase 2 detection, Phase 3 creation, Phase 5 generation | **Planned** |
+| Gradle Kotlin DSL | Read and (via reviewed change plans) edit `.gradle.kts` project files | Phase 2–4 | **Planned** |
+| Gradle Wrapper | Detect the project's wrapper version; use the project's own wrapper for optional build validation | Phase 2 detection, Phase 3 validation | **Planned** |
+| Gradle Version Catalogs | Detect and read `gradle/libs.versions.toml`; add, update, and remove entries safely | Phase 2 detection, Phase 4 management | **Planned** |
+| AGP compatibility validation | Validate declared AGP version against Kotlin, Gradle, JDK, and SDK settings | Phase 2 detection, Phase 4 validation | **Planned** |
+| Kotlin / Gradle / JDK / SDK validation | Validate declared toolchain and SDK versions against explicit rules; report findings, never blindly rewrite | Phase 4 | **Planned** |
+| Single-module projects | Full planned lifecycle support | Phase 2–5 | **Planned** |
+| Multi-module projects | Inspection and diagnostics first; dependency and generation support refined later | Phase 2+ | **Planned** |
+| Dependencies | Inspect, add, remove, and update dependencies through reviewed change plans | Phase 4 | **Planned** |
+| Tests | Generate tests with features where supported; validate generated/modified projects with real builds/tests where feasible | Phase 3 / Phase 5 | **Planned** |
+| Project templates | New project generation for Kotlin/Java × Compose/XML on Gradle Kotlin DSL with Version Catalogs | Phase 3 | **Planned** |
+| Feature templates & generation | Architecture/feature templates for supported language and UI combinations | Phase 5 | **Planned** |
+| Android library integrations | `compose`, `xml`, `room`, `datastore`, `retrofit`, `ktor`, `hilt`, `koin` knowledge and templates (see [architecture.md](../architecture.md)) | Phase 5+ | **Proposed** |
+| Migrations | Versioned, previewable, validated project migrations | Phase 6 | **Planned** |
+
+### Not targeted initially (proposed)
+
+- Groovy DSL (`build.gradle`, `settings.gradle`) as a primary managed format; handling may be limited to detection or read-only reporting until decided.
+- Non-Android JVM projects and non-Gradle Android build systems.
+- Cross-platform/hybrid app frameworks (for example Flutter or React Native).
+- Native C++/NDK engineering, IDE replacement, Android SDK installation, and device/emulator management.
+
+## Detection and project facts (Phase 2 groundwork)
+
+Planned detection is **read-only** and based on inspecting well-known project files; it does not execute target project code.
+
+| Fact | Typical sources (illustrative) |
+| --- | --- |
+| Android project identity | `settings.gradle.kts` plus AGP plugin IDs such as `com.android.application` / `com.android.library` in build scripts or Version Catalogs; `AndroidManifest.xml` |
+| Modules | `include(...)` entries in settings scripts; module directories containing build scripts |
+| Gradle version | `gradle/wrapper/gradle-wrapper.properties`; wrapper presence |
+| AGP / Kotlin / other plugin versions | Plugins blocks, Version Catalog plugin aliases, root build configuration |
+| Version Catalogs | `gradle/libs.versions.toml` and catalog references in build scripts |
+| Language(s) | `src/main/kotlin`, `src/main/java`, plugin declarations, source-set configuration |
+| UI toolkit signals | Compose build features/dependencies/compiler plugin configuration; `res/layout` XML resources and View bindings |
+| JDK / Java level | Toolchain, `compileOptions`, `kotlinOptions`/compiler options, `gradle.properties` |
+| Android SDK levels | `compileSdk`, `minSdk`, `targetSdk` declarations in module build scripts |
+| Declared dependencies | Version Catalog entries and dependency blocks in module build scripts |
+| Tests | `src/test`, `src/androidTest`, test dependencies and runner configuration |
+
+The concrete catalogue of signals, confidence levels, and edge cases is a planned task (`ACLI-013` in [TASK.md](../../TASK.md)).
+
+## Compatibility validation approach (proposed)
+
+Compatibility validation is **diagnosis first**:
+
+1. **Collect declared versions** from the managed project's files (wrapper properties, Gradle/AGP/Kotlin plugin declarations, Version Catalog, toolchain/Java settings, SDK levels, and relevant Gradle properties). Record where each value came from.
+2. **Detect gaps and conflicts** — missing declarations, values that disagree between modules or sources, or versions that cannot be determined. Report them as findings rather than guessing.
+3. **Evaluate explicit rules.** Compare the collected versions against versioned compatibility rules maintained by ACLI (format and source to be decided). Rules are data, not scattered hardcoded checks; no specific compatibility claims are made in this draft.
+4. **Report findings** with severity (for example blocking vs. advisory), evidence (file and value), a concise explanation, and suggested remediation or compatible ranges where known.
+5. **Never blindly modify.** Validation is read-only. Applying a suggested fix is always a separate, explicit, user-initiated change that follows the safe-modification workflow and is re-validated afterward.
+
+Runtime probes (for example actually running a Gradle build) are optional validation steps layered on top of static analysis, subject to the safety rules below and feasibility in the user's environment.
+
+## Boundaries and safety
+
+- **No AGP on ACLI.** The CLI runtime and its build must never depend on or apply AGP; Android concepts live in engines, templates, and integrations that produce/read text and data.
+- **Read-only by default.** Detection, inspection, validation, and diagnostics never modify project files and do not execute project code.
+- **Explicit, bounded execution.** If ACLI invokes a managed project's Gradle Wrapper for validation, it does so only as an explicit part of a command's validation step, using the project's wrapper, controlled working directory and arguments, timeouts, and clear reporting. Target projects are treated as untrusted input.
+- **No silent modifications.** All writes use the change-plan/preview/conflict-check/validation boundary; targeted edits preserve unrelated user code; failed validation provides recovery information.
+- **Honest validation reporting.** Generated or modified Android projects are validated with actual builds/tests where feasible. If the environment lacks an Android SDK, network, or required JDK, ACLI reports that validation was not performed instead of claiming success.
+- **Secrets and local state.** ACLI does not copy, print, or commit secrets, keystores, `local.properties` contents, or machine-specific SDK paths; generated projects use standard local configuration for those values.
+- **Cross-platform.** Windows, macOS, and Linux paths and line endings are handled natively; generated projects use their own platform-appropriate Gradle Wrapper (`gradlew` / `gradlew.bat`).
+
+## Relationship to the roadmap
+
+| Phase | Android support delivered |
+| --- | --- |
+| Phase 1 — Foundation | None (CLI scaffold and conventions only) |
+| Phase 2 — Project Inspection | Android detection, Gradle/language/UI inspection, basic diagnostics |
+| Phase 3 — Project Creation | Project generation and `acli init` for Kotlin/Java × Compose/XML, with build validation where feasible |
+| Phase 4 — Engineering Features | Dependency/Version Catalog management, compatibility validation, project health diagnostics |
+| Phase 5 — Code Generation | Feature/source generation with integration templates and validation |
+| Phase 6 — Advanced Engineering | Migrations, advanced diagnostics, CI-friendly operation, distribution |
+
+All phases are **Planned**; see [docs/roadmap.md](../roadmap.md).
+
+## Related documents
+
+- [docs/roadmap.md](../roadmap.md)
+- [docs/architecture.md](../architecture.md)
+- [docs/specifications/cli-commands.md](cli-commands.md)
+- [docs/specifications/project-configuration.md](project-configuration.md)
+- [docs/requirements.md](../requirements.md)
+- [docs/decisions/ADR-002-project-architecture.md](../decisions/ADR-002-project-architecture.md)

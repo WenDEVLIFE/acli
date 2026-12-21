@@ -1,0 +1,166 @@
+# CLI Commands Specification
+
+> **Status: Proposed.** **No ACLI commands are implemented yet.** The current application is only the template `src/main/kotlin/Main.kt`, which prints "Hello, Kotlin!" and a small loop. There is no `acli` executable, no CLI dependencies (Clikt/Mordant), and no Gradle `application` plugin. Every command, option, and example below is planned; examples are **not runnable**.
+
+## Scope
+
+This document defines the initial, high-level behavior of the `acli` command-line interface: global behavior, the planned command surface, safety and error expectations, and cross-platform notes. Exact flag names, option syntax, and output formats are deliberately left open until the corresponding implementation tasks refine them.
+
+Related decisions and tasks:
+
+- CLI technology: [ADR-001](../decisions/ADR-001-cli-technology.md) (Proposed).
+- Command architecture: `ACLI-007` in [TASK.md](../../TASK.md) (planned).
+- Error and exit-code conventions: `ACLI-012` (planned).
+- Logging/output conventions: `ACLI-009` (planned).
+- Configuration format: [project-configuration.md](project-configuration.md) (Proposed).
+
+## Global behavior
+
+### Executable
+
+The CLI executable is named **`acli`** (proposed; packaging and installation are planned for a later phase).
+
+### Global options (proposed)
+
+| Option | Behavior (proposed) | Status |
+| --- | --- | --- |
+| `--help` (and `-h` if supported by the chosen framework) | Print global usage, description, and available commands, then exit `0`. Also available on each command to print command help. | Planned |
+| `--version` | Print the ACLI version from a single source of truth, then exit `0`. | Planned |
+| *(no arguments)* | Print help and exit `0` (or a usage message; exact behavior decided with `ACLI-003`/`ACLI-004`). | Planned |
+
+There are no working global options today.
+
+### Output streams and formatting (proposed)
+
+- **stdout** carries primary command results (reports, tables, generated summaries, help/version output).
+- **stderr** carries errors, warnings, and progress/diagnostic messages, so stdout remains script-friendly.
+- Styling uses Mordant (proposed, ADR-001) with graceful degradation when output is not an interactive terminal or when plain output is requested. Exact flags (such as a no-color or verbose option) are decided in `ACLI-009`.
+- Machine-readable output formats are not specified yet; if added later, they must be explicit and free of decorative styling.
+- **Secrets must never be printed**; sensitive values are redacted in output and errors.
+
+### Exit codes (proposed draft)
+
+Final values are to be confirmed by `ACLI-012`; this table is illustrative and not a contract.
+
+| Code | Meaning (proposed) |
+| --- | --- |
+| `0` | Success — the requested operation completed and any required validation succeeded. |
+| `1` | Command failed — expected operational or validation failure (for example invalid project, conflict, failed validation). |
+| `2` | CLI usage error — unknown command or option, missing or invalid argument. |
+| Other non-zero values | Reserved for future documented categories. |
+
+## Planned command surface
+
+| Command | Purpose | Reads project | Modifies project | Roadmap phase |
+| --- | --- | --- | --- | --- |
+| `acli create` | Create a new native Android project from templates | — | Creates a new project directory | Phase 3 |
+| `acli init` | Initialize ACLI project configuration (`acli.yaml`) in an existing Android project | Yes | Adds configuration only | Phase 3 |
+| `acli inspect` | Inspect project structure, modules, languages, UI toolkit, build setup, and dependencies | Yes | **No** (read-only) | Phase 2 |
+| `acli validate` | Validate Kotlin, JDK, Gradle, AGP, and Android SDK compatibility | Yes | **No** (read-only) | Phase 4 |
+| `acli deps` | Manage dependencies and Gradle Version Catalog entries | Yes | Yes, through a reviewed change plan | Phase 4 |
+| `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
+| `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
+
+All commands are **Planned/Proposed**; none is registered in code.
+
+### `acli create`
+
+- **Purpose:** Create a new native Android project from maintained templates.
+- **High-level inputs:** target directory; project name; package/application ID; language (`kotlin` or `java`); UI toolkit (`compose` or `xml`); template/option selections.
+- **High-level outputs:** a new project following Gradle Kotlin DSL and Version Catalog conventions (see [android-support.md](android-support.md)); a summary of created files; validation results where a build/test was attempted.
+- **Safety:** refuses to write into a target that conflicts with existing files; deterministic output; never silently overwrites. Exact flags (for example preview/dry-run) are decided during implementation.
+
+### `acli init`
+
+- **Purpose:** Initialize ACLI project configuration in an existing native Android project so later commands can rely on explicit project settings.
+- **High-level inputs:** project path (default: current directory); optional overrides for detected values.
+- **High-level outputs:** a proposed `acli.yaml` at the project root (see [project-configuration.md](project-configuration.md)); a summary of detected facts and written configuration.
+- **Safety:** requires a recognizable native Android project; does not modify Gradle build files, source, or resources; refuses to overwrite an existing `acli.yaml` without explicit user action; never writes secrets. `acli.yaml` itself is **Proposed** and not parsed by any code yet.
+
+### `acli inspect`
+
+- **Purpose:** Report a read-only, structured understanding of an Android project.
+- **High-level inputs:** project path (default: current directory); optional sections/formatting options (to be defined).
+- **High-level outputs:** project type, Gradle/AGP/Kotlin/JDK/SDK versions where declared, modules, source language(s), Compose/XML signals, dependencies, Version Catalog presence, and areas that could not be determined.
+- **Safety:** strictly read-only; does not execute project code or builds.
+
+### `acli validate`
+
+- **Purpose:** Validate compatibility of declared Kotlin, JDK, Gradle, AGP, and Android SDK versions.
+- **High-level inputs:** project path (default: current directory); optional scope/format options (to be defined).
+- **High-level outputs:** findings with severity, evidence (file and value), and suggested remediation; exit code reflects whether blocking issues were found (exact rule to be defined).
+- **Safety:** read-only; never blindly rewrites versions. Fixes, if offered later, are explicit separate modifications.
+
+### `acli deps`
+
+- **Purpose:** Manage dependencies and Gradle Version Catalog entries in a managed project.
+- **High-level actions (planned; exact syntax TBD):** inspect declared dependencies; add a dependency; remove a dependency; update a dependency version or catalog entry.
+- **High-level inputs:** project path, dependency coordinates/alias and version, target module, action options.
+- **High-level outputs:** dependency report for read-only actions; a change plan and applied-update summary for modifying actions, with post-change validation where feasible.
+- **Safety:** preserving unrelated declarations; refusing duplicates/conflicts; preview before writing; no silent overwrites; compatibility checks where relevant.
+
+### `acli generate`
+
+- **Purpose:** Generate features and source code into an existing managed project.
+- **High-level inputs:** project path, feature or integration kind (for example UI screen/component, or integration-specific features), name/package, options; generation adapts to the project's language and UI toolkit.
+- **High-level outputs:** new and modified source, resource, and build files following project conventions; a summary of planned/applied changes; validation results where feasible.
+- **Safety:** change plan first; conflict detection for existing files; targeted edits; preview; validation through builds/tests where feasible; never silently overwrites. Kotlin source is proposed to use KotlinPoet and other artifacts Mustache (ADR-003, Proposed).
+
+### `acli doctor`
+
+- **Purpose:** Diagnose project and build configuration problems and report actionable findings.
+- **High-level inputs:** project path (default: current directory); optional scope/format options (to be defined).
+- **High-level outputs:** prioritized findings (configuration problems, missing files, suspicious settings, compatibility issues) with severity, evidence, and suggested remediation; exit code reflects whether problems were found (exact rule to be defined).
+- **Safety:** read-only; suggests fixes but does not apply them automatically.
+
+## Planned examples (not runnable)
+
+The following illustrate the intended command shape only. They are **planned examples; none can be run today**, and command names, arguments, and options may change before implementation.
+
+```bash
+# Planned examples - NOT runnable. No ACLI CLI exists yet.
+acli --help
+acli --version
+acli create my-app --language kotlin --ui compose
+acli init
+acli inspect
+acli validate
+acli deps add androidx.core:core-ktx --module app
+acli generate screen Home --package com.example.myapp
+acli doctor
+```
+
+## Safety and error expectations
+
+These expectations apply to every command and are **Proposed** until implemented:
+
+- **Read-only means read-only.** `inspect`, `validate`, and `doctor` never modify project files.
+- **Plan before write.** Every modifying command computes a change plan, checks for conflicts, and refuses to silently overwrite existing files. Existing-file edits are targeted and preserve unrelated content.
+- **Explicit intent for destructive operations.** Deletions or overwrites require explicit user action/confirmation; in non-interactive environments they require explicit flags (exact design TBD).
+- **Validation before success.** Modifying commands report success only after their defined validation steps. If validation could not run (for example no Android SDK or no network), the output says so plainly; generated projects are never claimed to work without validation.
+- **Actionable errors.** Failures explain what went wrong, where (file/field where applicable), and what the user can do next. Errors go to stderr with a documented non-zero exit code; stack traces are not shown by default.
+- **No secrets.** ACLI never stores secrets in configuration and redacts sensitive values in output.
+- **Recoverable changes.** Failed writes or failed validation leave clear recovery information (staged/backed-up files) and avoid leaving half-applied silent corruption.
+
+## Cross-platform notes
+
+- ACLI targets Windows, macOS, and Linux on the JVM (cross-platform support is proposed; the current wrapper build has been verified on Windows only).
+- Paths are handled natively on each platform; output and generated content do not assume Unix-only path separators or shell utilities.
+- Terminal styling degrades cleanly when output is redirected, captured in CI, or unsupported by the terminal.
+- Commands intended for automation must not require interactive prompts when explicit options are supplied (exact non-interactive contract TBD).
+
+## Out of scope for this initial specification
+
+- Exact option/flag names, aliases, and output schemas.
+- Packaging and installation instructions for the `acli` executable.
+- Detailed diagnostics/rule catalogues, template catalogues, and compatibility matrices.
+- Shell completion and plugins.
+
+## Related documents
+
+- [docs/requirements.md](../requirements.md) — FR-001 through FR-013
+- [docs/roadmap.md](../roadmap.md) — phasing of commands
+- [docs/specifications/project-configuration.md](project-configuration.md)
+- [docs/specifications/android-support.md](android-support.md)
+- [docs/architecture.md](../architecture.md)
+- [TASK.md](../../TASK.md) — operational tasks

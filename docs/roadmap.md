@@ -1,0 +1,202 @@
+# Roadmap
+
+> **Status: strategic plan.** Every phase below is **Planned**. Only Phase 1 has an initial baseline in the repository (Gradle scaffold, Gradle Wrapper, and documentation); no ACLI functionality is implemented yet.
+
+This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
+
+## Phase overview
+
+| Phase | Theme | Status |
+| --- | --- | --- |
+| Phase 1 | Foundation (in progress; initial scaffold, wrapper, and docs baseline only) | **Planned** |
+| Phase 2 | Project Inspection | **Planned** |
+| Phase 3 | Project Creation | **Planned** |
+| Phase 4 | Engineering Features | **Planned** |
+| Phase 5 | Code Generation | **Planned** |
+| Phase 6 | Advanced Engineering | **Planned** |
+
+A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
+
+---
+
+## Phase 1 — Foundation
+
+**Status: Planned** (in progress; initial baseline present)
+
+**Outcome:** ACLI exists as a real, tested, buildable CLI skeleton that users can invoke for help and version information, with the engineering infrastructure needed for later phases.
+
+**Initial baseline already in the repository:**
+
+- Kotlin/JVM Gradle project scaffold (`build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`).
+- Gradle Wrapper pinned to Gradle `9.3.0`.
+- JVM toolchain 21 configuration with the Foojay toolchain resolver.
+- `kotlin("test")` and JUnit Platform test task configuration.
+- Default template `src/main/kotlin/Main.kt` (not an ACLI CLI).
+- Initial engineering documentation baseline.
+
+**Still to deliver in this phase:**
+
+- CLI runtime bootstrap: approved CLI technology (proposed Clikt and Mordant), Gradle `application` plugin, and a real ACLI entry point.
+- Working `acli --help` and `acli --version` behavior.
+- Initial automated test infrastructure with tests that actually execute via the Gradle Wrapper.
+- Initial command/application boundary and logging and error-output conventions.
+- Dependency version centralization (Version Catalog) before the dependency set grows.
+- Continuous integration that builds and tests the project.
+
+**Exit criteria:**
+
+- The project builds through the Gradle Wrapper and produces a runnable ACLI CLI entry point.
+- Help and version output are available and covered by automated tests.
+- Running the test task executes tests (no longer `NO-SOURCE`) and the tests pass through the wrapper.
+- CI builds and tests changes automatically.
+- The repository no longer presents the template `Main.kt` as the application entry point.
+
+---
+
+## Phase 2 — Project Inspection
+
+**Status: Planned**
+
+**Outcome:** ACLI can understand an existing native Android project without modifying it: detect what kind of project it is and report its structure, toolchain, and dependencies.
+
+**Intended scope:**
+
+- Android project detection (Gradle-based native Android projects) and clear handling of non-Android or ambiguous directories.
+- Gradle inspection: settings and build scripts, included modules, Gradle Wrapper version, plugins (including AGP and Kotlin), Version Catalogs, and properties relevant to the toolchain.
+- Language and UI detection: Kotlin and/or Java source sets, Jetpack Compose and/or XML Views signals.
+- Manifests, application ID, namespaces, and module layout where discoverable.
+- Basic diagnostics that report missing, inconsistent, or suspicious configuration without changing it.
+- Read-only inspection output suitable for both humans and scripts.
+
+**Exit criteria:**
+
+- `acli inspect` (and the related diagnostics surface) reports reliable project facts on representative Kotlin/Java, Compose/XML, single- and multi-module fixtures.
+- Inspection never modifies the target project and does not require AGP on the ACLI runtime.
+- Findings distinguish detected facts from inferred or unknown values.
+- Automated tests cover detection on positive, negative, and partial project fixtures.
+
+---
+
+## Phase 3 — Project Creation
+
+**Status: Planned**
+
+**Outcome:** ACLI can create new native Android projects and initialize ACLI configuration in existing projects using maintained templates.
+
+**Intended scope:**
+
+- `acli create` for new Android projects with Kotlin or Java and Jetpack Compose or XML Views.
+- `acli init` to add ACLI project configuration (`acli.yaml`, proposed) to an existing Android project without disturbing user files.
+- Maintained project templates using Gradle Kotlin DSL and Version Catalogs.
+- Build validation of generated projects using their own Gradle Wrapper where feasible, with honest reporting when validation cannot run.
+- Safe handling of existing directories and conflicts: never silently overwrite user files.
+
+**Exit criteria:**
+
+- Generated projects for each supported language/UI combination are produced deterministically and are validated with real builds/tests where feasible.
+- Existing projects can be initialized with ACLI configuration, with conflicts detected and reported rather than overwritten.
+- Template inputs and generated output are covered by automated tests.
+- Command help, exit codes, and error messages follow the conventions established in Phase 1.
+
+---
+
+## Phase 4 — Engineering Features
+
+**Status: Planned**
+
+**Outcome:** ACLI becomes useful for ongoing engineering of existing projects: managing dependencies and Version Catalogs, validating compatibility, and diagnosing project health.
+
+**Intended scope:**
+
+- Dependency management: inspect, add, remove, and update dependencies in managed projects.
+- Gradle Version Catalog support: read and safely edit `libs.versions.toml` and related build declarations.
+- Compatibility validation for Kotlin, JDK, Gradle, AGP, and Android SDK versions against explicit, versioned rules.
+- Project health diagnostics that consolidate configuration, compatibility, and dependency findings with actionable remediation.
+- Safe modification workflow: plan, preview, conflict detection, apply, validate.
+
+**Exit criteria:**
+
+- Dependency and Version Catalog changes are planned before writing, never overwrite conflicts silently, and are validated after applying.
+- Compatibility findings identify the evidence (file and value), severity, and suggested remediation; ACLI does not blindly rewrite versions.
+- Diagnostics run read-only and provide clear, consistent output and exit codes.
+- Automated tests cover change planning, conflict handling, validation rules, and output.
+
+---
+
+## Phase 5 — Code Generation
+
+**Status: Planned**
+
+**Outcome:** ACLI can generate Android features and source code into existing projects while respecting each project's language, UI toolkit, and conventions.
+
+**Intended scope:**
+
+- Feature and source generation (`acli generate`) for Kotlin and Java projects, Jetpack Compose and XML Views.
+- Architecture templates and integration-aware generation for common Android building blocks, aligned with the proposed integrations in [docs/architecture.md](architecture.md).
+- Structured Kotlin generation with KotlinPoet where appropriate and template-driven generation with Mustache for other files (proposed; see [ADR-003](decisions/ADR-003-code-generation.md)).
+- Safe modification of existing files: targeted edits, conflict detection, preview, no silent overwrites.
+- Validation of generated code and modified projects through actual builds/tests where feasible.
+
+**Exit criteria:**
+
+- Generation produces deterministic, conflict-aware changes for the supported language/UI combinations.
+- Existing user code is preserved; conflicts stop or require explicit user decisions.
+- Generated features compile and pass generated tests in real project builds where feasible.
+- Templates and generators are covered by automated tests, including failure and conflict cases.
+
+---
+
+## Phase 6 — Advanced Engineering
+
+**Status: Planned**
+
+**Outcome:** ACLI supports long-term project evolution and team workflows: migrations, deeper diagnostics, CI usage, and distribution.
+
+**Intended scope:**
+
+- Migration support for evolving project configurations, with versioned, previewable, validated steps.
+- Advanced diagnostics and maintenance workflows across larger and multi-module projects.
+- CI-oriented integration: non-interactive operation, stable output and exit codes, and automation-friendly reporting.
+- Packaging, release, and distribution of the CLI.
+- Establishing project licensing and release governance before any public release.
+
+**Exit criteria:**
+
+- Migrations are versioned, previewable, safe to re-run where feasible, and validated after application.
+- ACLI behaves predictably in non-interactive CI environments across supported operating systems.
+- Release artifacts are produced from a documented, reproducible process, with licensing in place.
+
+---
+
+## Sequencing and dependencies
+
+```text
+Phase 1 Foundation
+   |
+   v
+Phase 2 Project Inspection ---------> Phase 4 Engineering Features
+   |                                      |
+   v                                      v
+Phase 3 Project Creation             Phase 5 Code Generation
+                                          |
+                                          v
+                                     Phase 6 Advanced Engineering
+```
+
+- **Inspection precedes safe modification.** Dependency management, validation, generation, and migration depend on understanding the target project first.
+- **Creation validates the generation pipeline early.** Project templates exercise the same planning, safe-write, and validation boundary used by later feature generation.
+- **Engineering features precede code generation.** Generated code often needs dependency and compatibility handling; those capabilities are established first.
+- **Migrations come last.** They depend on stable inspection, validation, and generation behavior.
+
+## What this roadmap does not cover
+
+- Dates, release versions, and staffing — to be decided per phase.
+- Detailed command syntax, schemas, and compatibility matrices — maintained in [docs/specifications](specifications/cli-commands.md) and [docs/requirements.md](requirements.md).
+- Individual tasks and their status — tracked in [TASK.md](../TASK.md).
+
+## Related documents
+
+- [docs/project.md](project.md) — product overview and scope
+- [docs/requirements.md](requirements.md) — functional and non-functional requirements
+- [TASK.md](../TASK.md) — operational task tracker
+- [docs/architecture.md](architecture.md) — proposed architecture
