@@ -107,7 +107,7 @@ The generated Windows launcher is at `build\install\acli\bin\acli.bat` and requi
 
 What does not work yet:
 - Feature subcommands are not implemented yet; only the root `AcliCommand` (`--help`, `-h`, `--version`, placeholder output) and the placeholder `doctor` subcommand exist.
-- CI is scaffolded (`.github/workflows/ci.yml`) but no workflow run has been observed; there are no releases yet.
+- CI is configured (`.github/workflows/ci.yml`) and has a green run; there are no releases yet.
 
 ## IDE setup (IntelliJ IDEA, optional)
 

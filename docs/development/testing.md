@@ -95,7 +95,7 @@ All levels below are **Planned** until test infrastructure and the relevant code
 
 ## CI and future work
 
-CI is scaffolded in `.github/workflows/ci.yml` (`ACLI-011`): it runs the wrapper test and build tasks on Java 21 and fails when the test task produces no test reports (`NO-SOURCE`). The workflow has not produced an observed run yet. See [build-system.md](build-system.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).
+CI is configured in `.github/workflows/ci.yml` (`ACLI-011`): it runs the wrapper test and build tasks on Java 21 and fails when the test task produces no test reports (`NO-SOURCE`). First successful run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347. See [build-system.md](build-system.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Related documents
 

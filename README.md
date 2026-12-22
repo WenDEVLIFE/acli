@@ -5,8 +5,8 @@ _Create. Configure. Engineer. Maintain._
 
 ACLI is a command-line tool for creating, configuring, inspecting, validating, generating, and maintaining native Android projects. Its long-term vision is to be a comprehensive Android project engineering tool that supports projects across the Android project lifecycle.
 
-> **Project status: early development — Phase 1 (Foundation), in progress.**
-> ACLI has a bootstrapped root CLI (`AcliCommand` using Clikt `5.2.1` and Mordant `3.1.1`) via the Gradle `application` plugin (`org.example.MainKt`). `--help`, `-h`, and `--version` work and are covered by automated tests; a `doctor` placeholder subcommand exists. **No feature subcommands are implemented**, CI is scaffolded but has not run yet, and there are no releases or `LICENSE`.
+> **Project status: Phase 1 (Foundation) complete; Phase 2 (Project Inspection) is next.**
+> ACLI has a bootstrapped root CLI (`AcliCommand` using Clikt `5.2.1` and Mordant `3.1.1`) via the Gradle `application` plugin (`org.example.MainKt`). `--help`, `-h`, and `--version` work and are covered by automated tests; a `doctor` placeholder subcommand exists. CI builds and tests every push. **No feature subcommands are implemented**, and there are no releases or `LICENSE`.
 
 ## Vision
 
@@ -67,7 +67,7 @@ ACLI is at the very beginning of **Phase 1 — Foundation**. The verified state 
 | Automated tests | **Implemented** | `src/test/kotlin/AcliHelpTest.kt` covers root help, short help, `doctor --help`, and `--version`; `gradlew.bat test --console=plain` ran 4 tests with 0 failures |
 | CLI dependencies and commands | **Implemented** (root only) | Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1` are configured (`ACLI-003`). Feature subcommands are **Planned** |
 | Engineering documentation | **Implemented** | This documentation baseline (see [Documentation](#documentation)) |
-| CI and releases | **Planned** | `.github/workflows/ci.yml` is scaffolded (`ACLI-011`) but no CI run has been observed; no releases; no `LICENSE` file exists yet (see [License](#license)) |
+| CI and releases | **Implemented** (CI) / **Planned** (releases) | GitHub Actions CI builds and tests on Java 21 (first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347); no releases; no `LICENSE` file exists yet (see [License](#license)) |
 | Target architecture | **Proposed** | See [docs/architecture.md](docs/architecture.md) and [ADR-002](docs/decisions/ADR-002-project-architecture.md) |
 
 ## Development setup
@@ -99,7 +99,6 @@ Use the wrapper from the repository root:
 Important current limitations:
 
 - Feature subcommands (`create`, `init`, `inspect`, `validate`, `deps`, `generate`) do not exist yet; `doctor` only prints a placeholder message. `--help`, `-h`, and `--version` work.
-- The CI workflow (`.github/workflows/ci.yml`) has not produced an observed run yet.
 - The generated Windows distribution launcher (`build\install\acli\bin\acli.bat`) requires a **Java 21** runtime because the application is compiled for Java 21. Running it with Java 17 fails; see [docs/development/setup.md](docs/development/setup.md) for selecting Java 21.
 - The first wrapper run and dependency resolution require network access.
 

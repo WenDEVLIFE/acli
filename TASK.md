@@ -19,20 +19,20 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 1 — Foundation (in progress; CI awaiting first workflow run) |
+| Phase | Phase 1 — Foundation (complete; next: Phase 2 — Project Inspection) |
 | Usable as a CLI? | Partial — root `AcliCommand` supports `--help`, `-h`, `--version`, and a placeholder `doctor` subcommand; no feature subcommands exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 4 tests pass) |
 | Tests | **4 CLI tests** in `src/test/kotlin/AcliHelpTest.kt` (root help, `-h`, `doctor --help`, `--version`); deterministic, no network |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
-| CI | **Scaffolded, unverified** (`ACLI-011`): `.github/workflows/ci.yml` exists; no real workflow run observed yet |
+| CI | **Implemented** (`ACLI-011`): `.github/workflows/ci.yml` builds and tests on Java 21; first successful run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 |
 | License | No `LICENSE` file exists yet |
 | Documentation baseline | Established (this documentation set) |
 
 ## Current Development Phase
 
-**Phase 1 — Foundation (in progress).**
+**Phase 1 — Foundation (complete). Next: Phase 2 — Project Inspection (planned).**
 
 The repository currently contains the Phase 1 foundation:
 
@@ -45,32 +45,22 @@ The repository currently contains the Phase 1 foundation:
 - Logging/terminal-output conventions (`ACLI-009`), error and exit-code conventions (`ACLI-012`), and the Phase 2 Android project detection catalogue (`ACLI-013`).
 - This initial engineering documentation baseline.
 
-What is **not** present yet: feature subcommands, an observed CI run, releases, Android support, code generation, architecture modules, or a license.
+What is **not** present yet: feature subcommands, Android support, code generation, architecture modules, or a license.
 
-Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The remaining work is verifying CI via a real workflow run (`ACLI-011`).
+All Phase 1 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met: CI builds and tests every push and pull request (`ACLI-011`, run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347). Phase 2 has no concrete tasks defined in this tracker yet.
 
 ## High Priority Tasks
 
 
 ## Medium Priority Tasks
 
-- [ ] **ACLI-011 — Set up CI workflow (build + test)**
-  - **Goal:** Every push and pull request is built and tested automatically.
-  - **Current state (in progress):** `.github/workflows/ci.yml` is scaffolded: it runs on `push` and `pull_request`, sets up Temurin Java 21, runs `./gradlew test --console=plain` and `./gradlew build --console=plain` through the wrapper, and fails when no test report files exist (`NO-SOURCE` guard). No Android SDK or AGP is required. **Not complete:** the acceptance criteria require a real workflow run observed and linked as evidence before the task is checked; no CI run has been observed yet.
-  - **Depends on:** ACLI-006 (complete — tests now execute).
-  - **Acceptance criteria:**
-    - A CI workflow (for example GitHub Actions) runs on pushes and pull requests.
-    - The workflow uses the Gradle Wrapper (not a global Gradle install) and runs the build and test tasks.
-    - Once ACLI-006 is complete, the workflow fails if the test task reports `NO-SOURCE` instead of silently passing.
-    - CI does not require the Android SDK or AGP for the ACLI CLI build.
-    - A real workflow run is observed and linked as evidence before the task is checked.
 
 ## Low Priority Tasks
 
 
 ## In Progress
 
-- **ACLI-011 — Set up CI workflow (build + test)** — workflow scaffolded at `.github/workflows/ci.yml`; awaiting a real workflow run to satisfy the evidence requirement. See Medium Priority Tasks for details.
+None.
 
 ## Completed Tasks
 
@@ -169,22 +159,29 @@ Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The
     - Linked from [docs/specifications/android-support.md](docs/specifications/android-support.md) and [README.md](README.md); consistent with [docs/architecture.md](docs/architecture.md).
   - **Note:** Documentation-only task; no detection implementation exists yet.
 
+- [x] **ACLI-011 — Set up CI workflow (build + test)**
+  - **Evidence:**
+    - `.github/workflows/ci.yml` runs on `push` and `pull_request` (Ubuntu, Temurin Java 21), uses the Gradle Wrapper only, runs `./gradlew test --console=plain` and `./gradlew build --console=plain`, and fails when no `build/test-results/test/TEST-*.xml` reports exist (`NO-SOURCE` guard). No Android SDK or AGP is required.
+    - Fixed `gradlew` file mode (`100644` -> `100755`) after the first run failed with exit code `126` (permission denied on Linux); commit `02c4669`.
+    - First successful real run (commit `02c4669`): https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 — steps `Run tests`, `Fail if the test task reported NO-SOURCE`, and `Run build` all succeeded.
+  - **Note:** CI also reported workflow deprecation warnings (Node 20 for action versions; `actions/setup-java@v4` deprecated in favor of `@v5`). Non-blocking; update action versions in a follow-up.
+
 ## Blocked Tasks
 
-None. `ACLI-014` is complete, so `ACLI-003` is now unblocked.
+None.
 
 Known dependencies between tasks:
 
 - ACLI-003 depended on ACLI-014 (completed; ADR-001 Accepted).
 - ACLI-004, ACLI-005, ACLI-006, and ACLI-010 are complete.
-- ACLI-011 depends on ACLI-006 for meaningful test execution (complete); its workflow is scaffolded and awaits an observed real run.
-- ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 can proceed in parallel where they do not require the CLI runtime (all complete except ACLI-011 verification).
+- ACLI-011 is complete with an observed successful workflow run.
+- ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 completed in parallel where they did not require the CLI runtime (all complete).
 
 ## Next Milestones
 
 1. **CLI runtime bootstrapped** — ACLI-014 (ADR-001 reviewed and the CLI dependency list approved) and ACLI-003 complete; real ACLI entry point builds via the wrapper. (Reached.)
 2. **Discoverable CLI** — ACLI-004 and ACLI-005 complete; `acli --help` and `acli --version` work with automated tests. (Reached.)
 3. **First automated tests executing** — ACLI-006 complete; the test task runs and passes through the Gradle Wrapper (no longer `NO-SOURCE`). (Reached: 4 tests pass.)
-4. **CI build and test** — ACLI-011 complete; every push and pull request is built and tested automatically. (Workflow scaffolded; awaiting an observed run.)
+4. **CI build and test** — ACLI-011 complete; every push and pull request is built and tested automatically. (Reached: run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 succeeded.)
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.

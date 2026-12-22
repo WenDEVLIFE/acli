@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phase 1 is in progress: the CLI runtime, `--help`/`--version`, and automated tests are implemented, and the CI workflow is scaffolded but has not produced an observed run yet. No feature capability is implemented.
+> **Status: strategic plan.** Every phase below is **Planned**. Phase 1 is complete: the CLI runtime, `--help`/`--version`, automated tests, Version Catalog, conventions, and CI are in place and verified. No feature capability is implemented.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -8,7 +8,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 
 | Phase | Theme | Status |
 | --- | --- | --- |
-| Phase 1 | Foundation (in progress; CLI runtime, help/version, tests, Version Catalog done; CI awaiting first run) | **Planned** |
+| Phase 1 | Foundation (complete; CLI runtime, help/version, tests, Version Catalog, conventions, CI) | **Implemented** |
 | Phase 2 | Project Inspection | **Planned** |
 | Phase 3 | Project Creation | **Planned** |
 | Phase 4 | Engineering Features | **Planned** |
@@ -21,7 +21,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 1 — Foundation
 
-**Status: Planned** (in progress; initial baseline present)
+**Status: Complete** (exit criteria met; CI run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 succeeded)
 
 **Outcome:** ACLI exists as a real, tested, buildable CLI skeleton that users can invoke for help and version information, with the engineering infrastructure needed for later phases.
 
@@ -35,9 +35,9 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Initial test infrastructure with 4 CLI tests executing via the Gradle Wrapper (`ACLI-006`).
 - Command/application architecture, logging/output conventions, error/exit-code conventions, and the Phase 2 detection catalogue (`ACLI-007`, `ACLI-009`, `ACLI-012`, `ACLI-013`).
 
-**Still to deliver in this phase:**
+**Delivered in this phase:**
 
-- Continuous integration that builds and tests the project (`ACLI-011`): `.github/workflows/ci.yml` is scaffolded, but a real workflow run has not been observed yet.
+- Continuous integration (`ACLI-011`): `.github/workflows/ci.yml` runs the wrapper test and build tasks on Java 21 and fails on `NO-SOURCE`; first successful run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347.
 
 **Exit criteria:**
 

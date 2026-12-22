@@ -14,7 +14,7 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, and `kotlin-test` versions (`ACLI-010`). The Foojay settings plugin stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases |
 | `application` plugin / CLI runtime | **Implemented** | `mainClass.set("org.example.MainKt")`; `run` and `installDist` tasks available (`ACLI-003`) |
 | Multi-module build | **Proposed** | One root module today; module layout proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
-| CI | **Planned** | `.github/workflows/ci.yml` scaffolded (`ACLI-011`); no real CI run observed yet |
+| CI | **Implemented** | `.github/workflows/ci.yml` runs tests and build on Java 21; first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 (`ACLI-011`) |
 
 ## Gradle Wrapper (wrapper-first)
 
@@ -130,10 +130,10 @@ Implemented today:
 - Single repository (Maven Central), no dynamic versions in the build.
 - Version Catalog centralizing all dependency/plugin versions (`ACLI-010`).
 - Build verified through the wrapper on Windows (2026-12-22): `BUILD SUCCESSFUL`; 4 tests passed.
+- CI running the wrapper build and tests on Java 21 (`ACLI-011`; first green run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347).
 
 Planned:
 
-- CI running the wrapper build and tests (`ACLI-011`; workflow scaffolded, first run not yet observed).
 - Reproducible generation output (deterministic ordering, formatting, and line endings) once generation exists — see [ADR-003](../decisions/ADR-003-code-generation.md).
 
 ## Changing the build
