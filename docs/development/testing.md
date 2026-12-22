@@ -4,14 +4,14 @@
 
 | Item | Status |
 | --- | --- |
-| Test framework configuration | `testImplementation(kotlin("test"))` and `tasks.test { useJUnitPlatform() }` are configured in `build.gradle.kts` |
-| Planned test stack | JUnit 5 / Kotlin Test |
-| Test sources | **None** — `src/test/kotlin/` exists but contains no test files |
-| Test execution | `gradlew.bat test` / `./gradlew test` reports `:test NO-SOURCE` |
-| Verified build | `gradlew.bat build --console=plain` succeeded on 2026-12-21 with `:test NO-SOURCE` |
-| Existing test suite | **None. No test has run or passed.** |
+| Test framework configuration | `testImplementation(libs.kotlin.test)` (from `gradle/libs.versions.toml`) and `tasks.test { useJUnitPlatform() }` are configured in `build.gradle.kts` |
+| Test stack | JUnit 5 / Kotlin Test |
+| Test sources | `src/test/kotlin/AcliHelpTest.kt` (package `org.example`), 4 CLI tests |
+| Test execution | `gradlew.bat test --console=plain` ran 4 tests, 0 failures (reports in `build/test-results/test/`) |
+| Verified build | `gradlew.bat build --console=plain` succeeded on 2026-12-22 |
+| Existing test suite | Root help, short help (`-h`), `doctor --help`, and `--version` output |
 
-The build succeeding means the project compiles and assembles; it does **not** mean any behavior is tested. Establishing the first executable tests is tracked as `ACLI-006` in [TASK.md](../../TASK.md).
+`ACLI-006` established this initial test infrastructure. The build succeeding means the project compiles and assembles; it does **not** mean tests ran — check the test task output or `build/test-results/test/`. Add tests for every new command, engine behavior, or bug fix.
 
 ## TDD strategy
 
@@ -51,7 +51,7 @@ All levels below are **Planned** until test infrastructure and the relevant code
 
 ### CLI tests
 
-- Once the CLI runtime exists, test commands through the command layer, capturing stdout, stderr, and exit codes.
+- Test commands through the command layer, capturing stdout, stderr, and exit codes (current example: `AcliCommand().test(...)` in `AcliHelpTest`).
 - Cover help output, version output, invalid usage, successful read-only commands, conflict errors, and non-interactive behavior.
 - Avoid asserting exact ANSI styling unless explicitly testing terminal behavior; assert plain, stable output where possible.
 
@@ -95,7 +95,7 @@ All levels below are **Planned** until test infrastructure and the relevant code
 
 ## CI and future work
 
-CI is not configured yet (no `.github/` workflows). The planned CI workflow (`ACLI-011`) will run the wrapper build and test tasks and must fail if the test task reports `NO-SOURCE` instead of executing tests. See [build-system.md](build-system.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).
+CI is scaffolded in `.github/workflows/ci.yml` (`ACLI-011`): it runs the wrapper test and build tasks on Java 21 and fails when the test task produces no test reports (`NO-SOURCE`). The workflow has not produced an observed run yet. See [build-system.md](build-system.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Related documents
 

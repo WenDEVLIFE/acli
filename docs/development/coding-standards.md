@@ -9,10 +9,10 @@
 | Kotlin style | Official Kotlin code style enabled in Gradle properties | Consistent with official style; conventions below |
 | Java | No Java sources in ACLI | Conventions for generated Java Android code (planned) |
 | Linters / formatters | None configured | Not planned in the current baseline; add only through an approved task |
-| Error handling | Not applicable (`Main.kt` template only) | Structured errors mapped at the CLI boundary |
+| Error handling | Minimal (`AcliCommand` and `DoctorCommand` placeholders) | Structured errors mapped at the CLI boundary; exit codes defined in `ACLI-012` |
 | Dependency injection | None used | Constructor injection; composition root at CLI entry |
-| Logging / terminal output | `println` in the template | Mordant-based terminal output (proposed, ADR-001); diagnostics separated from machine output |
-| Code organization | Single root module, `Main.kt` only | Boundaries from [architecture.md](../architecture.md) (proposed) |
+| Logging / terminal output | Root command prints via a Mordant `Terminal`; `DoctorCommand` uses Clikt `echo` | Mordant-based terminal output (implemented, ADR-001); conventions below (`ACLI-009`) |
+| Code organization | Single root module, `src/main/kotlin/` (`Main.kt`, `AcliVersion.kt`) | Boundaries from [architecture.md](../architecture.md) (proposed) |
 | Documentation | README/docs baseline | KDoc for public API; ADRs and specs updated with changes |
 
 ## Kotlin conventions (ACLI codebase)
@@ -75,21 +75,22 @@ ACLI itself is Kotlin. Java conventions apply to Java source code **generated fo
 - **Depend on abstractions at layer boundaries.** Application services depend on engine contracts and domain types; engines do not reach back into the CLI or into each other's concrete implementations.
 - **Keep test seams real.** Interfaces/contracts at engine and filesystem boundaries exist so tests can substitute fakes or temporary directories without mocking everything.
 
-## Logging and terminal output (planned)
+## Logging and terminal output
 
-There is no logging framework or terminal-output layer yet. The following conventions are proposed for when the CLI runtime is introduced (proposed stack per ADR-001: Clikt for commands, Mordant for terminal output; not yet adopted):
+These conventions are **agreed** (`ACLI-009`). The CLI runtime exists (`AcliCommand` with a Mordant `Terminal`), but the conventions are not yet enforced by a shared logging/output layer; apply them in all new commands.
 
-- **Separate primary output from diagnostics.** Command results go to stdout; errors, warnings, and progress/diagnostic messages go to stderr so scripts can consume stdout reliably.
+- **Separate primary output from diagnostics.** Command results go to **stdout**; errors, warnings, and progress/diagnostic messages go to **stderr** so scripts can consume stdout reliably. Help and version output may use stdout, as Clikt does.
 - **Human output uses Mordant.** Styling (color, emphasis) is applied where supported, and degrades cleanly when output is not an interactive terminal or when a plain/no-color mode is requested.
+- **Plain and non-interactive output.** When stdout/stderr is not an interactive terminal (piped, captured, or running in CI) or when a plain mode is requested, output must contain no ANSI escape sequences or decorative styling. Do not emit interactive prompts or progress animations in non-interactive environments; use stable line-oriented text instead.
 - **Machine-readable output is explicit.** If structured output (for example JSON) is added, it must not be mixed with human banners or styling; keep it opt-in per command.
-- **Verbosity is controlled.** Default output is concise; detail levels (such as verbose or quiet) are explicit options, not environment-dependent surprises.
+- **Verbosity is controlled.** Default output is concise. `--verbose` adds diagnostic detail on stderr; `--quiet` suppresses non-essential output while keeping errors on stderr. Verbosity must be an explicit option, not an environment-dependent surprise. (The flags are the convention for future commands; no command parses them yet.)
 - **Never print secrets.** Tokens, passwords, keystore credentials, environment dumps, and sensitive file contents must not appear in logs, errors, or generated output. Redact values that might be sensitive.
-- **No logging framework yet.** Do not add one speculatively; conventions for logging are tracked as ACLI-009.
+- **No logging framework yet.** Do not add one speculatively; terminal output goes through the CLI/Mordant layer. Revisit only with an approved task.
 
 ## Code organization
 
 - Follow the proposed boundaries in [architecture.md](../architecture.md) and [ADR-002](../decisions/ADR-002-project-architecture.md): CLI command handling stays thin, application services orchestrate, engines perform inspection/generation/validation, and integrations contribute Android-library-specific knowledge.
-- **Current reality:** a single root Gradle module with `src/main/kotlin/Main.kt` only. Do not create modules or packages ahead of real code.
+- **Current reality:** a single root Gradle module with `src/main/kotlin/Main.kt` and `src/main/kotlin/AcliVersion.kt`, plus `src/test/kotlin/AcliHelpTest.kt`. Do not create modules or packages ahead of real code.
 - Commands must not write project files directly; mutating operations go through the application service and safe-write/validation boundary.
 - Keep generated Android project concerns out of the ACLI runtime; never apply AGP to ACLI.
 - Tests mirror the production package structure under `src/test/kotlin/`.

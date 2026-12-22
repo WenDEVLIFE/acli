@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Proposed.** **No Android support is implemented yet.** ACLI cannot detect, create, inspect, validate, or modify Android projects today; the repository contains only a Kotlin/JVM Gradle scaffold and the template `Main.kt`.
+> **Status: Proposed.** **No Android support is implemented yet.** ACLI cannot detect, create, inspect, validate, or modify Android projects today; the repository contains only the Kotlin/JVM CLI runtime (root command, `--help`, `--version`) and no inspection engine.
 
 ## Fundamental boundary: ACLI is not an Android app
 
@@ -71,7 +71,7 @@ Planned detection is **read-only** and based on inspecting well-known project fi
 | Declared dependencies | Version Catalog entries and dependency blocks in module build scripts |
 | Tests | `src/test`, `src/androidTest`, test dependencies and runner configuration |
 
-The concrete catalogue of signals, confidence levels, and edge cases is a planned task (`ACLI-013` in [TASK.md](../../TASK.md)).
+The concrete catalogue of signals, confidence levels, and edge cases is documented in [android-project-detection.md](android-project-detection.md) (`ACLI-013`).
 
 ## Compatibility validation approach (proposed)
 

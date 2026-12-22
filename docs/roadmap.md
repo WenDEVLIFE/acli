@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Only Phase 1 has an initial baseline in the repository (Gradle scaffold, Gradle Wrapper, and documentation); no ACLI functionality is implemented yet.
+> **Status: strategic plan.** Every phase below is **Planned**. Phase 1 is in progress: the CLI runtime, `--help`/`--version`, and automated tests are implemented, and the CI workflow is scaffolded but has not produced an observed run yet. No feature capability is implemented.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -8,7 +8,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 
 | Phase | Theme | Status |
 | --- | --- | --- |
-| Phase 1 | Foundation (in progress; initial scaffold, wrapper, and docs baseline only) | **Planned** |
+| Phase 1 | Foundation (in progress; CLI runtime, help/version, tests, Version Catalog done; CI awaiting first run) | **Planned** |
 | Phase 2 | Project Inspection | **Planned** |
 | Phase 3 | Project Creation | **Planned** |
 | Phase 4 | Engineering Features | **Planned** |
@@ -25,23 +25,19 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 **Outcome:** ACLI exists as a real, tested, buildable CLI skeleton that users can invoke for help and version information, with the engineering infrastructure needed for later phases.
 
-**Initial baseline already in the repository:**
+**Done in the repository:**
 
-- Kotlin/JVM Gradle project scaffold (`build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`).
-- Gradle Wrapper pinned to Gradle `9.3.0`.
+- Kotlin/JVM Gradle project scaffold (`build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`) and Gradle Wrapper `9.3.0`.
 - JVM toolchain 21 configuration with the Foojay toolchain resolver.
-- `kotlin("test")` and JUnit Platform test task configuration.
-- Default template `src/main/kotlin/Main.kt` (not an ACLI CLI).
-- Initial engineering documentation baseline.
+- Version Catalog (`gradle/libs.versions.toml`) centralizing Kotlin, Clikt, Mordant, and `kotlin-test` versions (`ACLI-010`).
+- CLI runtime bootstrap: Clikt `5.2.1`, Mordant `3.1.1`, Gradle `application` plugin, and the real ACLI entry point (`AcliCommand`) replacing the template.
+- Working `acli --help`, `acli -h`, and `acli --version`, covered by automated tests (`ACLI-004`, `ACLI-005`).
+- Initial test infrastructure with 4 CLI tests executing via the Gradle Wrapper (`ACLI-006`).
+- Command/application architecture, logging/output conventions, error/exit-code conventions, and the Phase 2 detection catalogue (`ACLI-007`, `ACLI-009`, `ACLI-012`, `ACLI-013`).
 
 **Still to deliver in this phase:**
 
-- CLI runtime bootstrap: approved CLI technology (proposed Clikt and Mordant), Gradle `application` plugin, and a real ACLI entry point.
-- Working `acli --help` and `acli --version` behavior.
-- Initial automated test infrastructure with tests that actually execute via the Gradle Wrapper.
-- Initial command/application boundary and logging and error-output conventions.
-- Dependency version centralization (Version Catalog) before the dependency set grows.
-- Continuous integration that builds and tests the project.
+- Continuous integration that builds and tests the project (`ACLI-011`): `.github/workflows/ci.yml` is scaffolded, but a real workflow run has not been observed yet.
 
 **Exit criteria:**
 

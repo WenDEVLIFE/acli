@@ -15,10 +15,10 @@
 | Aspect | Status |
 | --- | --- |
 | Build structure | Single root Gradle module named `acli`; no subprojects |
-| Source code | `src/main/kotlin/Main.kt` contains the root Clikt command (`AcliCommand`) |
-| CLI runtime | Kotlin/JVM application configured with Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1`; root command and `--help` are available; feature subcommands are not yet implemented |
+| Source code | `src/main/kotlin/Main.kt` (root `AcliCommand` and placeholder `DoctorCommand`), `src/main/kotlin/AcliVersion.kt` |
+| CLI runtime | Kotlin/JVM application configured with Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1`; root command, `--help`, `-h`, `--version`, and placeholder `doctor` are available; feature subcommands are not yet implemented |
 | Engines, core, integrations, templates | Not yet implemented |
-| Tests | Automated test source files are not yet present (`:test NO-SOURCE`) |
+| Tests | `src/test/kotlin/AcliHelpTest.kt` with 4 CLI tests covering root help, short help, `doctor --help`, and `--version` |
 | Architecture modules in the tree below | Proposed architecture areas do not yet exist as separate Gradle modules |
 
 ## Proposed target structure

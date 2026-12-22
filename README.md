@@ -6,7 +6,7 @@ _Create. Configure. Engineer. Maintain._
 ACLI is a command-line tool for creating, configuring, inspecting, validating, generating, and maintaining native Android projects. Its long-term vision is to be a comprehensive Android project engineering tool that supports projects across the Android project lifecycle.
 
 > **Project status: early development — Phase 1 (Foundation), in progress.**
-> ACLI now has a bootstrapped root CLI runtime (`AcliCommand` using Clikt `5.2.1` and Mordant `3.1.1`) configured with the Gradle `application` plugin (`org.example.MainKt`). It prints placeholder output and supports `--help`, but **no feature subcommands are implemented**, and there are no tests, CI workflows, or releases yet.
+> ACLI has a bootstrapped root CLI (`AcliCommand` using Clikt `5.2.1` and Mordant `3.1.1`) via the Gradle `application` plugin (`org.example.MainKt`). `--help`, `-h`, and `--version` work and are covered by automated tests; a `doctor` placeholder subcommand exists. **No feature subcommands are implemented**, CI is scaffolded but has not run yet, and there are no releases or `LICENSE`.
 
 ## Vision
 
@@ -50,7 +50,7 @@ All capabilities below are **Planned** unless marked otherwise. None is implemen
 | Configuration format | YAML ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Kotlin code generation | KotlinPoet ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Template-driven generation | Mustache ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
-| Testing | JUnit 5 / Kotlin Test (`kotlin("test")` and JUnit Platform are configured; no test suite exists) | **Planned** |
+| Testing | JUnit 5 / Kotlin Test (`kotlin-test` from the Version Catalog; `AcliHelpTest` with 4 tests) | **Implemented** |
 
 ## Current project status
 
@@ -61,12 +61,13 @@ ACLI is at the very beginning of **Phase 1 — Foundation**. The verified state 
 | Gradle project scaffold | **Implemented** | `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` |
 | Gradle Wrapper | **Implemented** | Gradle `9.3.0`; verified with `gradlew.bat --version` |
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }`; Foojay toolchain resolver `1.0.0` configured in `settings.gradle.kts` |
-| Root CLI entry point | **Implemented** | `AcliCommand` in `src/main/kotlin/Main.kt` (`org.example.MainKt`) uses Clikt `5.2.1` and a Mordant `3.1.1` `Terminal`; prints placeholder output and supports `--help` |
-| Gradle build | **Implemented** | `gradlew.bat build --console=plain` succeeds; `:test NO-SOURCE` because no test sources exist |
-| Automated tests | **Planned** | `testImplementation(kotlin("test"))` and `useJUnitPlatform()` are configured, but there are zero tests |
+| Root CLI entry point | **Implemented** | `AcliCommand` in `src/main/kotlin/Main.kt` (`org.example.MainKt`) uses Clikt `5.2.1` and a Mordant `3.1.1` `Terminal`; supports `--help`, `-h`, `--version`, placeholder root output, and a `doctor` placeholder |
+| Gradle build | **Implemented** | `gradlew.bat build --console=plain` succeeds; `test` executes the test suite |
+| Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` versions (`ACLI-010`) |
+| Automated tests | **Implemented** | `src/test/kotlin/AcliHelpTest.kt` covers root help, short help, `doctor --help`, and `--version`; `gradlew.bat test --console=plain` ran 4 tests with 0 failures |
 | CLI dependencies and commands | **Implemented** (root only) | Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1` are configured (`ACLI-003`). Feature subcommands are **Planned** |
 | Engineering documentation | **Implemented** | This documentation baseline (see [Documentation](#documentation)) |
-| CI and releases | **Planned** | No `.github/` workflows and no releases; no `LICENSE` file exists yet (see [License](#license)) |
+| CI and releases | **Planned** | `.github/workflows/ci.yml` is scaffolded (`ACLI-011`) but no CI run has been observed; no releases; no `LICENSE` file exists yet (see [License](#license)) |
 | Target architecture | **Proposed** | See [docs/architecture.md](docs/architecture.md) and [ADR-002](docs/decisions/ADR-002-project-architecture.md) |
 
 ## Development setup
@@ -97,7 +98,8 @@ Use the wrapper from the repository root:
 
 Important current limitations:
 
-- The build succeeds, but the `test` task reports `NO-SOURCE` because there are no test files. **No tests have run or passed.**
+- Feature subcommands (`create`, `init`, `inspect`, `validate`, `deps`, `generate`) do not exist yet; `doctor` only prints a placeholder message. `--help`, `-h`, and `--version` work.
+- The CI workflow (`.github/workflows/ci.yml`) has not produced an observed run yet.
 - The generated Windows distribution launcher (`build\install\acli\bin\acli.bat`) requires a **Java 21** runtime because the application is compiled for Java 21. Running it with Java 17 fails; see [docs/development/setup.md](docs/development/setup.md) for selecting Java 21.
 - The first wrapper run and dependency resolution require network access.
 
@@ -127,6 +129,7 @@ In short: keep changes focused, add tests for behavior, run the wrapper build be
 | [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md) | Proposed CLI command surface and behavior |
 | [docs/specifications/project-configuration.md](docs/specifications/project-configuration.md) | Proposed `acli.yaml` project configuration |
 | [docs/specifications/android-support.md](docs/specifications/android-support.md) | Proposed Android technology support |
+| [docs/specifications/android-project-detection.md](docs/specifications/android-project-detection.md) | Planned Phase 2 Android project detection catalogue (`ACLI-013`) |
 | [TASK.md](TASK.md) | Operational task tracker with task IDs and evidence |
 | [AGENTS.md](AGENTS.md) | Engineering instructions for AI coding agents |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution workflow and review expectations |

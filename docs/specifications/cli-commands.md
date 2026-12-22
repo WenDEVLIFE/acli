@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Proposed.** **No ACLI commands are implemented yet.** The current application is only the template `src/main/kotlin/Main.kt`, which prints "Hello, Kotlin!" and a small loop. There is no `acli` executable, no CLI dependencies (Clikt/Mordant), and no Gradle `application` plugin. Every command, option, and example below is planned; examples are **not runnable**.
+> **Status: Mixed — root CLI implemented; feature commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. The feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -8,10 +8,10 @@ This document defines the initial, high-level behavior of the `acli` command-lin
 
 Related decisions and tasks:
 
-- CLI technology: [ADR-001](../decisions/ADR-001-cli-technology.md) (Proposed).
-- Command architecture: `ACLI-007` in [TASK.md](../../TASK.md) (planned).
-- Error and exit-code conventions: `ACLI-012` (planned).
-- Logging/output conventions: `ACLI-009` (planned).
+- CLI technology: [ADR-001](../decisions/ADR-001-cli-technology.md) (Accepted and implemented).
+- Command architecture: `ACLI-007` in [TASK.md](../../TASK.md) (documented; [architecture.md](../architecture.md)).
+- Error and exit-code conventions: `ACLI-012` (documented below).
+- Logging/output conventions: `ACLI-009` (documented in [coding-standards.md](../development/coding-standards.md)).
 - Configuration format: [project-configuration.md](project-configuration.md) (Proposed).
 
 ## Global behavior
@@ -22,32 +22,49 @@ The CLI executable is named **`acli`** (proposed; packaging and installation are
 
 ### Global options (proposed)
 
-| Option | Behavior (proposed) | Status |
+| Option | Behavior | Status |
 | --- | --- | --- |
-| `--help` (and `-h` if supported by the chosen framework) | Print global usage, description, and available commands, then exit `0`. Also available on each command to print command help. | Planned |
-| `--version` | Print the ACLI version from a single source of truth, then exit `0`. | Planned |
-| *(no arguments)* | Print help and exit `0` (or a usage message; exact behavior decided with `ACLI-003`/`ACLI-004`). | Planned |
+| `--help` (and `-h`) | Print global usage, description, and available commands, then exit `0`. Also available on each command to print command help. | **Implemented** (`ACLI-004`) |
+| `--version` | Print the ACLI version from a single source of truth, then exit `0`. | **Implemented** (`ACLI-005`) |
+| *(no arguments)* | Currently prints a short placeholder banner and a hint to run `acli --help`, then exits `0`. Whether it should print full help instead is still open. | **Implemented** (placeholder) |
 
-There are no working global options today.
+Running `acli` directly requires the Gradle-wrapper tasks (`gradlew.bat run`) or the generated distribution (`gradlew.bat installDist`); no installed `acli` executable exists yet.
 
-### Output streams and formatting (proposed)
+### Output streams and formatting (agreed, `ACLI-009`)
 
 - **stdout** carries primary command results (reports, tables, generated summaries, help/version output).
 - **stderr** carries errors, warnings, and progress/diagnostic messages, so stdout remains script-friendly.
-- Styling uses Mordant (proposed, ADR-001) with graceful degradation when output is not an interactive terminal or when plain output is requested. Exact flags (such as a no-color or verbose option) are decided in `ACLI-009`.
+- Styling uses Mordant with graceful degradation when output is not an interactive terminal or when plain output is requested. Piped, captured, or CI output contains no ANSI styling or interactive prompts.
+- Verbosity is explicit: default output is concise; `--verbose` adds diagnostic detail on stderr; `--quiet` suppresses non-essential output while keeping errors on stderr. No command parses these flags yet.
 - Machine-readable output formats are not specified yet; if added later, they must be explicit and free of decorative styling.
 - **Secrets must never be printed**; sensitive values are redacted in output and errors.
 
-### Exit codes (proposed draft)
+### Exit codes (agreed, `ACLI-012`)
 
-Final values are to be confirmed by `ACLI-012`; this table is illustrative and not a contract.
+These codes are the contract for new commands. Because structured error handling is not implemented yet, current Clikt usage errors exit with the framework default (`1`) until the CLI boundary maps them to the codes below.
 
-| Code | Meaning (proposed) |
-| --- | --- |
-| `0` | Success — the requested operation completed and any required validation succeeded. |
-| `1` | Command failed — expected operational or validation failure (for example invalid project, conflict, failed validation). |
-| `2` | CLI usage error — unknown command or option, missing or invalid argument. |
-| Other non-zero values | Reserved for future documented categories. |
+| Code | Category | Meaning |
+| --- | --- | --- |
+| `0` | Success | The requested operation completed and any required validation succeeded. For read-only checks (`validate`, `doctor`), no blocking findings were reported. |
+| `1` | Operational failure | A command could not complete for an expected reason: target not found, unsupported project, refused conflict, failed write, external tool failure, or another domain/engine error. |
+| `2` | Usage error | Invalid CLI invocation: unknown command or option, missing argument, invalid argument value. |
+| `3` | Validation/check failure | A read-only check (`validate`, `doctor`) completed and reported at least one blocking finding. |
+| `4` | Unexpected internal error | An unhandled defect or unexpected exception. |
+
+Mapping rules from domain/engine errors to output and exit code:
+
+| Failure category | Stream | Exit code |
+| --- | --- | --- |
+| Invalid CLI input / usage | stderr (concise usage message) | `2` |
+| Missing target / unsupported project / conflict detected / safe-write refusal | stderr (actionable error message) | `1` |
+| Validation or diagnostic findings with blocking severity | stdout (the findings report) plus a short stderr summary | `3` |
+| Non-blocking findings or advisories only | stdout (the findings report) | `0` |
+| External tool failure (for example a target project's wrapper failing) | stderr (message including the failing step; no stack trace by default) | `1` |
+| Unhandled exception / internal defect | stderr (short message; stack trace only via an explicit diagnostic mechanism) | `4` |
+
+- Exit codes are reserved: do not reuse them for different meanings. New categories need a documented update to this table.
+- Errors preserve causes internally; user-facing messages stay concise and never dump secrets or environment values.
+- Signal/termination exits from the JVM (for example `130` on interrupt) are outside this contract.
 
 ## Planned command surface
 
@@ -61,7 +78,7 @@ Final values are to be confirmed by `ACLI-012`; this table is illustrative and n
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-All commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, and `acli doctor --help` (placeholder) exist in code today. All feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
@@ -115,12 +132,14 @@ All commands are **Planned/Proposed**; none is registered in code.
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape only. They are **planned examples; none can be run today**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape only. Only `acli --help` and `acli --version` are runnable today (through `gradlew.bat run --args="..."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
-# Planned examples - NOT runnable. No ACLI CLI exists yet.
+# Runnable today:
 acli --help
 acli --version
+
+# Planned examples - NOT runnable. These commands do not exist yet.
 acli create my-app --language kotlin --ui compose
 acli init
 acli inspect

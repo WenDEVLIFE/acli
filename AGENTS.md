@@ -8,7 +8,7 @@ This file defines how AI coding agents must work in the ACLI repository. It appl
 - **Positioning:** Android Project Engineering CLI
 - **Tagline:** Create. Configure. Engineer. Maintain.
 - **Purpose:** a CLI to create, configure, inspect, validate, generate, and maintain native Android projects.
-- **Current state:** Phase 1 — Foundation (in progress). The repository contains a Kotlin/JVM Gradle scaffold, Gradle Wrapper `9.3.0`, JVM toolchain 21 configuration, `kotlin("test")` with JUnit Platform configured, and the default template `src/main/kotlin/Main.kt`. There are **no ACLI commands, no CLI dependencies, no `application` plugin, no tests, no CI, and no releases**. `Main.kt` is not an ACLI CLI.
+- **Current state:** Phase 1 — Foundation (in progress). The repository contains the Kotlin/JVM Gradle scaffold with the `application` plugin, Gradle Wrapper `9.3.0`, JVM toolchain 21, the Version Catalog (`gradle/libs.versions.toml`), Clikt `5.2.1` and Mordant `3.1.1`, the root CLI entry point (`src/main/kotlin/Main.kt` with `AcliCommand`, `--help`, `-h`, `--version`, and a placeholder `doctor` subcommand), and the initial CLI test suite (`src/test/kotlin/AcliHelpTest.kt`). Feature subcommands, CI runs, and releases do not exist yet.
 
 Read [TASK.md](TASK.md) for current work items and [docs/project.md](docs/project.md) for product context before proposing changes.
 
@@ -17,21 +17,21 @@ Read [TASK.md](TASK.md) for current work items and [docs/project.md](docs/projec
 | Area | Current | Future (not yet added) |
 | --- | --- | --- |
 | Language / platform | Kotlin/JVM (Kotlin JVM plugin `2.4.10`), JVM toolchain 21 | — |
-| Build | Gradle Kotlin DSL, Gradle Wrapper `9.3.0` | Gradle Version Catalog (`gradle/libs.versions.toml`) — **Planned** (`ACLI-010`) |
-| CLI framework | None | Clikt — **Proposed** ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) |
-| Terminal output | None | Mordant — **Proposed** ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) |
+| Build | Gradle Kotlin DSL, Gradle Wrapper `9.3.0`, Version Catalog (`gradle/libs.versions.toml`) | — |
+| CLI framework | Clikt `5.2.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | Feature subcommands — **Planned** |
+| Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | Logging/output layer conventions (`ACLI-009`) — **Agreed**, not yet enforced |
 | Serialization / config | None | kotlinx.serialization, a YAML library (not yet chosen) — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
 | Code generation | None | KotlinPoet, Mustache — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
-| Testing | `kotlin("test")`, JUnit Platform enabled, zero tests | JUnit 5 / Kotlin Test suites — **Planned** |
+| Testing | `kotlin-test` and JUnit Platform configured; `AcliHelpTest` with 4 tests | Additional JUnit 5 / Kotlin Test suites — **Planned** |
 
-Proposed library choices come from ADRs that are not yet formally adopted; they are not approved dependencies. Planned items are accepted direction, such as the Version Catalog (`ACLI-010`). Neither is permission to add dependencies on sight. See [docs/development/build-system.md](docs/development/build-system.md) and the architecture decision records starting with [ADR-001](docs/decisions/ADR-001-cli-technology.md).
+Proposed library choices (kotlinx.serialization, a YAML library, KotlinPoet, Mustache) come from ADRs that are not yet formally adopted (ADR-003); they are not approved dependencies. Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)). Planned items are accepted direction. Neither status is permission to add dependencies on sight. See [docs/development/build-system.md](docs/development/build-system.md) and the architecture decision records starting with [ADR-001](docs/decisions/ADR-001-cli-technology.md).
 
 ## Architectural boundaries
 
 - **ACLI CLI runtime vs. managed Android projects.** ACLI is a Kotlin/JVM application, **not** an Android application. The code in this repository must never depend on the Android Gradle Plugin or the Android SDK at runtime.
 - **AGP belongs only to Android projects that ACLI creates, inspects, or manages.** Never apply `com.android.application` or `com.android.library` to the ACLI build, and never add AGP to the root build as a runtime dependency. Reading or validating AGP configuration in a target project is allowed only through file inspection and, where explicitly designed, the target project's own Gradle wrapper.
 - **CLI stays thin; engines do the work.** Command classes parse input and present results. Application services orchestrate. Engines perform project inspection, generation, dependency changes, compatibility checks, and migrations. Do not put engine logic in command handlers.
-- **Architecture is proposed, not current.** [docs/architecture.md](docs/architecture.md) and [ADR-002](docs/decisions/ADR-002-project-architecture.md) describe a target structure. The repository is currently a single root Gradle module with `Main.kt` only. Do not create modules or packages merely to match the drawing; add structure when real code justifies it.
+- **Architecture is proposed, not current.** [docs/architecture.md](docs/architecture.md) and [ADR-002](docs/decisions/ADR-002-project-architecture.md) describe a target structure. The repository is currently a single root Gradle module with `Main.kt` and `AcliVersion.kt`. Do not create modules or packages merely to match the drawing; add structure when real code justifies it.
 - **Generated project functionality is separate from CLI functionality.** Code generated for Android projects must not leak into the CLI runtime classpath, and CLI-only concerns must not be emitted into generated projects.
 
 ## Kotlin coding standards
@@ -52,15 +52,15 @@ Follow [docs/development/coding-standards.md](docs/development/coding-standards.
 - Keep the build in Kotlin DSL. Do not convert build scripts to Groovy.
 - Do not change `group`, `version`, `rootProject.name`, toolchain configuration, or plugin versions without a task that requires it.
 - Do not add plugins or dependencies speculatively. Every dependency needs a concrete use and justification (see dependency rules below).
-- No `application` plugin or `run` task exists today. Do not document or assume `./gradlew run` works until a task adds it.
+- The `application` plugin and `run` task exist (`ACLI-003`). `mainClass` is `org.example.MainKt`.
 - Do not apply AGP to the ACLI build under any circumstance.
-- Version catalog adoption is planned (ACLI-010). Until it is implemented, follow the existing direct-declaration style.
+- Dependencies and plugin versions are declared in `gradle/libs.versions.toml` (`ACLI-010`). Add new ones there instead of inline strings. The Foojay settings plugin in `settings.gradle.kts` is the documented exception (settings plugins cannot resolve catalog aliases).
 - Multi-module builds follow [ADR-002](docs/decisions/ADR-002-project-architecture.md): create Gradle modules progressively when code exists, not as empty placeholders.
 - Verify build changes with the wrapper: `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`).
 
 ## Testing requirements
 
-- Current reality: **zero tests exist**. `gradlew.bat test` reports `:test NO-SOURCE`. The build succeeding does **not** mean tests passed.
+- Current reality: `src/test/kotlin/AcliHelpTest.kt` contains 4 CLI tests (root help, short help, `doctor --help`, `--version`) and `gradlew.bat test --console=plain` executes them. Every new behavior still needs its own automated tests; do not assume the existing suite covers new code.
 - Follow TDD for new behavior where practical: Red → Green → Refactor. Write a failing test first, make it pass, then refactor.
 - Every new command, engine behavior, or bug fix needs automated tests at the appropriate level: unit tests for pure logic, integration tests for file-system and engine flows, CLI tests for command parsing and output.
 - Tests must be deterministic: no uncontrolled clock, network, randomness, or machine-specific paths. Use temporary directories for file-system tests and never mutate the repository during a test.
@@ -93,11 +93,11 @@ See [docs/development/testing.md](docs/development/testing.md).
 ## Dependency management rules
 
 - **Avoid unnecessary dependencies.** Prefer Kotlin/JVM standard library and existing project facilities before adding a library.
-- Adding a runtime or test dependency requires a concrete need, justification, and approval through the relevant task. Proposed library choices (Clikt, Mordant, kotlinx.serialization, a YAML library, KotlinPoet, Mustache) come from ADRs that are not yet formally adopted (for the CLI stack, `ACLI-014` reviews [ADR-001](docs/decisions/ADR-001-cli-technology.md) before `ACLI-003`); planned items (such as the Version Catalog, `ACLI-010`) are accepted direction. Neither is permission to add dependencies as drive-by changes.
-- Exact library coordinates and versions for proposed and planned dependencies have not been chosen. Do not guess or pin versions during documentation-only or unrelated work.
+- Adding a runtime or test dependency requires a concrete need, justification, and approval through the relevant task. Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md), `ACLI-014` / `ACLI-003`). Proposed library choices (kotlinx.serialization, a YAML library, KotlinPoet, Mustache) come from [ADR-003](docs/decisions/ADR-003-code-generation.md), which is not yet accepted; they are not approved dependencies.
+- Dependencies and plugin versions belong in `gradle/libs.versions.toml` (`ACLI-010`). Do not pin versions inline in build scripts.
 - Keep dependency roles separated: CLI runtime dependencies must never include the Android Gradle Plugin. Template content and generated-project dependencies are a separate concern from ACLI's own classpath.
 - Prefer stable releases; avoid dynamic versions (`+`, `latest.release`), snapshots, and unmaintained libraries. Check license compatibility before adding a dependency; record notable choices in an ADR or the build documentation.
-- When a version catalog exists, declare dependencies there instead of inline strings. It does not exist yet.
+- When a version catalog exists, declare dependencies there instead of inline strings. The catalog is implemented (`gradle/libs.versions.toml`).
 
 ## Documentation rules
 

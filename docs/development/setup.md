@@ -1,6 +1,6 @@
 # Development Environment Setup
 
-This guide prepares a local environment for building and contributing to ACLI. ACLI is currently a Kotlin/JVM Gradle scaffold with no working CLI commands; setup is limited to cloning the repository, verifying the Gradle Wrapper, and running the build.
+This guide prepares a local environment for building and contributing to ACLI. ACLI currently has a root CLI runtime (`AcliCommand`) with `--help`, `-h`, `--version`, and a placeholder `doctor` subcommand; setup covers cloning the repository, verifying the Gradle Wrapper, running the build and tests, and running the CLI.
 
 ## Prerequisites
 
@@ -73,7 +73,7 @@ gradlew.bat build --console=plain
 ./gradlew build --console=plain
 ```
 
-The build was verified on 2026-12-21 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. Because there are no test sources, the output includes `:test NO-SOURCE`. **This is a successful build, not a passing test run.**
+The build was verified on 2026-12-22 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 4 tests in `org.example.AcliHelpTest` with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
 
 ## Test
 
@@ -87,7 +87,7 @@ gradlew.bat test --console=plain
 ./gradlew test --console=plain
 ```
 
-Current expectation: the `test` task reports `NO-SOURCE` because `src/test/` contains no test files. `testImplementation(kotlin("test"))` and `tasks.test { useJUnitPlatform() }` are already configured, so tests added under `src/test/kotlin/` will be picked up. There are zero tests today; see [testing.md](testing.md) and task `ACLI-006` in [TASK.md](../../TASK.md).
+`testImplementation(libs.kotlin.test)` (from `gradle/libs.versions.toml`) and `tasks.test { useJUnitPlatform() }` are configured. The initial suite in `src/test/kotlin/AcliHelpTest.kt` covers root help, short help (`-h`), `doctor --help`, and `--version`; see [testing.md](testing.md) and task `ACLI-006` in [TASK.md](../../TASK.md).
 
 ## Running the CLI
 
@@ -106,8 +106,8 @@ gradlew.bat installDist --console=plain
 The generated Windows launcher is at `build\install\acli\bin\acli.bat` and requires a **Java 21** runtime (see [JDK and toolchain notes](#jdk-and-toolchain-notes)).
 
 What does not work yet:
-- Feature subcommands are not implemented yet; only the placeholder root `AcliCommand` and `--help` exist.
-- There are no automated tests (`:test NO-SOURCE`), CI workflows, or releases.
+- Feature subcommands are not implemented yet; only the root `AcliCommand` (`--help`, `-h`, `--version`, placeholder output) and the placeholder `doctor` subcommand exist.
+- CI is scaffolded (`.github/workflows/ci.yml`) but no workflow run has been observed; there are no releases yet.
 
 ## IDE setup (IntelliJ IDEA, optional)
 
@@ -115,7 +115,7 @@ What does not work yet:
 2. Use the Gradle Wrapper (`gradle-wrapper.properties`) rather than a local Gradle distribution.
 3. Ensure the project SDK/toolchain resolves to JVM 21 (or allow the Foojay resolver to provide it).
 4. Do not commit IDE local state. `.idea/` mostly contains ignored files; keep local configuration out of commits.
-5. Use the run configurations only after `ACLI-003` adds a real application entry point.
+5. Run configurations can use the Gradle `run` task (main class `org.example.MainKt`).
 
 ## AI agent setup (OpenCode)
 
@@ -136,8 +136,8 @@ Ignored by Git (do not commit): `build/`, `.gradle/`, `.kotlin/`, `.atl/`, most 
 | --- | --- |
 | Wrapper download fails | Network or proxy problem while fetching Gradle `9.3.0`. Check connectivity; only then review proxy settings. |
 | Toolchain provisioning error | JDK 21 is missing and Foojay cannot download it. Install JDK 21 or allow network access. |
-| `:test NO-SOURCE` | Expected today: there are no test files. Add tests once `ACLI-006` establishes the test suite. |
-| `run` task not found | Expected: the `application` plugin is not applied yet (`ACLI-003`). |
+| `:test NO-SOURCE` | No test source files were found. `src/test/kotlin/` should contain the test suite; check that you are in the repository root. |
+| `run` task not found | Ensure `build.gradle.kts` applies the `application` plugin (`ACLI-003`). |
 | AI skills not discovered | OpenCode was started outside the repository root. Reopen it from the repository root. |
 
 ## Next steps
