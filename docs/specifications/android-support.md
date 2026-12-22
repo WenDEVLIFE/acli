@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Partial.** **Inspection and project creation are implemented; broader Android support is not.** ACLI can inspect native Android projects read-only (`acli inspect`) and create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`). It cannot yet initialize ACLI configuration, validate compatibility, manage dependencies, generate features, or migrate projects.
+> **Status: Partial.** **Inspection, project creation, and ACLI configuration init are implemented; broader Android support is not.** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), and write `acli.yaml` for existing Android projects (`acli init`). It cannot yet validate compatibility, manage dependencies, generate features, or migrate projects.
 
 ## Fundamental boundary: ACLI is not an Android app
 

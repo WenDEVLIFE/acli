@@ -1,6 +1,6 @@
 # ACLI Project Configuration (`acli.yaml`)
 
-> **Status: Proposed / Draft.** The file name, format, schema, and validation rules below are a design draft. **No parser, loader, or configuration code exists.** No `acli.yaml` file exists in this repository, and no command currently reads or writes one.
+> **Status: Draft schema — written by `acli init`, not yet parsed.** `acli init` creates `acli.yaml` from detected project facts (`ACLI-022`); no loader or validator parses the file yet. No `acli.yaml` file exists in this repository, and no command other than `init` reads or writes one.
 
 ## Purpose and scope
 
@@ -19,7 +19,7 @@
 | Encoding | UTF-8 |
 | Format | YAML (decoded by a YAML library, not yet selected, into kotlinx.serialization models — proposed, see [ADR-003](../decisions/ADR-003-code-generation.md)) |
 
-No code loads this file yet; creation is tied to the planned `acli init` and `acli create` commands ([cli-commands.md](cli-commands.md)).
+`acli init` now writes this file; no code loads or validates it yet ([cli-commands.md](cli-commands.md)). `acli create` does not yet write `acli.yaml`.
 
 ## Draft file format
 
@@ -111,12 +111,12 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 
 | Command | Relationship to `acli.yaml` (proposed) |
 | --- | --- |
-| `acli init` | Creates initial configuration from detected project facts and user overrides; refuses to overwrite an existing file without explicit action. |
-| `acli create` | Generates initial configuration for a new project. |
+| `acli init` | **Implemented**: creates initial configuration from detected project facts and user overrides; refuses to overwrite an existing file unless `--force`. |
+| `acli create` | Does not write `acli.yaml` yet; planned to generate initial configuration for a new project. |
 | `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. |
 | `acli deps` / `acli generate` | Read configuration for defaults and target conventions; do not modify `acli.yaml` unless an explicit option requests it. |
 
-All of these commands are **Planned**; nothing reads `acli.yaml` today ([cli-commands.md](cli-commands.md)).
+`acli init` is implemented and writes the file; no command reads or validates `acli.yaml` yet ([cli-commands.md](cli-commands.md)).
 
 ## Open questions
 

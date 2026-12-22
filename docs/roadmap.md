@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phase 1 and Phase 2 are complete. Phase 3 is in progress: `acli create` generates and (in verification) builds Android projects for Kotlin+Compose, Kotlin+XML, and Java+XML; `acli init` and post-create validation reporting remain.
+> **Status: strategic plan.** Every phase below is **Planned**. Phase 1 and Phase 2 are complete. Phase 3 is in progress: `acli create` generates and (in verification) builds Android projects for Kotlin+Compose, Kotlin+XML, and Java+XML; `acli init` writes `acli.yaml`; post-create validation reporting remains.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -10,7 +10,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | --- | --- | --- |
 | Phase 1 | Foundation (complete; CLI runtime, help/version, tests, Version Catalog, conventions, CI) | **Implemented** |
 | Phase 2 | Project Inspection (complete; read-only `acli inspect` with facts, dependencies, diagnostics) | **Implemented** |
-| Phase 3 | Project Creation (in progress; `acli create` implemented and build-verified; `acli init` pending) | **Planned** |
+| Phase 3 | Project Creation (in progress; `acli create` + `acli init` implemented; post-create validation pending) | **Planned** |
 | Phase 4 | Engineering Features | **Planned** |
 | Phase 5 | Code Generation | **Planned** |
 | Phase 6 | Advanced Engineering | **Planned** |
@@ -82,17 +82,17 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 3 — Project Creation
 
-**Status: In progress** — `acli create` implemented and verified with real builds (`ACLI-019`–`ACLI-021`); `acli init` and CLI build-validation reporting pending (`ACLI-022`, `ACLI-023`).
+**Status: In progress** — `acli create` implemented and verified with real builds (`ACLI-019`–`ACLI-021`); `acli init` implemented (`ACLI-022`); post-create validation reporting pending (`ACLI-023`).
 
 **Delivered so far:**
 
 - Project-creation domain model, conflict-checked safe-write boundary with atomic file moves, and `CreateProjectService` validation.
 - Deterministic Android project templates for Kotlin+Compose, Kotlin+XML, and Java+XML using Gradle Kotlin DSL, Version Catalog, and Gradle wrapper (`9.6.0`); `acli create` CLI with `--dry-run` and conflict refusal.
-- Real-build verification of generated projects (`assembleDebug` + `testDebugUnitTest`) for all three supported combinations; 32 automated tests.
+- `acli init` generating `acli.yaml` from inspection facts with overrides, refusal of non-Android targets, and explicit `--force` overwrite.
+- Real-build verification of generated projects (`assembleDebug` + `testDebugUnitTest`) for all three supported combinations; 42 automated tests.
 
 **Remaining:**
 
-- `acli init` to write `acli.yaml` for existing Android projects (`ACLI-022`).
 - Optional post-create build validation reporting through the generated project's wrapper (`ACLI-023`).
 
 **Outcome:** ACLI can create new native Android projects and initialize ACLI configuration in existing projects using maintained templates.

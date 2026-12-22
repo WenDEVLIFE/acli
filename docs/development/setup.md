@@ -73,7 +73,7 @@ gradlew.bat build --console=plain
 ./gradlew build --console=plain
 ```
 
-The build was verified on 2026-12-22 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 32 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
+The build was verified on 2026-12-22 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 42 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
 
 ## Test
 
@@ -106,8 +106,9 @@ gradlew.bat installDist --console=plain
 The generated Windows launcher is at `build\install\acli\bin\acli.bat` and requires a **Java 21** runtime (see [JDK and toolchain notes](#jdk-and-toolchain-notes)).
 
 What does not work yet:
-- Only `inspect` (read-only project facts, dependencies, diagnostics) and `create` (new projects for Kotlin+Compose, Kotlin+XML, Java+XML) are implemented among feature commands; `init`, `validate`, `deps`, and `generate` are not implemented, and `doctor` is still a placeholder.
+- Only `inspect` (read-only project facts, dependencies, diagnostics), `create` (new projects for Kotlin+Compose, Kotlin+XML, Java+XML), and `init` (`acli.yaml` from detected facts) are implemented among feature commands; `validate`, `deps`, and `generate` are not implemented, and `doctor` is still a placeholder.
 - `inspect` reports diagnostics without failing the command and does not expand Version Catalog bundles.
+- `acli.yaml` is written by `init` but not parsed or validated by any command yet.
 - `create` does not run Gradle validation itself yet (`ACLI-023`); generated projects were verified manually with `assembleDebug`/`testDebugUnitTest`.
 - CI is configured (`.github/workflows/ci.yml`) and has a green run; there are no releases yet.
 
