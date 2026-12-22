@@ -73,7 +73,7 @@ gradlew.bat build --console=plain
 ./gradlew build --console=plain
 ```
 
-The build was verified on 2026-12-22 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 12 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
+The build was verified on 2026-12-22 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 17 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
 
 ## Test
 
@@ -106,8 +106,8 @@ gradlew.bat installDist --console=plain
 The generated Windows launcher is at `build\install\acli\bin\acli.bat` and requires a **Java 21** runtime (see [JDK and toolchain notes](#jdk-and-toolchain-notes)).
 
 What does not work yet:
-- Only `inspect` (read-only project facts) is implemented among feature commands; `create`, `init`, `validate`, `deps`, and `generate` are not implemented, and `doctor` is still a placeholder.
-- `inspect` does not list dependencies or emit diagnostics yet (`ACLI-018`).
+- Only `inspect` (read-only project facts, dependencies, diagnostics) is implemented among feature commands; `create`, `init`, `validate`, `deps`, and `generate` are not implemented, and `doctor` is still a placeholder.
+- `inspect` reports diagnostics without failing the command and does not expand Version Catalog bundles.
 - CI is configured (`.github/workflows/ci.yml`) and has a green run; there are no releases yet.
 
 ## IDE setup (IntelliJ IDEA, optional)

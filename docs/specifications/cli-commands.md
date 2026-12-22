@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI and read-only `inspect` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-017`): it reports detected/unknown project facts read-only from text inspection; dependency listing and diagnostics are pending (`ACLI-018`). A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI and read-only `inspect` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -96,12 +96,12 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, and `acli d
 
 ### `acli inspect`
 
-- **Status:** **Implemented (partial, `ACLI-015`–`ACLI-017`)** — read-only, static file inspection; no target code or Gradle build is executed. Dependencies and diagnostics are pending (`ACLI-018`).
+- **Status:** **Implemented (`ACLI-015`–`ACLI-018`)** — read-only, static file inspection; no target code or Gradle build is executed.
 - **Purpose:** Report a read-only, structured understanding of an Android project.
 - **Inputs:** positional project path (default: current directory).
-- **Outputs implemented:** Android project detection, modules, Gradle wrapper version, AGP and Kotlin plugin versions (including Version Catalog aliases), Version Catalog presence and entries, per-module `applicationId`, `namespace`, Kotlin/Java source presence, Compose signals, XML layout count, `compileSdk`/`minSdk`/`targetSdk`, and manifest presence. Each fact is reported as detected, inferred, or unknown with its source; unknown facts state why they could not be determined.
-- **Still planned for this command:** declared dependency listing, basic diagnostics, and output formatting options.
-- **Failure behavior:** missing or non-directory target prints an error to stderr and exits `1` (see [Exit codes](#exit-codes-agreed-acli-012)).
+- **Outputs implemented:** Android project detection, modules, Gradle wrapper version, AGP and Kotlin plugin versions (including Version Catalog aliases), Version Catalog presence and entries, per-module `applicationId`, `namespace`, Kotlin/Java source presence, Compose signals, XML layout count, `compileSdk`/`minSdk`/`targetSdk`, manifest presence, declared dependencies (configuration, declaration, resolved coordinate where statically known), and diagnostics with severity, code, evidence source, and remediation. Each fact is reported as detected, inferred, or unknown with its source; unknown facts state why they could not be determined.
+- **Still planned for this command:** output formatting options (such as machine-readable output); Version Catalog bundle expansion.
+- **Failure and exit behavior:** missing or non-directory target prints an error to stderr and exits `1`. Diagnostics reported by `inspect` do not fail the command (exit `0`); they are informational findings, not a validation gate (see [Exit codes](#exit-codes-agreed-acli-012)).
 - **Safety:** strictly read-only; does not execute project code or builds.
 
 ### `acli validate`

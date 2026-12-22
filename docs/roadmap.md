@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phase 1 is complete. Phase 2 is in progress: read-only `acli inspect` is implemented with automated tests; dependency listing and diagnostics remain.
+> **Status: strategic plan.** Every phase below is **Planned**. Phase 1 is complete. Phase 2 is complete: read-only `acli inspect` reports facts, declared dependencies, and diagnostics with automated tests; Phase 3 is next.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -9,7 +9,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase | Theme | Status |
 | --- | --- | --- |
 | Phase 1 | Foundation (complete; CLI runtime, help/version, tests, Version Catalog, conventions, CI) | **Implemented** |
-| Phase 2 | Project Inspection (in progress; read-only `acli inspect` implemented; dependencies/diagnostics pending) | **Planned** |
+| Phase 2 | Project Inspection (complete; read-only `acli inspect` with facts, dependencies, diagnostics) | **Implemented** |
 | Phase 3 | Project Creation | **Planned** |
 | Phase 4 | Engineering Features | **Planned** |
 | Phase 5 | Code Generation | **Planned** |
@@ -51,17 +51,14 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 2 — Project Inspection
 
-**Status: In progress** — read-only inspection engine and `acli inspect` implemented (`ACLI-015`–`ACLI-017`); dependency listing, diagnostics, and exit verification pending (`ACLI-018`).
+**Status: Complete** — read-only inspection engine, `acli inspect` command, dependency reporting, and diagnostics implemented (`ACLI-015`–`ACLI-018`).
 
-**Delivered so far:**
+**Delivered:**
 
 - Read-only static detection of Android project presence, modules, Gradle wrapper version, AGP/Kotlin plugin versions (including Version Catalog aliases), Version Catalog entries, Kotlin/Java source presence, Compose/XML signals, manifest presence, `applicationId`, `namespace`, and SDK levels, with detected/unknown classification and sources.
-- `acli inspect [path]` command and automated tests on single-module, multi-module, partial, non-Android, and read-only fixtures.
-
-**Remaining:**
-
-- Declared dependency facts and basic read-only diagnostics.
-- Representative-fixture verification for Phase 2 exit.
+- Declared dependency extraction per module (literal coordinates, `platform(...)`/`enforcedPlatform(...)`, `project(...)`, `kotlin(...)`, Version Catalog aliases), with dynamic/non-literal notations reported as unknown.
+- Basic diagnostics (errors/warnings with evidence and remediation) for missing Gradle setup/wrapper/manifest/module files, versionless or conflicting plugin declarations, conflicting module configuration, and non-Gradle targets.
+- `acli inspect [path]` command and 17 automated tests covering single-module, multi-module, partial, non-Android, dependency, diagnostics, read-only, and failure fixtures.
 
 **Outcome:** ACLI can understand an existing native Android project without modifying it: detect what kind of project it is and report its structure, toolchain, and dependencies.
 
