@@ -1,6 +1,7 @@
 package org.example.acli.engines.project
 
 import org.example.acli.core.domain.Confidence
+import org.example.acli.core.domain.DiagnosticSeverity
 import org.example.acli.core.domain.Fact
 import java.nio.file.Files
 import java.nio.file.Path
@@ -280,6 +281,204 @@ class ProjectInspectorTest {
         inspector.inspect(root)
 
         assertEquals(before, snapshotTree(root))
+    }
+
+    @Test
+    fun `extracts declared dependencies with configurations and catalog resolution`() = withTempProject { root ->
+        write(root, "settings.gradle.kts", "rootProject.name = \"demo\"\n")
+        write(
+            root,
+            "gradle/libs.versions.toml",
+            """
+            [versions]
+            clikt = "5.2.1"
+            compose = "1.7.0"
+
+            [libraries]
+            clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
+            androidx-compose-ui = { module = "androidx.compose.ui:ui", version.ref = "compose" }
+            compose-bom = { module = "androidx.compose:compose-bom" }
+
+            [bundles]
+            ui = ["androidx-compose-ui"]
+            """.trimIndent(),
+        )
+        write(
+            root,
+            "build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "8.7.3"
+                id("org.jetbrains.kotlin.android") version "2.4.10"
+            }
+
+            dependencies {
+                // implementation("com.example:commented-out:1.0")
+                implementation("androidx.core:core-ktx:1.12.0")
+                implementation("com.example:no-version")
+                implementation(libs.clikt)
+                implementation(libs.androidx.compose.ui)
+                implementation(platform(libs.compose.bom))
+                implementation(project(":core"))
+                testImplementation(kotlin("test"))
+                implementation(libs.versions.dynamic.get())
+                implementation(libs.bundles.ui)
+                implementation(libs.missing.alias)
+                implementation(someVariable)
+                implementation("com.example:dynamic:${'$'}version")
+            }
+            """.trimIndent(),
+        )
+
+        val snapshot = inspector.inspect(root)
+        val dependencies = snapshot.modules.single().dependencies
+
+        assertEquals(12, dependencies.size)
+        assertEquals("androidx.core:core-ktx:1.12.0", detectedDependency(dependencies, "implementation", "\"androidx.core:core-ktx:1.12.0\""))
+        assertEquals("com.example:no-version", detectedDependency(dependencies, "implementation", "\"com.example:no-version\""))
+        assertEquals("com.github.ajalt.clikt:clikt:5.2.1", detectedDependency(dependencies, "implementation", "libs.clikt"))
+        assertEquals("androidx.compose.ui:ui:1.7.0", detectedDependency(dependencies, "implementation", "libs.androidx.compose.ui"))
+        assertEquals("androidx.compose:compose-bom", detectedDependency(dependencies, "implementation", "platform(libs.compose.bom)"))
+        assertEquals("project(:core)", detectedDependency(dependencies, "implementation", "project(\":core\")"))
+        assertEquals("org.jetbrains.kotlin:kotlin-test:2.4.10", detectedDependency(dependencies, "testImplementation", "kotlin(\"test\")"))
+
+        val unknownExpressions = setOf(
+            "libs.versions.dynamic.get()",
+            "libs.bundles.ui",
+            "libs.missing.alias",
+            "someVariable",
+            "\"com.example:dynamic:\$version\"",
+        )
+        dependencies.filter { it.declaration in unknownExpressions }.forEach { dependency ->
+            assertIs<Fact.Unknown>(dependency.coordinate)
+        }
+        assertTrue(dependencies.none { it.declaration.contains("commented-out") })
+    }
+
+    @Test
+    fun `complete Android project produces no diagnostics`() = withTempProject { root ->
+        write(root, "settings.gradle.kts", "rootProject.name = \"demo\"\n")
+        write(
+            root,
+            "build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "8.7.3"
+                id("org.jetbrains.kotlin.android") version "2.4.10"
+            }
+
+            android {
+                namespace = "com.example.demo"
+                compileSdk = 35
+                defaultConfig {
+                    applicationId = "com.example.demo"
+                    minSdk = 24
+                    targetSdk = 35
+                }
+            }
+            """.trimIndent(),
+        )
+        write(
+            root,
+            "gradle/wrapper/gradle-wrapper.properties",
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.3.0-bin.zip\n",
+        )
+        write(root, "src/main/AndroidManifest.xml", "<manifest/>")
+
+        val snapshot = inspector.inspect(root)
+
+        assertTrue(snapshot.diagnostics.isEmpty(), "Expected no diagnostics but was ${snapshot.diagnostics}")
+    }
+
+    @Test
+    fun `reports diagnostics for missing wrapper, versionless plugin, and missing manifest`() = withTempProject { root ->
+        write(root, "settings.gradle.kts", "include(\":app\")\n")
+        write(
+            root,
+            "app/build.gradle.kts",
+            """
+            plugins {
+                id("com.android.library")
+            }
+
+            android {
+                namespace = "com.example.lib"
+                compileSdk = 34
+            }
+            """.trimIndent(),
+        )
+
+        val snapshot = inspector.inspect(root)
+        val codes = snapshot.diagnostics.map { it.code }.toSet()
+
+        assertEquals(
+            setOf("missing-gradle-wrapper", "plugin-version-missing", "missing-android-manifest"),
+            codes,
+        )
+        val versionDiagnostic = snapshot.diagnostics.single { it.code == "plugin-version-missing" }
+        assertEquals(DiagnosticSeverity.WARNING, versionDiagnostic.severity)
+        assertEquals("app/build.gradle.kts", versionDiagnostic.source.path)
+        assertTrue(versionDiagnostic.remediation?.isNotBlank() == true)
+    }
+
+    @Test
+    fun `reports diagnostics for conflicts and missing module directory`() = withTempProject { root ->
+        write(root, "settings.gradle.kts", "include(\":app\", \":missing\")\n")
+        write(
+            root,
+            "build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "8.7.3"
+                id("com.android.library") version "8.8.0"
+            }
+            """.trimIndent(),
+        )
+        write(
+            root,
+            "app/build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "8.7.3"
+            }
+
+            android {
+                namespace = "com.example.app"
+                namespace = "com.example.other"
+                compileSdk = 35
+                compileSdk = 34
+            }
+            """.trimIndent(),
+        )
+        write(
+            root,
+            "gradle/wrapper/gradle-wrapper.properties",
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.3.0-bin.zip\n",
+        )
+
+        val snapshot = inspector.inspect(root)
+        val byCode = snapshot.diagnostics.groupBy { it.code }
+
+        assertEquals(DiagnosticSeverity.ERROR, byCode.getValue("plugin-version-conflict").single().severity)
+        assertTrue(byCode.containsKey("missing-module-directory"))
+        assertEquals(2, byCode.getValue("conflicting-module-configuration").size)
+        assertTrue(byCode.containsKey("missing-android-manifest"))
+    }
+
+    @Test
+    fun `reports a diagnostic when no Gradle files exist`() = withTempProject { root ->
+        val snapshot = inspector.inspect(root)
+
+        assertEquals(listOf("no-gradle-project"), snapshot.diagnostics.map { it.code })
+    }
+
+    private fun detectedDependency(
+        dependencies: List<org.example.acli.core.domain.DependencyDeclaration>,
+        configuration: String,
+        declaration: String,
+    ): String {
+        val dependency = dependencies.single { it.configuration == configuration && it.declaration == declaration }
+        return detected(dependency.coordinate)
     }
 
     private fun snapshotTree(root: Path): Map<String, Long> =

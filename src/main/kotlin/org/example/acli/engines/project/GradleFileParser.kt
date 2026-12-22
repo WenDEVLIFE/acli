@@ -17,6 +17,8 @@ internal data class ParsedCatalog(
     val plugins: List<ParsedCatalogEntry>,
 )
 
+internal data class RawDependency(val configuration: String, val expression: String)
+
 /**
  * Minimal, read-only parser for the subset of Gradle Kotlin/Groovy DSL and TOML catalog syntax
  * needed to report project facts. It never evaluates scripts.
@@ -149,6 +151,56 @@ internal object GradleFileParser {
         return declared.distinctBy { Triple(it.id, it.version, it.sourcePath) }
     }
 
+    fun parseDependencyCalls(buildText: String): List<RawDependency> {
+        val blocks = extractBlocks(stripComments(buildText), "dependencies")
+        val calls = mutableListOf<RawDependency>()
+
+        for (block in blocks) {
+            var index = 0
+            while (index < block.length) {
+                val char = block[index]
+                when {
+                    char.isWhitespace() || char == ';' || char == ',' -> index++
+                    char == '{' -> {
+                        val close = findMatchingBrace(block, index)
+                        index = if (close < 0) block.length else close + 1
+                    }
+                    char.isLetter() || char == '_' -> {
+                        val start = index
+                        while (index < block.length && (block[index].isLetterOrDigit() || block[index] == '_')) {
+                            index++
+                        }
+                        val name = block.substring(start, index)
+                        var lookahead = index
+                        while (lookahead < block.length && block[lookahead].isWhitespace()) {
+                            lookahead++
+                        }
+                        if (lookahead < block.length && block[lookahead] == '(') {
+                            val close = findMatchingParen(block, lookahead)
+                            if (close < 0) {
+                                index = block.length
+                            } else {
+                                val expression = block.substring(lookahead + 1, close).trim()
+                                if (expression.isNotEmpty()) {
+                                    calls.add(RawDependency(name, expression))
+                                }
+                                index = close + 1
+                            }
+                        } else if (lookahead < block.length && block[lookahead] == '{') {
+                            val close = findMatchingBrace(block, lookahead)
+                            index = if (close < 0) block.length else close + 1
+                        } else {
+                            index = lookahead
+                        }
+                    }
+                    else -> index++
+                }
+            }
+        }
+
+        return calls.distinct()
+    }
+
     fun parseCatalog(text: String): ParsedCatalog {
         var section = ""
         val versions = linkedMapOf<String, String>()
@@ -216,6 +268,37 @@ internal object GradleFileParser {
             searchFrom = closeIndex + 1
         }
         return blocks
+    }
+
+    private fun findMatchingParen(text: String, openIndex: Int): Int {
+        var depth = 0
+        var quote: Char? = null
+        var index = openIndex
+        while (index < text.length) {
+            val char = text[index]
+            if (quote != null) {
+                if (char == '\\') {
+                    index += 2
+                    continue
+                }
+                if (char == quote) {
+                    quote = null
+                }
+            } else {
+                when (char) {
+                    '"', '\'' -> quote = char
+                    '(' -> depth++
+                    ')' -> {
+                        depth--
+                        if (depth == 0) {
+                            return index
+                        }
+                    }
+                }
+            }
+            index++
+        }
+        return -1
     }
 
     private fun findMatchingBrace(text: String, openIndex: Int): Int {

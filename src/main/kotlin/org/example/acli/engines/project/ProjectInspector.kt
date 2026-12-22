@@ -5,6 +5,9 @@ import org.example.acli.core.domain.CatalogLibrary
 import org.example.acli.core.domain.CatalogPlugin
 import org.example.acli.core.domain.CatalogSnapshot
 import org.example.acli.core.domain.Confidence
+import org.example.acli.core.domain.DependencyDeclaration
+import org.example.acli.core.domain.Diagnostic
+import org.example.acli.core.domain.DiagnosticSeverity
 import org.example.acli.core.domain.Fact
 import org.example.acli.core.domain.FactSource
 import org.example.acli.core.domain.LanguageFacts
@@ -74,6 +77,21 @@ class ProjectInspector {
         }
         val allDeclarations = declarationsByFile.values.flatten()
 
+        val gradleWrapperVersion = detectGradleWrapperVersion(root)
+        val agpVersion = detectPluginVersion(allDeclarations, ANDROID_PLUGIN_IDS, "Android Gradle Plugin")
+        val kotlinPluginVersion = detectPluginVersion(allDeclarations, KOTLIN_PLATFORM_PLUGIN_IDS, "Kotlin")
+        val resolvedKotlinVersion = (kotlinPluginVersion as? Fact.Detected)?.value
+        val catalogSnapshot = CatalogSnapshot(
+            present = if (catalogPresent) {
+                Fact.Detected(true, FactSource(CATALOG_RELATIVE_PATH), Confidence.HIGH)
+            } else {
+                Fact.Detected(false, FactSource(CATALOG_RELATIVE_PATH, "File not found"), Confidence.MEDIUM)
+            },
+            versions = catalog?.versions.orEmpty(),
+            libraries = catalog?.libraries?.map { CatalogLibrary(it.alias, it.coordinate, it.version) }.orEmpty(),
+            plugins = catalog?.plugins?.map { CatalogPlugin(it.alias, it.coordinate, it.version) }.orEmpty(),
+        )
+
         val modules = moduleNames.map { moduleName ->
             val moduleDirectory = moduleDirectories[moduleName]
             val buildFile = moduleBuildFiles[moduleName]
@@ -102,6 +120,7 @@ class ProjectInspector {
                 ui = detectUi(strippedText, buildRelative, moduleDirectory, root, catalog, modulePluginIds),
                 androidSdk = detectAndroidSdk(strippedText, buildRelative),
                 manifest = detectManifest(moduleDirectory, root),
+                dependencies = resolveDependencies(strippedText, buildRelative, catalog, resolvedKotlinVersion),
             )
         }
 
@@ -128,23 +147,304 @@ class ProjectInspector {
             )
         }
 
+        val diagnostics = buildDiagnostics(
+            root = root,
+            settingsFile = settingsFile,
+            buildFiles = buildFiles,
+            androidProject = androidProject,
+            gradleWrapperVersion = gradleWrapperVersion,
+            agpVersion = agpVersion,
+            kotlinPluginVersion = kotlinPluginVersion,
+            allDeclarations = allDeclarations,
+            moduleNames = moduleNames,
+            moduleDirectories = moduleDirectories,
+            moduleBuildFiles = moduleBuildFiles,
+            modules = modules,
+            catalogPresent = catalogPresent,
+            catalogText = catalogText,
+        )
+
         return ProjectSnapshot(
             androidProject = androidProject,
             modules = modules,
-            gradleWrapperVersion = detectGradleWrapperVersion(root),
-            agpVersion = detectPluginVersion(allDeclarations, ANDROID_PLUGIN_IDS, "Android Gradle Plugin"),
-            kotlinPluginVersion = detectPluginVersion(allDeclarations, KOTLIN_PLATFORM_PLUGIN_IDS, "Kotlin"),
-            versionCatalog = CatalogSnapshot(
-                present = if (catalogPresent) {
-                    Fact.Detected(true, FactSource(CATALOG_RELATIVE_PATH), Confidence.HIGH)
-                } else {
-                    Fact.Detected(false, FactSource(CATALOG_RELATIVE_PATH, "File not found"), Confidence.MEDIUM)
-                },
-                versions = catalog?.versions.orEmpty(),
-                libraries = catalog?.libraries?.map { CatalogLibrary(it.alias, it.coordinate, it.version) }.orEmpty(),
-                plugins = catalog?.plugins?.map { CatalogPlugin(it.alias, it.coordinate, it.version) }.orEmpty(),
-            ),
+            gradleWrapperVersion = gradleWrapperVersion,
+            agpVersion = agpVersion,
+            kotlinPluginVersion = kotlinPluginVersion,
+            versionCatalog = catalogSnapshot,
+            diagnostics = diagnostics,
         )
+    }
+
+    private fun resolveDependencies(
+        strippedBuildText: String?,
+        buildRelative: String?,
+        catalog: ParsedCatalog?,
+        kotlinVersion: String?,
+    ): List<DependencyDeclaration> {
+        if (strippedBuildText == null || buildRelative == null) {
+            return emptyList()
+        }
+        return GradleFileParser.parseDependencyCalls(strippedBuildText).map { raw ->
+            DependencyDeclaration(
+                configuration = raw.configuration,
+                declaration = raw.expression,
+                coordinate = resolveDependencyExpression(raw.expression, buildRelative, catalog, kotlinVersion),
+            )
+        }
+    }
+
+    private fun resolveDependencyExpression(
+        expression: String,
+        sourcePath: String,
+        catalog: ParsedCatalog?,
+        kotlinVersion: String?,
+    ): Fact<String> {
+        val source = FactSource(sourcePath)
+        val trimmed = expression.trim()
+
+        PLATFORM_WRAPPER_REGEX.matchEntire(trimmed)?.let { match ->
+            return resolveDependencyExpression(match.groupValues[1].trim(), sourcePath, catalog, kotlinVersion)
+        }
+
+        PROJECT_DEPENDENCY_REGEX.matchEntire(trimmed)?.let { match ->
+            return Fact.Detected("project(${match.groupValues[1]})", source)
+        }
+
+        KOTLIN_SHORTHAND_REGEX.matchEntire(trimmed)?.let { match ->
+            val name = match.groupValues[1]
+            val module = "org.jetbrains.kotlin:kotlin-$name"
+            return if (kotlinVersion != null) {
+                Fact.Detected("$module:$kotlinVersion", source)
+            } else {
+                Fact.Unknown("version for kotlin(\"$name\") comes from the Kotlin plugin and was not determined")
+            }
+        }
+
+        LITERAL_DEPENDENCY_REGEX.matchEntire(trimmed)?.let { match ->
+            val coordinate = match.groupValues[1]
+            return if (coordinate.contains('$')) {
+                Fact.Unknown("dynamic dependency notation: $coordinate")
+            } else {
+                Fact.Detected(coordinate, source)
+            }
+        }
+
+        if (trimmed.startsWith("libs.versions.")) {
+            return Fact.Unknown("dynamic version reference: $trimmed")
+        }
+        if (trimmed.startsWith("libs.bundles.")) {
+            return Fact.Unknown("Version Catalog bundle is not expanded by static inspection: $trimmed")
+        }
+        CATALOG_ALIAS_REGEX.matchEntire(trimmed)?.let { match ->
+            val accessor = match.groupValues[1]
+            if (catalog == null) {
+                return Fact.Unknown("Version Catalog is not present for alias: $trimmed")
+            }
+            val entry = catalog.libraries.firstOrNull { it.normalizedAlias == accessor }
+                ?: return Fact.Unknown("Version Catalog alias not found: $trimmed")
+            val module = entry.coordinate
+                ?: return Fact.Unknown("Version Catalog entry has no module: $trimmed")
+            val resolved = if (entry.version != null) "$module:${entry.version}" else module
+            return Fact.Detected(resolved, source)
+        }
+
+        return Fact.Unknown("non-literal dependency notation: $trimmed")
+    }
+
+    @Suppress("LongParameterList")
+    private fun buildDiagnostics(
+        root: Path,
+        settingsFile: Path?,
+        buildFiles: Map<String, Path>,
+        androidProject: Fact<Boolean>,
+        gradleWrapperVersion: Fact<String>,
+        agpVersion: Fact<String>,
+        kotlinPluginVersion: Fact<String>,
+        allDeclarations: List<DeclaredPlugin>,
+        moduleNames: List<String>,
+        moduleDirectories: Map<String, Path?>,
+        moduleBuildFiles: Map<String, Path?>,
+        modules: List<ModuleSnapshot>,
+        catalogPresent: Boolean,
+        catalogText: String?,
+    ): List<Diagnostic> {
+        val diagnostics = mutableListOf<Diagnostic>()
+        val settingsRelative = settingsFile?.let { relativePath(root, it) } ?: "settings.gradle.kts"
+
+        if (settingsFile == null && buildFiles.isEmpty()) {
+            diagnostics.add(
+                Diagnostic(
+                    severity = DiagnosticSeverity.WARNING,
+                    code = "no-gradle-project",
+                    message = "No Gradle settings or build files were found; the target does not look like a Gradle project.",
+                    source = FactSource(settingsRelative, "Not found"),
+                    remediation = "Run inspect against a Gradle project root containing settings.gradle.kts or build.gradle.kts.",
+                ),
+            )
+        } else {
+            if (settingsFile == null) {
+                diagnostics.add(
+                    Diagnostic(
+                        severity = DiagnosticSeverity.WARNING,
+                        code = "missing-settings-file",
+                        message = "No settings.gradle.kts or settings.gradle was found at the project root.",
+                        source = FactSource(settingsRelative, "Not found"),
+                        remediation = "Add a Gradle settings file, or inspect the project root that contains it.",
+                    ),
+                )
+            }
+            if (gradleWrapperVersion is Fact.Unknown) {
+                diagnostics.add(
+                    Diagnostic(
+                        severity = DiagnosticSeverity.WARNING,
+                        code = "missing-gradle-wrapper",
+                        message = "Gradle wrapper version could not be determined: ${gradleWrapperVersion.reason}",
+                        source = FactSource("gradle/wrapper/gradle-wrapper.properties", "Not found or unparseable"),
+                        remediation = "Add or regenerate the Gradle wrapper (gradle/wrapper/gradle-wrapper.properties).",
+                    ),
+                )
+            }
+            if (catalogPresent && catalogText == null) {
+                diagnostics.add(
+                    Diagnostic(
+                        severity = DiagnosticSeverity.WARNING,
+                        code = "unreadable-version-catalog",
+                        message = "Version catalog file could not be read: $CATALOG_RELATIVE_PATH.",
+                        source = FactSource(CATALOG_RELATIVE_PATH),
+                        remediation = "Ensure the Version Catalog file exists and is readable.",
+                    ),
+                )
+            }
+
+            moduleNames.forEach { moduleName ->
+                val directory = moduleDirectories[moduleName]
+                val buildFile = moduleBuildFiles[moduleName]
+                when {
+                    directory == null -> diagnostics.add(
+                        Diagnostic(
+                            severity = DiagnosticSeverity.ERROR,
+                            code = "module-outside-root",
+                            message = "Module $moduleName resolves outside the project root and was not inspected.",
+                            source = FactSource(settingsRelative, "include($moduleName)"),
+                            remediation = "Check include(...) entries in the settings file.",
+                        ),
+                    )
+                    !Files.isDirectory(directory) -> diagnostics.add(
+                        Diagnostic(
+                            severity = DiagnosticSeverity.WARNING,
+                            code = "missing-module-directory",
+                            message = "Included module $moduleName directory was not found: ${relativeOrSelf(root, directory)}.",
+                            source = FactSource(settingsRelative, "include($moduleName)"),
+                            remediation = "Create the module directory or remove the include(...) entry.",
+                        ),
+                    )
+                    buildFile == null -> diagnostics.add(
+                        Diagnostic(
+                            severity = DiagnosticSeverity.WARNING,
+                            code = "missing-module-build-script",
+                            message = "No build script was found for module $moduleName in ${relativeOrSelf(root, directory)}.",
+                            source = FactSource("${relativeOrSelf(root, directory)}/build.gradle.kts", "Not found"),
+                            remediation = "Add build.gradle.kts to the module directory or remove the include(...) entry.",
+                        ),
+                    )
+                }
+            }
+
+            val androidDetected = androidProject is Fact.Detected && androidProject.value
+            if (androidDetected) {
+                modules.forEach { module ->
+                    if (module.manifest is Fact.Unknown && module.directory.isNotEmpty()) {
+                        val manifestPath = if (module.directory == ".") {
+                            "src/main/AndroidManifest.xml"
+                        } else {
+                            "${module.directory}/src/main/AndroidManifest.xml"
+                        }
+                        diagnostics.add(
+                            Diagnostic(
+                                severity = DiagnosticSeverity.WARNING,
+                                code = "missing-android-manifest",
+                                message = "No AndroidManifest.xml was found for module ${module.name} at $manifestPath.",
+                                source = FactSource(manifestPath, "Not found"),
+                                remediation = "Add $manifestPath if this module is an Android module.",
+                            ),
+                        )
+                    }
+                    addConflictingConfigurationDiagnostics(module, diagnostics)
+                }
+            }
+
+            addPluginVersionDiagnostics(allDeclarations, ANDROID_PLUGIN_IDS, "Android Gradle Plugin", diagnostics)
+            addPluginVersionDiagnostics(allDeclarations, KOTLIN_PLATFORM_PLUGIN_IDS, "Kotlin", diagnostics)
+        }
+
+        return diagnostics.sortedWith(
+            compareBy<Diagnostic> { it.severity.ordinal }
+                .thenBy { it.code }
+                .thenBy { it.source.path }
+                .thenBy { it.message },
+        )
+    }
+
+    private fun addPluginVersionDiagnostics(
+        declarations: List<DeclaredPlugin>,
+        matchingIds: Set<String>,
+        label: String,
+        diagnostics: MutableList<Diagnostic>,
+    ) {
+        val relevant = declarations.filter { it.id in matchingIds }
+        if (relevant.isEmpty()) {
+            return
+        }
+        val versions = relevant.mapNotNull { it.version?.takeIf { version -> version.isNotBlank() } }.distinct()
+        when {
+            versions.size > 1 -> diagnostics.add(
+                Diagnostic(
+                    severity = DiagnosticSeverity.ERROR,
+                    code = "plugin-version-conflict",
+                    message = "Conflicting $label versions declared: ${versions.sorted().joinToString()} " +
+                        "(${relevant.map { it.id }.distinct().joinToString()}).",
+                    source = FactSource(relevant.first().sourcePath),
+                    remediation = "Declare a single $label version in the root plugins block or Version Catalog.",
+                ),
+            )
+            versions.isEmpty() -> diagnostics.add(
+                Diagnostic(
+                    severity = DiagnosticSeverity.WARNING,
+                    code = "plugin-version-missing",
+                    message = "$label plugin (${relevant.map { it.id }.distinct().joinToString()}) " +
+                        "is declared without an explicit version.",
+                    source = FactSource(relevant.first().sourcePath),
+                    remediation = "Declare the $label version in the plugins block or through a Version Catalog alias.",
+                ),
+            )
+        }
+    }
+
+    private fun addConflictingConfigurationDiagnostics(
+        module: ModuleSnapshot,
+        diagnostics: MutableList<Diagnostic>,
+    ) {
+        val facts = listOf(
+            "applicationId" to module.applicationId,
+            "namespace" to module.namespace,
+            "compileSdk" to module.androidSdk.compileSdk,
+            "minSdk" to module.androidSdk.minSdk,
+            "targetSdk" to module.androidSdk.targetSdk,
+        )
+        facts.forEach { (name, fact) ->
+            if (fact is Fact.Unknown && fact.reason.startsWith("Conflicting")) {
+                val sourcePath = (module.buildScript as? Fact.Detected)?.value ?: module.directory
+                diagnostics.add(
+                    Diagnostic(
+                        severity = DiagnosticSeverity.WARNING,
+                        code = "conflicting-module-configuration",
+                        message = "Module ${module.name}: ${fact.reason}",
+                        source = FactSource(sourcePath),
+                        remediation = "Keep a single consistent $name declaration per module.",
+                    ),
+                )
+            }
+        }
     }
 
     private fun detectGradleWrapperVersion(root: Path): Fact<String> {
@@ -450,5 +750,10 @@ class ProjectInspector {
         val MIN_SDK_REGEX = Regex("""\bminSdk(?:Version)?\s*(?:=\s*)?\(?\s*(\d+)""")
         val TARGET_SDK_REGEX = Regex("""\btargetSdk(?:Version)?\s*(?:=\s*)?\(?\s*(\d+)""")
         val COMPOSE_BUILD_FEATURE_REGEX = Regex("""(?i)\bcompose\s*=\s*true\b""")
+        val PLATFORM_WRAPPER_REGEX = Regex("""^(?:enforcedPlatform|platform)\s*\((.*)\)$""", RegexOption.DOT_MATCHES_ALL)
+        val PROJECT_DEPENDENCY_REGEX = Regex("""^project\s*\(\s*["']([^"']+)["']\s*\)$""")
+        val KOTLIN_SHORTHAND_REGEX = Regex("""^kotlin\s*\(\s*["']([^"']+)["']\s*\)$""")
+        val LITERAL_DEPENDENCY_REGEX = Regex("""^["']([^"']+)["']$""")
+        val CATALOG_ALIAS_REGEX = Regex("""^libs\.([A-Za-z0-9_.]+)$""")
     }
 }

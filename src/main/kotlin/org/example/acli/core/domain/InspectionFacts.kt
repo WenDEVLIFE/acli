@@ -39,6 +39,22 @@ data class CatalogLibrary(val alias: String, val module: String?, val version: S
 
 data class CatalogPlugin(val alias: String, val id: String?, val version: String?)
 
+data class DependencyDeclaration(
+    val configuration: String,
+    val declaration: String,
+    val coordinate: Fact<String>,
+)
+
+enum class DiagnosticSeverity { ERROR, WARNING, INFO }
+
+data class Diagnostic(
+    val severity: DiagnosticSeverity,
+    val code: String,
+    val message: String,
+    val source: FactSource,
+    val remediation: String? = null,
+)
+
 data class ModuleSnapshot(
     val name: String,
     val directory: String,
@@ -50,6 +66,7 @@ data class ModuleSnapshot(
     val ui: UiFacts,
     val androidSdk: AndroidSdkFacts,
     val manifest: Fact<String>,
+    val dependencies: List<DependencyDeclaration>,
 )
 
 data class LanguageFacts(val kotlin: Fact<Boolean>, val java: Fact<Boolean>)
@@ -69,4 +86,5 @@ data class ProjectSnapshot(
     val agpVersion: Fact<String>,
     val kotlinPluginVersion: Fact<String>,
     val versionCatalog: CatalogSnapshot,
+    val diagnostics: List<Diagnostic>,
 )

@@ -30,6 +30,10 @@ class InspectCommandTest {
                     targetSdk = 35
                 }
             }
+
+            dependencies {
+                implementation("com.example:lib:1.0")
+            }
             """.trimIndent(),
         )
         write(
@@ -52,6 +56,10 @@ class InspectCommandTest {
         assertContains(result.stdout, "Android SDK: compileSdk=35")
         assertContains(result.stdout, "minSdk=24")
         assertContains(result.stdout, "targetSdk=35")
+        assertContains(result.stdout, "Dependencies: 1")
+        assertContains(result.stdout, "implementation: com.example:lib:1.0")
+        assertContains(result.stdout, "Diagnostics (1):")
+        assertContains(result.stdout, "missing-android-manifest")
     }
 
     @Test

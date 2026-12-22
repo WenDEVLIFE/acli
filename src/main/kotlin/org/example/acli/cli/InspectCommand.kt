@@ -55,6 +55,23 @@ class InspectCommand(private val service: InspectProjectService) : CliktCommand(
                 renderModule(module)
             }
         }
+        renderDiagnostics(snapshot)
+    }
+
+    private fun renderDiagnostics(snapshot: ProjectSnapshot) {
+        if (snapshot.diagnostics.isEmpty()) {
+            echo("Diagnostics: none")
+            return
+        }
+        echo("Diagnostics (${snapshot.diagnostics.size}):")
+        snapshot.diagnostics.forEach { diagnostic ->
+            val detailSuffix = diagnostic.source.detail?.let { "; $it" }.orEmpty()
+            echo(
+                "  [${diagnostic.severity}] ${diagnostic.code}: ${diagnostic.message}" +
+                    " (source: ${diagnostic.source.path}$detailSuffix)",
+            )
+            diagnostic.remediation?.let { echo("    remediation: $it") }
+        }
     }
 
     private fun renderCatalog(catalog: CatalogSnapshot) {
@@ -81,6 +98,16 @@ class InspectCommand(private val service: InspectProjectService) : CliktCommand(
         echo("    UI: ${renderUi(module.ui)}")
         echo("    Android SDK: ${renderAndroidSdk(module.androidSdk)}")
         echo("    Manifest: ${module.manifest.format()}")
+        echo("    Dependencies: ${if (module.dependencies.isEmpty()) "none detected" else module.dependencies.size.toString()}")
+        module.dependencies.forEach { dependency ->
+            val detectedValue = (dependency.coordinate as? Fact.Detected)?.value
+            val declarationNote = if (detectedValue == dependency.declaration.trim('"', '\'')) {
+                ""
+            } else {
+                " [declared as ${dependency.declaration}]"
+            }
+            echo("      ${dependency.configuration}: ${dependency.coordinate.format()}$declarationNote")
+        }
     }
 
     private fun renderLanguages(languages: LanguageFacts): String =
