@@ -1,6 +1,7 @@
 package org.example.acli.core.common
 
 import org.example.acli.core.domain.ChangePlan
+import org.example.acli.core.domain.PlannedFile
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -23,17 +24,7 @@ class ProjectFileWriter {
 
     fun apply(targetRoot: Path, plan: ChangePlan): List<String> {
         val root = targetRoot.toAbsolutePath().normalize()
-        val resolved = plan.files.map { file ->
-            val relative = Paths.get(file.relativePath)
-            require(!relative.isAbsolute && !relative.any { it.toString() == ".." }) {
-                "Planned path escapes the target directory: ${file.relativePath}"
-            }
-            val destination = root.resolve(relative).normalize()
-            require(destination.startsWith(root) && destination != root) {
-                "Planned path escapes the target directory: ${file.relativePath}"
-            }
-            file to destination
-        }
+        val resolved = plan.files.map { file -> file to resolveDestination(root, file) }
 
         val conflicts = resolved.filter { (_, destination) -> Files.exists(destination) }
             .map { (file, _) -> file.relativePath }
@@ -51,6 +42,40 @@ class ProjectFileWriter {
             }
         }
         return resolved.map { (file, _) -> file.relativePath }
+    }
+
+    /** Writes a single relative file under [targetRoot], optionally replacing an existing file. */
+    fun writeFile(
+        targetRoot: Path,
+        relativePath: String,
+        content: ByteArray,
+        overwrite: Boolean = false,
+    ): String {
+        val root = targetRoot.toAbsolutePath().normalize()
+        val destination = resolveDestination(root, PlannedFile(relativePath, content))
+        if (!overwrite && Files.exists(destination)) {
+            throw FileConflictException(listOf(relativePath))
+        }
+        Files.createDirectories(root)
+        val parent = destination.parent
+        Files.createDirectories(parent)
+        writeAtomically(parent, destination, content)
+        if (relativePath == "gradlew") {
+            makeExecutableIfSupported(destination)
+        }
+        return relativePath
+    }
+
+    private fun resolveDestination(root: Path, file: PlannedFile): Path {
+        val relative = Paths.get(file.relativePath)
+        require(!relative.isAbsolute && !relative.any { it.toString() == ".." }) {
+            "Planned path escapes the target directory: ${file.relativePath}"
+        }
+        val destination = root.resolve(relative).normalize()
+        require(destination.startsWith(root) && destination != root) {
+            "Planned path escapes the target directory: ${file.relativePath}"
+        }
+        return destination
     }
 
     private fun writeAtomically(parent: Path, destination: Path, content: ByteArray) {

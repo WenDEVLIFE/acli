@@ -170,6 +170,10 @@ class ProjectInspector {
         )
 
         return ProjectSnapshot(
+            projectName = detectProjectName(
+                settingsText = settingsText,
+                settingsRelative = settingsFile?.let { relativePath(root, it) },
+            ),
             androidProject = androidProject,
             modules = modules,
             gradleWrapperVersion = gradleWrapperVersion,
@@ -178,6 +182,21 @@ class ProjectInspector {
             versionCatalog = catalogSnapshot,
             diagnostics = diagnostics,
         )
+    }
+
+    private fun detectProjectName(settingsText: String?, settingsRelative: String?): Fact<String> {
+        if (settingsText == null || settingsRelative == null) {
+            return Fact.Unknown("No Gradle settings file could be read")
+        }
+        val stripped = GradleFileParser.stripComments(settingsText)
+        val match = PROJECT_NAME_REGEX.find(stripped)
+            ?: return Fact.Unknown("rootProject.name is not declared in $settingsRelative")
+        val value = match.groupValues[1].trim()
+        return when {
+            value.isEmpty() -> Fact.Unknown("rootProject.name is empty in $settingsRelative")
+            value.contains('$') -> Fact.Unknown("rootProject.name is not a literal value: $value")
+            else -> Fact.Detected(value, FactSource(settingsRelative), Confidence.HIGH)
+        }
     }
 
     private fun resolveDependencies(
@@ -764,5 +783,6 @@ class ProjectInspector {
         val KOTLIN_SHORTHAND_REGEX = Regex("""^kotlin\s*\(\s*["']([^"']+)["']\s*\)$""")
         val LITERAL_DEPENDENCY_REGEX = Regex("""^["']([^"']+)["']$""")
         val CATALOG_ALIAS_REGEX = Regex("""^libs\.([A-Za-z0-9_.]+)$""")
+        val PROJECT_NAME_REGEX = Regex("""\brootProject\.name\s*=\s*["']([^"']+)["']""")
     }
 }

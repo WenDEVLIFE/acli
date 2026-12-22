@@ -52,6 +52,7 @@ class ProjectInspectorTest {
         val android = assertIs<Fact.Detected<Boolean>>(snapshot.androidProject)
         assertEquals(true, android.value)
         assertEquals("build.gradle.kts", android.source.path)
+        assertEquals("demo", detected(snapshot.projectName))
         assertEquals("9.3.0", detected(snapshot.gradleWrapperVersion))
         assertEquals("8.7.3", detected(snapshot.agpVersion))
         assertEquals("2.4.10", detected(snapshot.kotlinPluginVersion))

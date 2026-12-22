@@ -80,6 +80,7 @@ data class AndroidSdkFacts(
 )
 
 data class ProjectSnapshot(
+    val projectName: Fact<String>,
     val androidProject: Fact<Boolean>,
     val modules: List<ModuleSnapshot>,
     val gradleWrapperVersion: Fact<String>,

@@ -42,6 +42,7 @@ class InspectCommand(private val service: InspectProjectService) : CliktCommand(
     private fun render(target: Path, snapshot: ProjectSnapshot) {
         echo("ACLI project inspection")
         echo("Target: ${target.toAbsolutePath().normalize()}")
+        echo("Project name: ${snapshot.projectName.format()}")
         echo("Android project: ${snapshot.androidProject.format { if (it) "detected" else "not detected" }}")
         echo("Gradle wrapper: ${snapshot.gradleWrapperVersion.format()}")
         echo("Android Gradle Plugin: ${snapshot.agpVersion.format()}")

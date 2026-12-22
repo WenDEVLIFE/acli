@@ -72,46 +72,14 @@ class CreateProjectService(
     }
 
     private fun validate(spec: ProjectSpec): ProjectSpec {
-        val projectName = spec.projectName.trim()
-        val packageName = spec.packageName.trim()
-        val applicationId = spec.applicationId.trim()
-
-        if (projectName.isEmpty()) {
-            throw InvalidProjectRequestException("Project name must not be blank.")
-        }
-        if (projectName.length > 100) {
-            throw InvalidProjectRequestException("Project name must be 100 characters or fewer.")
-        }
-        if (!PROJECT_NAME_REGEX.matches(projectName)) {
-            throw InvalidProjectRequestException(
-                "Project name may contain only letters, digits, spaces, '.', '_' and '-' and must start with a letter or digit.",
-            )
-        }
-        if (!PACKAGE_NAME_REGEX.matches(packageName)) {
-            throw InvalidProjectRequestException(
-                "Package name must be a dotted Java-style identifier (for example com.example.app): $packageName",
-            )
-        }
-        if (!APPLICATION_ID_REGEX.matches(applicationId)) {
-            throw InvalidProjectRequestException(
-                "Application ID must be dotted segments starting with a letter (for example com.example.app): $applicationId",
-            )
-        }
-        if (spec.language == ProjectLanguage.JAVA && spec.ui == UiToolkit.COMPOSE) {
-            throw InvalidProjectRequestException(
-                "Java with Jetpack Compose is not supported. Choose Kotlin with Compose, or use XML Views.",
-            )
-        }
+        val projectName = ProjectValidation.requireValidProjectName(spec.projectName)
+        val packageName = ProjectValidation.requireValidPackageName(spec.packageName)
+        val applicationId = ProjectValidation.requireValidApplicationId(spec.applicationId)
+        ProjectValidation.requireSupportedCreateCombination(spec.language, spec.ui)
         return spec.copy(
             projectName = projectName,
             packageName = packageName,
             applicationId = applicationId,
         )
-    }
-
-    private companion object {
-        val PROJECT_NAME_REGEX = Regex("""^[A-Za-z0-9][A-Za-z0-9 ._-]*$""")
-        val PACKAGE_NAME_REGEX = Regex("""^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$""")
-        val APPLICATION_ID_REGEX = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$""")
     }
 }
