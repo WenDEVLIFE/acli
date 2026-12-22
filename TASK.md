@@ -11,7 +11,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 - A task may be checked `[x]` **only when its acceptance criteria are met and evidence is recorded** (files, commands run, observed results). Partial work stays `[ ]` with a note in "In Progress".
 - IDs are permanent and unique (`ACLI-001`, `ACLI-002`, ...). Do not renumber completed tasks.
 - Completed tasks are preserved as history; do not delete them.
-- Clikt and Mordant are approved by [ADR-001](docs/decisions/ADR-001-cli-technology.md) (ACLI-014, Accepted) but must not be added to the build until ACLI-003. Remaining proposed libraries (kotlinx.serialization, YAML, KotlinPoet, Mustache, per [ADR-003](docs/decisions/ADR-003-code-generation.md), still Proposed) remain unapproved until their decision is accepted and a task adds them with justification.
+- Clikt and Mordant are approved by [ADR-001](docs/decisions/ADR-001-cli-technology.md) (ACLI-014, Accepted) and implemented in the build (`ACLI-003`). Remaining proposed libraries (kotlinx.serialization, YAML, KotlinPoet, Mustache, per [ADR-003](docs/decisions/ADR-003-code-generation.md), still Proposed) remain unapproved until their decision is accepted and a task adds them with justification.
 
 ## Project Status
 
@@ -19,13 +19,14 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 1 — Foundation (in progress) |
-| Usable as a CLI? | Partial — root `AcliCommand` placeholder and `--help` work; no feature subcommands exist |
-| Build | Gradle build, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, `:test NO-SOURCE`) |
-| Tests | **Zero tests**; test task is `NO-SOURCE` |
+| Phase | Phase 1 — Foundation (in progress; CI awaiting first workflow run) |
+| Usable as a CLI? | Partial — root `AcliCommand` supports `--help`, `-h`, `--version`, and a placeholder `doctor` subcommand; no feature subcommands exist |
+| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 4 tests pass) |
+| Tests | **4 CLI tests** in `src/test/kotlin/AcliHelpTest.kt` (root help, `-h`, `doctor --help`, `--version`); deterministic, no network |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
-| CI | Not configured (no `.github/` workflows) |
+| Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
+| CI | **Scaffolded, unverified** (`ACLI-011`): `.github/workflows/ci.yml` exists; no real workflow run observed yet |
 | License | No `LICENSE` file exists yet |
 | Documentation baseline | Established (this documentation set) |
 
@@ -35,44 +36,28 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 The repository currently contains the Phase 1 foundation:
 
-- A Kotlin/JVM Gradle project scaffold (`kotlin("jvm") version "2.4.10"`, JVM toolchain 21, Maven Central, `kotlin("test")` with JUnit Platform).
+- A Kotlin/JVM Gradle project scaffold (`alias(libs.plugins.kotlin.jvm)` using Kotlin `2.4.10`, JVM toolchain 21, Maven Central, `kotlin-test` with JUnit Platform).
 - The Gradle Wrapper pinned to Gradle `9.3.0`.
+- A Version Catalog at `gradle/libs.versions.toml` (Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, `kotlin-test`); the Foojay settings plugin (`1.0.0`) stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases.
 - The Gradle `application` plugin with `mainClass = "org.example.MainKt"`, Clikt `5.2.1`, and Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`).
-- A root `AcliCommand` wired to a Mordant `Terminal`, replacing the template greeting and loop (placeholder output and `--help` work).
+- A root `AcliCommand` wired to a Mordant `Terminal`, supporting `--help`, `-h`, `--version`, placeholder root output, and a placeholder `doctor` subcommand.
+- 4 automated CLI tests in `src/test/kotlin/AcliHelpTest.kt` (root help, short help, `doctor --help`, `--version`).
+- Logging/terminal-output conventions (`ACLI-009`), error and exit-code conventions (`ACLI-012`), and the Phase 2 Android project detection catalogue (`ACLI-013`).
 - This initial engineering documentation baseline.
 
-What is **not** present yet: feature subcommands, automated tests, CI, version catalog, Android support, code generation, architecture modules, or a license.
+What is **not** present yet: feature subcommands, an observed CI run, releases, Android support, code generation, architecture modules, or a license.
 
-Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The next tasks are the high-priority items below.
+Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The remaining work is verifying CI via a real workflow run (`ACLI-011`).
 
 ## High Priority Tasks
 
 
 ## Medium Priority Tasks
 
-- [ ] **ACLI-009 — Establish logging conventions**
-  - **Goal:** Consistent, safe terminal output for humans, scripts, and diagnostics.
-  - **Acceptance criteria:**
-    - Conventions distinguish primary command output from diagnostics and errors (stdout vs. stderr) and describe verbosity levels.
-    - Mordant-based terminal styling (per ADR-001, Accepted), with plain/non-interactive output behavior defined for CI and piped output.
-    - Rules prohibit printing secrets and sensitive environment values in logs and errors.
-    - Documented in [docs/development/coding-standards.md](docs/development/coding-standards.md) and/or [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md).
-  - **Note:** Can be defined in parallel with ACLI-003; implementation follows once the CLI runtime exists.
-
-- [ ] **ACLI-010 — Adopt Gradle Version Catalog (`gradle/libs.versions.toml`)**
-  - **Goal:** Centralize dependency and plugin versions before the library set grows.
-  - **Current state:** No version catalog exists; plugins and dependencies are declared inline in `settings.gradle.kts` and `build.gradle.kts`.
-  - **Acceptance criteria:**
-    - `gradle/libs.versions.toml` exists and is used by the build.
-    - The Kotlin JVM plugin, the Foojay resolver plugin (where supported from settings), and `kotlin("test")` are declared through the catalog as appropriate.
-    - No dependency or plugin version is duplicated between the catalog and build scripts.
-    - `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) succeeds with no behavior change; the outcome is recorded as evidence.
-    - [docs/development/build-system.md](docs/development/build-system.md) is updated from "planned" to reflect the catalog in use.
-
 - [ ] **ACLI-011 — Set up CI workflow (build + test)**
   - **Goal:** Every push and pull request is built and tested automatically.
-  - **Current state:** No `.github/` directory or CI workflows exist.
-  - **Depends on:** ACLI-006 for meaningful test execution (CI can be scaffolded earlier, but it only proves the build until tests exist).
+  - **Current state (in progress):** `.github/workflows/ci.yml` is scaffolded: it runs on `push` and `pull_request`, sets up Temurin Java 21, runs `./gradlew test --console=plain` and `./gradlew build --console=plain` through the wrapper, and fails when no test report files exist (`NO-SOURCE` guard). No Android SDK or AGP is required. **Not complete:** the acceptance criteria require a real workflow run observed and linked as evidence before the task is checked; no CI run has been observed yet.
+  - **Depends on:** ACLI-006 (complete — tests now execute).
   - **Acceptance criteria:**
     - A CI workflow (for example GitHub Actions) runs on pushes and pull requests.
     - The workflow uses the Gradle Wrapper (not a global Gradle install) and runs the build and test tasks.
@@ -82,25 +67,10 @@ Exit criteria for Phase 1 are defined in [docs/roadmap.md](docs/roadmap.md). The
 
 ## Low Priority Tasks
 
-- [ ] **ACLI-012 — Define CLI error and exit-code conventions**
-  - **Goal:** Stable, script-friendly failure behavior across all commands.
-  - **Acceptance criteria:**
-    - Proposed exit codes and error categories are documented, including success, usage errors, validation failures, and unexpected internal errors.
-    - Mapping from domain/engine errors to user-facing messages and exit codes is defined.
-    - Output/error stream rules are consistent with ACLI-009.
-    - [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md) is updated; no implementation is required by this task.
-
-- [ ] **ACLI-013 — Draft Android project detection catalogue for Phase 2**
-  - **Goal:** Prepare the read-only knowledge base the project inspection engine will need.
-  - **Acceptance criteria:**
-    - Catalogue lists detection signals and project facts for native Android projects: Gradle settings/build files, wrapper version, AGP and Kotlin plugins, manifests, source languages, Compose vs. XML UI, modules, Version Catalogs, and dependencies.
-    - Each entry states what is detected, where it is read from, and confidence/edge cases (multi-module, missing files, non-Android projects).
-    - No target project code is executed and no files are modified by detection.
-    - Consistent with [docs/specifications/android-support.md](docs/specifications/android-support.md) and [docs/architecture.md](docs/architecture.md).
 
 ## In Progress
 
-None.
+- **ACLI-011 — Set up CI workflow (build + test)** — workflow scaffolded at `.github/workflows/ci.yml`; awaiting a real workflow run to satisfy the evidence requirement. See Medium Priority Tasks for details.
 
 ## Completed Tasks
 
@@ -171,6 +141,34 @@ None.
     - [ADR-002](docs/decisions/ADR-002-project-architecture.md) status updated to **Accepted — 2026-12-22**, preserving the single-module baseline, no-speculative-modules rule, and progressive adoption plan.
   - **Note:** Documentation-only task; no Gradle modules or source files were created or modified.
 
+- [x] **ACLI-009 — Establish logging conventions**
+  - **Evidence:**
+    - [docs/development/coding-standards.md](docs/development/coding-standards.md): `Logging and terminal output` section defines stdout vs. stderr separation, Mordant styling with plain/non-interactive degradation (piped output and CI contain no ANSI styling or interactive prompts), explicit verbosity levels (`--verbose` on stderr, `--quiet` keeping errors), prohibition on printing secrets, and the "no logging framework yet" rule.
+    - [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md): `Output streams and formatting` updated to agree with the conventions; exit/error stream rules aligned with `ACLI-012`.
+  - **Note:** Documentation-only task; conventions are not yet enforced by a shared output layer. No code or build changes.
+
+- [x] **ACLI-010 — Adopt Gradle Version Catalog (`gradle/libs.versions.toml`)**
+  - **Evidence:**
+    - Added `gradle/libs.versions.toml` with `[versions]` (`kotlin = "2.4.10"`, `clikt = "5.2.1"`, `mordant = "3.1.1"`), `[libraries]` (`clikt`, `mordant`, `kotlin-test`), and `[plugins]` (`kotlin-jvm`).
+    - `build.gradle.kts` now uses `alias(libs.plugins.kotlin.jvm)`, `implementation(libs.clikt)`, `implementation(libs.mordant)`, and `testImplementation(libs.kotlin.test)`; no versions are repeated inline.
+    - `settings.gradle.kts` keeps `id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"` inline: `alias(libs.plugins...)` in the settings `plugins {}` block fails with `Unresolved reference 'libs'` because Gradle resolves settings plugins before the catalog is available. The Foojay version is removed from the catalog, so it is not duplicated.
+    - Verified on 2026-12-22: `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; `gradlew.bat test --rerun-tasks --console=plain` -> `BUILD SUCCESSFUL`, `org.example.AcliHelpTest` 4 tests, 0 failures; `gradlew.bat dependencies --configuration runtimeClasspath` still resolves `kotlin-stdlib:2.4.10 -> 2.4.21` with Clikt `5.2.1` and Mordant `3.1.1`.
+    - [docs/development/build-system.md](docs/development/build-system.md) updated from "planned" to implemented (status table, build configuration, plugin/dependency declaration, catalog conventions, tasks, reproducibility).
+  - **Note:** The Foojay settings plugin is the documented inline exception.
+
+- [x] **ACLI-012 — Define CLI error and exit-code conventions**
+  - **Evidence:**
+    - [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md): `Exit codes (agreed, ACLI-012)` table defines `0` success, `1` operational failure, `2` usage error, `3` validation/check failure, `4` unexpected internal error; mapping table maps domain/engine errors to stderr/stdout output, concise messages, and exit codes, consistent with ACLI-009 stream rules.
+    - Notes that current Clikt usage errors exit `1` until structured error mapping is implemented; no implementation was required by this task.
+  - **Note:** Documentation-only task; no code or build changes.
+
+- [x] **ACLI-013 — Draft Android project detection catalogue for Phase 2**
+  - **Evidence:**
+    - Added [docs/specifications/android-project-detection.md](docs/specifications/android-project-detection.md): read-only catalogue covering project identity, Gradle setup (settings, wrapper, modules, DSL), plugins and versions (AGP, Kotlin, Compose compiler), Version Catalogs, source languages/structure, Compose vs. XML UI signals, JDK/SDK levels, dependencies, tests and manifests. Each entry states what is detected, where it is read from, confidence (High/Medium/Low), and edge cases (multi-module, missing/malformed files, non-Android projects, Groovy DSL, runtime-computed values).
+    - Explicitly states detection executes no target project code and modifies no files.
+    - Linked from [docs/specifications/android-support.md](docs/specifications/android-support.md) and [README.md](README.md); consistent with [docs/architecture.md](docs/architecture.md).
+  - **Note:** Documentation-only task; no detection implementation exists yet.
+
 ## Blocked Tasks
 
 None. `ACLI-014` is complete, so `ACLI-003` is now unblocked.
@@ -178,16 +176,15 @@ None. `ACLI-014` is complete, so `ACLI-003` is now unblocked.
 Known dependencies between tasks:
 
 - ACLI-003 depended on ACLI-014 (completed; ADR-001 Accepted).
-- ACLI-004 and ACLI-005 depend on ACLI-003 (CLI runtime must exist first) and have not started.
-- ACLI-011 depends on ACLI-006 to verify meaningful test execution in CI (CI can be scaffolded earlier, but it only proves the build until tests exist).
-- ACLI-010 is independent but should land before additional libraries are added.
-- ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 can proceed in parallel where they do not require the CLI runtime.
+- ACLI-004, ACLI-005, ACLI-006, and ACLI-010 are complete.
+- ACLI-011 depends on ACLI-006 for meaningful test execution (complete); its workflow is scaffolded and awaits an observed real run.
+- ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 can proceed in parallel where they do not require the CLI runtime (all complete except ACLI-011 verification).
 
 ## Next Milestones
 
-1. **CLI runtime bootstrapped** — ACLI-014 (ADR-001 reviewed and the CLI dependency list approved) and ACLI-003 complete; real ACLI entry point builds via the wrapper.
-2. **Discoverable CLI** — ACLI-004 and ACLI-005 complete; `acli --help` and `acli --version` work with automated tests.
-3. **First automated tests executing** — ACLI-006 complete; the test task runs and passes through the Gradle Wrapper (no longer `NO-SOURCE`).
-4. **CI build and test** — ACLI-011 complete; every push and pull request is built and tested automatically.
+1. **CLI runtime bootstrapped** — ACLI-014 (ADR-001 reviewed and the CLI dependency list approved) and ACLI-003 complete; real ACLI entry point builds via the wrapper. (Reached.)
+2. **Discoverable CLI** — ACLI-004 and ACLI-005 complete; `acli --help` and `acli --version` work with automated tests. (Reached.)
+3. **First automated tests executing** — ACLI-006 complete; the test task runs and passes through the Gradle Wrapper (no longer `NO-SOURCE`). (Reached: 4 tests pass.)
+4. **CI build and test** — ACLI-011 complete; every push and pull request is built and tested automatically. (Workflow scaffolded; awaiting an observed run.)
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.
