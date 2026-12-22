@@ -9,6 +9,9 @@ import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.core.terminal
 import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.clikt.parameters.options.versionOption
+import org.example.acli.cli.InspectCommand
+import org.example.acli.core.application.InspectProjectService
+import org.example.acli.engines.project.ProjectInspector
 
 
 class AcliCommand : CliktCommand(name = "acli") {
@@ -22,10 +25,13 @@ class AcliCommand : CliktCommand(name = "acli") {
         }
 
         versionOption(AcliVersion.current)
-        subcommands(DoctorCommand())
+        subcommands(DoctorCommand(), InspectCommand(InspectProjectService(ProjectInspector())))
     }
 
     override fun run() {
+        if (currentContext.invokedSubcommand != null) {
+            return
+        }
         terminal.println("ACLI — Android Project Engineering CLI")
         terminal.println("Create. Configure. Engineer. Maintain.")
         terminal.println()
