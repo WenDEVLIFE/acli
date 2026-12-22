@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.4.10"
+    alias(libs.plugins.kotlin.jvm)
     application
 }
 
@@ -11,10 +11,10 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.ajalt.clikt:clikt:5.2.1")
-    implementation("com.github.ajalt.mordant:mordant:3.1.1")
+    implementation(libs.clikt)
+    implementation(libs.mordant)
 
-    testImplementation(kotlin("test"))
+    testImplementation(libs.kotlin.test)
 }
 
 application {

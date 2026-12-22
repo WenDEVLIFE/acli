@@ -10,11 +10,11 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | Settings plugin | **Implemented** | `org.gradle.toolchains.foojay-resolver-convention` `1.0.0` |
 | Kotlin JVM plugin | **Implemented** | `kotlin("jvm") version "2.4.10"` |
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }` |
-| Test task | **Implemented** | Test task and `kotlin("test")` configured; no tests exist (`:test NO-SOURCE`) |
-| Version Catalog | **Planned** | `gradle/libs.versions.toml` does **not** exist yet (`ACLI-010`) |
+| Test task | **Implemented** | `kotlin("test")` and JUnit Platform configured; 4 CLI tests execute and pass (`AcliHelpTest`) |
+| Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, and `kotlin-test` versions (`ACLI-010`). The Foojay settings plugin stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases |
 | `application` plugin / CLI runtime | **Implemented** | `mainClass.set("org.example.MainKt")`; `run` and `installDist` tasks available (`ACLI-003`) |
 | Multi-module build | **Proposed** | One root module today; module layout proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
-| CI | **Planned** | No `.github/` workflows (`ACLI-011`) |
+| CI | **Planned** | `.github/workflows/ci.yml` scaffolded (`ACLI-011`); no real CI run observed yet |
 
 ## Gradle Wrapper (wrapper-first)
 
@@ -32,22 +32,31 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 
 - Applies `org.gradle.toolchains.foojay-resolver-convention` version `1.0.0`, enabling toolchain auto-provisioning through Foojay.
 - Sets `rootProject.name = "acli"`.
+- The Foojay plugin version stays inline in `settings.gradle.kts`: Gradle resolves the `plugins {}` block of a settings script before the version catalog is available, so `alias(libs.plugins...)` fails with `Unresolved reference 'libs'` there. The version is not duplicated in the catalog.
 
 ### `build.gradle.kts`
 
-- Applies `kotlin("jvm") version "2.4.10"` and `application`.
+- Applies `alias(libs.plugins.kotlin.jvm)` and `application`.
 - `group = "org.example"`, `version = "1.0-SNAPSHOT"`.
 - Repositories: `mavenCentral()`.
-- Dependencies: `implementation("com.github.ajalt.clikt:clikt:5.2.1")`, `implementation("com.github.ajalt.mordant:mordant:3.1.1")`, and `testImplementation(kotlin("test"))`.
+- Dependencies: `implementation(libs.clikt)`, `implementation(libs.mordant)`, and `testImplementation(libs.kotlin.test)`.
 - `application { mainClass.set("org.example.MainKt") }`.
 - `kotlin { jvmToolchain(21) }`.
 - `tasks.test { useJUnitPlatform() }`.
+- `tasks.processResources` expands the `version` placeholder in `src/main/resources/acli.properties`.
+
+### `gradle/libs.versions.toml`
+
+- `[versions]`: `kotlin = "2.4.10"`, `clikt = "5.2.1"`, `mordant = "3.1.1"`.
+- `[libraries]`: `clikt`, `mordant`, and `kotlin-test` (`org.jetbrains.kotlin:kotlin-test`, `version.ref = "kotlin"`).
+- `[plugins]`: `kotlin-jvm` (`org.jetbrains.kotlin.jvm`).
+- Every dependency/plugin version used by `build.gradle.kts` comes from the catalog; no version is repeated inline.
 
 ### `gradle.properties`
 
 - `kotlin.code.style=official`.
 
-No other build configuration exists: no version catalog, no Android Gradle Plugin, no extra repositories.
+No other build configuration exists: no Android Gradle Plugin, no extra repositories.
 
 ## Gradle Kotlin DSL conventions
 
@@ -61,31 +70,31 @@ No other build configuration exists: no version catalog, no Android Gradle Plugi
 
 | Plugin | Version | Where | Status |
 | --- | --- | --- | --- |
-| `org.gradle.toolchains.foojay-resolver-convention` | `1.0.0` | `settings.gradle.kts` | **Implemented** |
-| `kotlin("jvm")` | `2.4.10` | `build.gradle.kts` | **Implemented** |
+| `org.gradle.toolchains.foojay-resolver-convention` | `1.0.0` (inline in `settings.gradle.kts`) | `settings.gradle.kts` | **Implemented** |
+| `org.jetbrains.kotlin.jvm` | `2.4.10` (catalog `kotlin-jvm`) | `build.gradle.kts` via `libs.plugins.kotlin.jvm` | **Implemented** |
 | Gradle `application` plugin | bundled with Gradle | `build.gradle.kts` (`ACLI-003`) | **Implemented** |
 
 The Android Gradle Plugin (AGP) is **never applied to the ACLI build or runtime**; it belongs only to Android projects that ACLI creates, inspects, or manages.
 
-When a version catalog is adopted, plugin versions should come from the catalog's `[plugins]` section where Gradle supports it (settings plugins may need separate handling and should remain documented).
+Plugin versions declared in `build.gradle.kts` come from the catalog's `[plugins]` section. Settings plugins in `settings.gradle.kts` stay inline because the catalog is not available when the settings `plugins {}` block is resolved.
 
 ## Dependency declaration
 
-- Current dependencies from Maven Central: `implementation("com.github.ajalt.clikt:clikt:5.2.1")`, `implementation("com.github.ajalt.mordant:mordant:3.1.1")`, and `testImplementation(kotlin("test"))`.
+- Current dependencies from Maven Central, declared through the version catalog: `libs.clikt`, `libs.mordant`, and `libs.kotlin.test`.
 - **Approved and implemented ([ADR-001](../decisions/ADR-001-cli-technology.md), `ACLI-014` / `ACLI-003`):** Clikt `5.2.1` (`com.github.ajalt.clikt:clikt:5.2.1`) and Mordant `3.1.1` (`com.github.ajalt.mordant:mordant:3.1.1`). Note: `kotlin-stdlib` is declared at `2.4.10` through the Kotlin plugin and resolved to `2.4.21` via Gradle conflict resolution.
 - **Proposed** ACLI libraries (pending [ADR-003](../decisions/ADR-003-code-generation.md) acceptance) — **not yet added, and exact coordinates/versions are not yet chosen**: kotlinx.serialization, a YAML library (not yet chosen), KotlinPoet, and Mustache.
-- **Planned** test suites: JUnit 5 / Kotlin Test (the test task and `kotlin("test")` are configured, but no test suite exists).
+- **Implemented** test suite: JUnit 5 / Kotlin Test through `kotlin-test` in the catalog (see [testing.md](testing.md)).
 - Add a dependency only when a task needs it and the choice is approved/justified (see [ADR-001](../decisions/ADR-001-cli-technology.md) and [ADR-003](../decisions/ADR-003-code-generation.md)).
 - Prefer stable releases; avoid dynamic versions (`+`, `latest.release`), snapshots, and unmaintained libraries. Check license compatibility before adoption.
 - Keep dependency scopes honest: runtime, compile-only, and test dependencies must not be mixed. CLI runtime dependencies never include AGP.
 
-### Version Catalog conventions (planned)
+### Version Catalog conventions
 
-- Planned file: `gradle/libs.versions.toml` (does not exist yet; adoption tracked as `ACLI-010`).
+- File: `gradle/libs.versions.toml` (**Implemented**, `ACLI-010`).
 - Structure: `[versions]`, `[libraries]`, `[plugins]` sections; every version defined once and referenced by alias.
-- Naming: kebab-case aliases (for example `kotlin-jvm`, `kotlinx-serialization-json`); plugin aliases end in the plugin purpose; avoid ambiguous abbreviations.
-- Build scripts reference catalog aliases (`libs.plugins...`, `libs....`) instead of inline coordinates.
-- Until the catalog exists, follow the current inline style and do not create a partial catalog by hand outside `ACLI-010`.
+- Naming: kebab-case aliases (for example `kotlin-jvm`, `kotlin-test`); plugin aliases end in the plugin purpose; avoid ambiguous abbreviations.
+- Build scripts reference catalog aliases (`libs.plugins.kotlin.jvm`, `libs.clikt`, `libs.mordant`, `libs.kotlin.test`) instead of inline coordinates.
+- Add new dependencies and plugin versions to the catalog, not inline in build scripts. The one documented exception is the Foojay settings plugin in `settings.gradle.kts`, which Gradle resolves before the catalog is available.
 
 ## Tasks and lifecycle
 
@@ -93,12 +102,12 @@ Gradle's base/Kotlin JVM lifecycle tasks are available, including `build`, `asse
 
 | Command | What it does today |
 | --- | --- |
-| `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) | Compiles, assembles, and runs `check`. Verified on 2026-12-21: `BUILD SUCCESSFUL`; `:test NO-SOURCE`. |
-| `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. No test sources exist, so it reports `NO-SOURCE`. |
+| `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) | Compiles, assembles, and runs `check`, including `test`. Verified with the catalog on 2026-12-22: `BUILD SUCCESSFUL`. |
+| `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. Verified on 2026-12-22: `4` tests in `org.example.AcliHelpTest`, `0` failures (`build/test-results/test/`). |
 | `gradlew.bat run --console=plain` (or `./gradlew run --console=plain`) | Compiles and runs `org.example.MainKt` (`AcliCommand`). Verified: succeeded. |
 | `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/`. Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
 
-The `build` task succeeding does not mean tests ran or passed.
+The `build` task succeeding does not mean tests ran or passed; check the test task output and `build/test-results/test/`.
 
 ## Multi-module build strategy (proposed)
 
@@ -119,12 +128,12 @@ Implemented today:
 - JVM toolchain fixed to 21; toolchain provisioning via Foojay `1.0.0`.
 - Official Kotlin code style property (`kotlin.code.style=official`).
 - Single repository (Maven Central), no dynamic versions in the build.
-- Build verified through the wrapper on Windows (2026-12-21): `BUILD SUCCESSFUL`, `:test NO-SOURCE`.
+- Version Catalog centralizing all dependency/plugin versions (`ACLI-010`).
+- Build verified through the wrapper on Windows (2026-12-22): `BUILD SUCCESSFUL`; 4 tests passed.
 
 Planned:
 
-- Version Catalog centralizing all dependency/plugin versions (`ACLI-010`).
-- CI running the wrapper build and tests (`ACLI-011`).
+- CI running the wrapper build and tests (`ACLI-011`; workflow scaffolded, first run not yet observed).
 - Reproducible generation output (deterministic ordering, formatting, and line endings) once generation exists — see [ADR-003](../decisions/ADR-003-code-generation.md).
 
 ## Changing the build
