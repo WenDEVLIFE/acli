@@ -79,7 +79,12 @@ class ProjectInspector {
 
         val gradleWrapperVersion = detectGradleWrapperVersion(root)
         val agpVersion = detectPluginVersion(allDeclarations, ANDROID_PLUGIN_IDS, "Android Gradle Plugin")
-        val kotlinPluginVersion = detectPluginVersion(allDeclarations, KOTLIN_PLATFORM_PLUGIN_IDS, "Kotlin")
+        val kotlinPluginVersion = detectPluginVersion(
+            allDeclarations,
+            KOTLIN_PLATFORM_PLUGIN_IDS,
+            "Kotlin",
+            fallbackIdPrefix = "org.jetbrains.kotlin.",
+        )
         val resolvedKotlinVersion = (kotlinPluginVersion as? Fact.Detected)?.value
         val catalogSnapshot = CatalogSnapshot(
             present = if (catalogPresent) {
@@ -466,8 +471,12 @@ class ProjectInspector {
         declarations: List<DeclaredPlugin>,
         matchingIds: Set<String>,
         label: String,
+        fallbackIdPrefix: String? = null,
     ): Fact<String> {
-        val relevant = declarations.filter { it.id in matchingIds }
+        var relevant = declarations.filter { it.id in matchingIds }
+        if (relevant.isEmpty() && fallbackIdPrefix != null) {
+            relevant = declarations.filter { it.id.startsWith(fallbackIdPrefix) }
+        }
         if (relevant.isEmpty()) {
             return Fact.Unknown("No $label plugin declaration found")
         }
