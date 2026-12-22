@@ -6,10 +6,10 @@
 | --- | --- |
 | Test framework configuration | `testImplementation(libs.kotlin.test)` (from `gradle/libs.versions.toml`) and `tasks.test { useJUnitPlatform() }` are configured in `build.gradle.kts` |
 | Test stack | JUnit 5 / Kotlin Test |
-| Test sources | `src/test/kotlin/AcliHelpTest.kt` (package `org.example`), 4 CLI tests |
-| Test execution | `gradlew.bat test --console=plain` ran 4 tests, 0 failures (reports in `build/test-results/test/`) |
+| Test sources | `src/test/kotlin/AcliHelpTest.kt` (4), `src/test/kotlin/org/example/acli/engines/project/ProjectInspectorTest.kt` (6), `src/test/kotlin/org/example/acli/cli/InspectCommandTest.kt` (2) |
+| Test execution | `gradlew.bat test --console=plain` ran 12 tests, 0 failures (reports in `build/test-results/test/`) |
 | Verified build | `gradlew.bat build --console=plain` succeeded on 2026-12-22 |
-| Existing test suite | Root help, short help (`-h`), `doctor --help`, and `--version` output |
+| Existing test suite | CLI help/version, read-only project inspection facts/diagnostics-free fixtures, `inspect` command output and missing-directory failure |
 
 `ACLI-006` established this initial test infrastructure. The build succeeding means the project compiles and assembles; it does **not** mean tests ran — check the test task output or `build/test-results/test/`. Add tests for every new command, engine behavior, or bug fix.
 

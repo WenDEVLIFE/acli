@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI implemented; feature commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. The feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI and read-only `inspect` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-017`): it reports detected/unknown project facts read-only from text inspection; dependency listing and diagnostics are pending (`ACLI-018`). A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -78,7 +78,7 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-Only `acli`, `acli --help`, `acli --version`, and `acli doctor --help` (placeholder) exist in code today. All feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
@@ -96,9 +96,12 @@ Only `acli`, `acli --help`, `acli --version`, and `acli doctor --help` (placehol
 
 ### `acli inspect`
 
+- **Status:** **Implemented (partial, `ACLI-015`–`ACLI-017`)** — read-only, static file inspection; no target code or Gradle build is executed. Dependencies and diagnostics are pending (`ACLI-018`).
 - **Purpose:** Report a read-only, structured understanding of an Android project.
-- **High-level inputs:** project path (default: current directory); optional sections/formatting options (to be defined).
-- **High-level outputs:** project type, Gradle/AGP/Kotlin/JDK/SDK versions where declared, modules, source language(s), Compose/XML signals, dependencies, Version Catalog presence, and areas that could not be determined.
+- **Inputs:** positional project path (default: current directory).
+- **Outputs implemented:** Android project detection, modules, Gradle wrapper version, AGP and Kotlin plugin versions (including Version Catalog aliases), Version Catalog presence and entries, per-module `applicationId`, `namespace`, Kotlin/Java source presence, Compose signals, XML layout count, `compileSdk`/`minSdk`/`targetSdk`, and manifest presence. Each fact is reported as detected, inferred, or unknown with its source; unknown facts state why they could not be determined.
+- **Still planned for this command:** declared dependency listing, basic diagnostics, and output formatting options.
+- **Failure behavior:** missing or non-directory target prints an error to stderr and exits `1` (see [Exit codes](#exit-codes-agreed-acli-012)).
 - **Safety:** strictly read-only; does not execute project code or builds.
 
 ### `acli validate`
@@ -132,12 +135,14 @@ Only `acli`, `acli --help`, `acli --version`, and `acli doctor --help` (placehol
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape only. Only `acli --help` and `acli --version` are runnable today (through `gradlew.bat run --args="..."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape. `acli --help`, `acli --version`, and `acli inspect [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
 # Runnable today:
 acli --help
 acli --version
+acli inspect
+acli inspect path/to/project
 
 # Planned examples - NOT runnable. These commands do not exist yet.
 acli create my-app --language kotlin --ui compose

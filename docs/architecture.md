@@ -15,10 +15,11 @@
 | Aspect | Status |
 | --- | --- |
 | Build structure | Single root Gradle module named `acli`; no subprojects |
-| Source code | `src/main/kotlin/Main.kt` (root `AcliCommand` and placeholder `DoctorCommand`), `src/main/kotlin/AcliVersion.kt` |
-| CLI runtime | Kotlin/JVM application configured with Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1`; root command, `--help`, `-h`, `--version`, and placeholder `doctor` are available; feature subcommands are not yet implemented |
-| Engines, core, integrations, templates | Not yet implemented |
-| Tests | `src/test/kotlin/AcliHelpTest.kt` with 4 CLI tests covering root help, short help, `doctor --help`, and `--version` |
+| Source code | `src/main/kotlin/Main.kt` (root `AcliCommand` and placeholder `DoctorCommand`), `AcliVersion.kt`, and the `org.example.acli` packages: `core/domain` (`InspectionFacts.kt`), `engines/project` (`ProjectInspector.kt`, `GradleFileParser.kt`), `core/application` (`InspectProjectService.kt`), `cli` (`InspectCommand.kt`) |
+| CLI runtime | Kotlin/JVM application configured with Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1`; root command, `--help`, `-h`, `--version`, `inspect [path]`, and placeholder `doctor` are available; other feature subcommands are not yet implemented |
+| Project inspection engine | **Implemented (partial)**: read-only static inspection of Android project presence, modules, wrapper version, AGP/Kotlin versions (including catalog aliases), Version Catalog entries, languages, Compose/XML signals, manifest, IDs, and SDK levels; dependency listing and diagnostics pending (`ACLI-018`) |
+| Engines, core, integrations, templates | Other engines, integrations, and templates are not yet implemented; inspection packages exist inside the single root module (not separate Gradle modules) |
+| Tests | 12 tests: `AcliHelpTest` (4), `ProjectInspectorTest` (6), `InspectCommandTest` (2) |
 | Architecture modules in the tree below | Proposed architecture areas do not yet exist as separate Gradle modules |
 
 ## Proposed target structure

@@ -19,10 +19,11 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 1 — Foundation (complete; next: Phase 2 — Project Inspection) |
-| Usable as a CLI? | Partial — root `AcliCommand` supports `--help`, `-h`, `--version`, and a placeholder `doctor` subcommand; no feature subcommands exist |
-| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 4 tests pass) |
-| Tests | **4 CLI tests** in `src/test/kotlin/AcliHelpTest.kt` (root help, `-h`, `doctor --help`, `--version`); deterministic, no network |
+| Phase | Phase 2 — Project Inspection (in progress; read-only `acli inspect` available) |
+| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, and placeholder `doctor`; `create`/`init`/`validate`/`deps`/`generate` do not exist |
+| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 12 tests pass) |
+| Tests | **12 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (6), `InspectCommandTest` (2); deterministic, temp directories, no network |
+| Project inspection | **Implemented (partial)**: read-only `acli inspect [path]` reports project/module/plugin/wrapper/catalog/language/UI/manifest/SDK facts with Detected/Inferred/Unknown classification; dependency listing and diagnostics pending (`ACLI-018`) |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
@@ -32,25 +33,33 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 ## Current Development Phase
 
-**Phase 1 — Foundation (complete). Next: Phase 2 — Project Inspection (planned).**
+**Phase 2 — Project Inspection (in progress). Phase 1 — Foundation is complete.**
 
-The repository currently contains the Phase 1 foundation:
+Phase 1 foundation (complete): Kotlin/JVM Gradle scaffold with Version Catalog, Gradle Wrapper `9.3.0`, JVM toolchain 21, Gradle `application` plugin, Clikt `5.2.1` + Mordant `3.1.1`, root `AcliCommand` (`--help`, `-h`, `--version`), engineering documentation baseline, logging/exit-code conventions, detection catalogue, and CI.
 
-- A Kotlin/JVM Gradle project scaffold (`alias(libs.plugins.kotlin.jvm)` using Kotlin `2.4.10`, JVM toolchain 21, Maven Central, `kotlin-test` with JUnit Platform).
-- The Gradle Wrapper pinned to Gradle `9.3.0`.
-- A Version Catalog at `gradle/libs.versions.toml` (Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, `kotlin-test`); the Foojay settings plugin (`1.0.0`) stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases.
-- The Gradle `application` plugin with `mainClass = "org.example.MainKt"`, Clikt `5.2.1`, and Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`).
-- A root `AcliCommand` wired to a Mordant `Terminal`, supporting `--help`, `-h`, `--version`, placeholder root output, and a placeholder `doctor` subcommand.
-- 4 automated CLI tests in `src/test/kotlin/AcliHelpTest.kt` (root help, short help, `doctor --help`, `--version`).
-- Logging/terminal-output conventions (`ACLI-009`), error and exit-code conventions (`ACLI-012`), and the Phase 2 Android project detection catalogue (`ACLI-013`).
-- This initial engineering documentation baseline.
+Phase 2 progress (read-only inspection engine, `src/main/kotlin/org/example/acli/`):
 
-What is **not** present yet: feature subcommands, Android support, code generation, architecture modules, or a license.
+- `core/domain`: `Fact` model (Detected/Inferred/Unknown with source and confidence) and project/module/catalog snapshot types.
+- `engines/project`: `ProjectInspector` plus minimal Gradle DSL/TOML parsing for module includes, wrapper version, AGP/Kotlin plugin versions (including catalog aliases), catalog entries, applicationId/namespace, SDK levels, source languages, Compose/XML signals, and manifests.
+- `core/application`: `InspectProjectService`.
+- `cli`: `InspectCommand` wired into `AcliCommand` as `acli inspect [path]`.
+- Tests: `AcliHelpTest` (4), `ProjectInspectorTest` (6), `InspectCommandTest` (2).
 
-All Phase 1 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met: CI builds and tests every push and pull request (`ACLI-011`, run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347). Phase 2 has no concrete tasks defined in this tracker yet.
+What is **not** present yet: declared-dependency listing and basic inspection diagnostics (`ACLI-018`), feature subcommands (`create`, `init`, `validate`, `deps`, `generate`), Android support beyond inspection, code generation, architecture modules, or a license.
+
+Phase 2 exit criteria are defined in [docs/roadmap.md](docs/roadmap.md). Exit is pending `ACLI-018` and representative-fixture verification.
 
 ## High Priority Tasks
 
+- [ ] **ACLI-018 — Detect declared dependencies and add basic inspection diagnostics**
+  - **Goal:** Complete the Phase 2 inspection surface with dependency facts and read-only diagnostics.
+  - **Scope hints:** Extract declared dependency coordinates/aliases per module (including catalog alias references and BOM-managed versions), and report basic findings for missing/inconsistent configuration (missing wrapper, missing manifest, versionless or conflicting plugin declarations, unreadable/malformed files) without modifying anything.
+  - **Depends on:** ACLI-015, ACLI-016, ACLI-017 (complete).
+  - **Acceptance criteria:**
+    - Declared dependencies are reported per module with their configuration name and resolved coordinate where statically known; non-literal/dynamic values are reported as unknown, not guessed.
+    - Diagnostics distinguish errors, warnings, and informational findings with evidence (file and value) and suggested remediation where applicable.
+    - Inspection remains strictly read-only and never executes target project code or Gradle builds.
+    - Automated tests cover dependency extraction and diagnostics on positive, negative, and partial fixtures.
 
 ## Medium Priority Tasks
 
@@ -166,6 +175,27 @@ None.
     - First successful real run (commit `02c4669`): https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 — steps `Run tests`, `Fail if the test task reported NO-SOURCE`, and `Run build` all succeeded.
   - **Note:** CI also reported workflow deprecation warnings (Node 20 for action versions; `actions/setup-java@v4` deprecated in favor of `@v5`). Non-blocking; update action versions in a follow-up.
 
+- [x] **ACLI-015 — Define inspection domain model and read-only Gradle project detection**
+  - **Evidence:**
+    - Added `src/main/kotlin/org/example/acli/core/domain/InspectionFacts.kt`: `Fact` (Detected/Inferred/Unknown with `FactSource` and `Confidence`), `ProjectSnapshot`, `ModuleSnapshot`, `CatalogSnapshot`, `LanguageFacts`, `UiFacts`, `AndroidSdkFacts`.
+    - Added `src/main/kotlin/org/example/acli/engines/project/GradleFileParser.kt` (comment stripping, module `include` parsing, `plugins {}` parsing with catalog alias resolution, minimal TOML catalog parser) and `ProjectInspector.kt` detecting Android project presence, modules, wrapper version, AGP/Kotlin plugin versions, and Version Catalog presence/entries. Conflicts, versionless plugins, missing wrapper/catalog, and unreadable files are reported as `Unknown` with reasons.
+    - Added `src/test/kotlin/org/example/acli/engines/project/ProjectInspectorTest.kt` covering single-module, multi-module + catalog, partial (versionless/no wrapper), non-Android, missing target, and read-only (tree unchanged) cases.
+  - **Note:** Parsing is static text inspection only; no target code or Gradle build is executed. Custom catalog names, Groovy edge cases, and dynamically computed values are reported as unknown/not handled.
+
+- [x] **ACLI-016 — Detect source languages, UI signals, manifests, IDs, and SDK levels**
+  - **Evidence:**
+    - `ProjectInspector` now reports per module: Kotlin/Java source files under `src/main/kotlin` and `src/main/java`; Compose signals (`buildFeatures.compose = true`, `androidx.compose` dependencies, Compose compiler plugin, referenced Compose catalog aliases); XML layout count under `src/main/res/layout*`; manifest presence; literal `applicationId`, `namespace`, `compileSdk`, `minSdk`, `targetSdk` with conflict/non-literal handling reported as `Unknown`.
+    - Covered by the same `ProjectInspectorTest` cases (Compose single-module, XML layout multi-module, partial project).
+
+- [x] **ACLI-017 — Implement the read-only `acli inspect` command**
+  - **Evidence:**
+    - Added `src/main/kotlin/org/example/acli/core/application/InspectProjectService.kt` and `src/main/kotlin/org/example/acli/cli/InspectCommand.kt`; wired `inspect` into `AcliCommand` in `src/main/kotlin/Main.kt`.
+    - `acli inspect [path]` (default: current directory) prints detected facts with sources; unknown facts show the reason; missing/invalid target prints an error to stderr and exits `1` (`CliktError(statusCode = 1)`).
+    - Root placeholder output no longer prints before subcommand output (`AcliCommand.run()` returns when a subcommand was invoked).
+    - Added `src/test/kotlin/org/example/acli/cli/InspectCommandTest.kt` (detected facts output, missing directory exit code `1`).
+    - Verified on 2026-12-22: `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; `gradlew.bat test --console=plain` -> 12 tests, 0 failures (`AcliHelpTest` 4, `ProjectInspectorTest` 6, `InspectCommandTest` 2); `gradlew.bat run --args="inspect ." --console=plain` printed the inspection report for the ACLI repository.
+  - **Note:** Dependency listing and basic diagnostics are tracked separately in `ACLI-018`.
+
 ## Blocked Tasks
 
 None.
@@ -176,6 +206,7 @@ Known dependencies between tasks:
 - ACLI-004, ACLI-005, ACLI-006, and ACLI-010 are complete.
 - ACLI-011 is complete with an observed successful workflow run.
 - ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 completed in parallel where they did not require the CLI runtime (all complete).
+- ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (complete).
 
 ## Next Milestones
 
@@ -183,5 +214,7 @@ Known dependencies between tasks:
 2. **Discoverable CLI** — ACLI-004 and ACLI-005 complete; `acli --help` and `acli --version` work with automated tests. (Reached.)
 3. **First automated tests executing** — ACLI-006 complete; the test task runs and passes through the Gradle Wrapper (no longer `NO-SOURCE`). (Reached: 4 tests pass.)
 4. **CI build and test** — ACLI-011 complete; every push and pull request is built and tested automatically. (Reached: run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 succeeded.)
+5. **Read-only project inspection** — ACLI-015, ACLI-016, and ACLI-017 complete; `acli inspect` reports project facts from fixtures and the repository. (Reached.)
+6. **Phase 2 exit** — ACLI-018 complete; dependencies and diagnostics reported, representative fixtures verified.
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.

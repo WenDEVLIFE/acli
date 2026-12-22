@@ -8,7 +8,7 @@ This file defines how AI coding agents must work in the ACLI repository. It appl
 - **Positioning:** Android Project Engineering CLI
 - **Tagline:** Create. Configure. Engineer. Maintain.
 - **Purpose:** a CLI to create, configure, inspect, validate, generate, and maintain native Android projects.
-- **Current state:** Phase 1 — Foundation (in progress). The repository contains the Kotlin/JVM Gradle scaffold with the `application` plugin, Gradle Wrapper `9.3.0`, JVM toolchain 21, the Version Catalog (`gradle/libs.versions.toml`), Clikt `5.2.1` and Mordant `3.1.1`, the root CLI entry point (`src/main/kotlin/Main.kt` with `AcliCommand`, `--help`, `-h`, `--version`, and a placeholder `doctor` subcommand), and the initial CLI test suite (`src/test/kotlin/AcliHelpTest.kt`). Feature subcommands, CI runs, and releases do not exist yet.
+- **Current state:** Phase 2 — Project Inspection (in progress); Phase 1 complete. The repository contains the Kotlin/JVM Gradle scaffold with the `application` plugin, Gradle Wrapper `9.3.0`, JVM toolchain 21, the Version Catalog (`gradle/libs.versions.toml`), Clikt `5.2.1` and Mordant `3.1.1`, the root CLI entry point (`src/main/kotlin/Main.kt` with `AcliCommand`, `--help`, `-h`, `--version`, placeholder `doctor`), and the read-only `acli inspect [path]` command backed by `org.example.acli.engines.project.ProjectInspector`. 12 automated tests exist. Dependency listing/diagnostics and the remaining feature subcommands are not implemented yet.
 
 Read [TASK.md](TASK.md) for current work items and [docs/project.md](docs/project.md) for product context before proposing changes.
 
@@ -22,7 +22,7 @@ Read [TASK.md](TASK.md) for current work items and [docs/project.md](docs/projec
 | Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | Logging/output layer conventions (`ACLI-009`) — **Agreed**, not yet enforced |
 | Serialization / config | None | kotlinx.serialization, a YAML library (not yet chosen) — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
 | Code generation | None | KotlinPoet, Mustache — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
-| Testing | `kotlin-test` and JUnit Platform configured; `AcliHelpTest` with 4 tests | Additional JUnit 5 / Kotlin Test suites — **Planned** |
+| Testing | `kotlin-test` and JUnit Platform configured; 12 tests (CLI, inspection engine, inspect command) | Additional JUnit 5 / Kotlin Test suites — **Planned** |
 
 Proposed library choices (kotlinx.serialization, a YAML library, KotlinPoet, Mustache) come from ADRs that are not yet formally adopted (ADR-003); they are not approved dependencies. Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)). Planned items are accepted direction. Neither status is permission to add dependencies on sight. See [docs/development/build-system.md](docs/development/build-system.md) and the architecture decision records starting with [ADR-001](docs/decisions/ADR-001-cli-technology.md).
 
@@ -60,7 +60,7 @@ Follow [docs/development/coding-standards.md](docs/development/coding-standards.
 
 ## Testing requirements
 
-- Current reality: `src/test/kotlin/AcliHelpTest.kt` contains 4 CLI tests (root help, short help, `doctor --help`, `--version`) and `gradlew.bat test --console=plain` executes them. Every new behavior still needs its own automated tests; do not assume the existing suite covers new code.
+- Current reality: 12 tests exist (`AcliHelpTest`, `ProjectInspectorTest`, `InspectCommandTest`) and `gradlew.bat test --console=plain` executes them. Every new behavior still needs its own automated tests; do not assume the existing suite covers new code.
 - Follow TDD for new behavior where practical: Red → Green → Refactor. Write a failing test first, make it pass, then refactor.
 - Every new command, engine behavior, or bug fix needs automated tests at the appropriate level: unit tests for pure logic, integration tests for file-system and engine flows, CLI tests for command parsing and output.
 - Tests must be deterministic: no uncontrolled clock, network, randomness, or machine-specific paths. Use temporary directories for file-system tests and never mutate the repository during a test.

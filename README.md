@@ -5,8 +5,8 @@ _Create. Configure. Engineer. Maintain._
 
 ACLI is a command-line tool for creating, configuring, inspecting, validating, generating, and maintaining native Android projects. Its long-term vision is to be a comprehensive Android project engineering tool that supports projects across the Android project lifecycle.
 
-> **Project status: Phase 1 (Foundation) complete; Phase 2 (Project Inspection) is next.**
-> ACLI has a bootstrapped root CLI (`AcliCommand` using Clikt `5.2.1` and Mordant `3.1.1`) via the Gradle `application` plugin (`org.example.MainKt`). `--help`, `-h`, and `--version` work and are covered by automated tests; a `doctor` placeholder subcommand exists. CI builds and tests every push. **No feature subcommands are implemented**, and there are no releases or `LICENSE`.
+> **Project status: Phase 2 (Project Inspection) in progress; Phase 1 complete.**
+> ACLI has a bootstrapped root CLI (`AcliCommand` using Clikt `5.2.1` and Mordant `3.1.1`), `--help`, `-h`, `--version`, and a read-only **`acli inspect [path]`** command that reports Android project facts (modules, plugins, wrapper, Version Catalog, languages, UI signals, manifest, SDK levels) as detected/unknown with sources. `doctor` is still a placeholder; `create`, `init`, `validate`, `deps`, and `generate` are not implemented. CI builds and tests every push; there are no releases or `LICENSE`.
 
 ## Vision
 
@@ -24,7 +24,7 @@ Android project setup and maintenance are spread across project generators, IDE 
 
 ## Planned capabilities
 
-All capabilities below are **Planned** unless marked otherwise. None is implemented yet.
+All capabilities below are **Planned** unless marked otherwise. `acli inspect` (read-only project facts) is partially **Implemented**; the rest are not implemented yet.
 
 - Create new native Android projects.
 - Initialize ACLI configuration in existing Android projects.
@@ -50,7 +50,7 @@ All capabilities below are **Planned** unless marked otherwise. None is implemen
 | Configuration format | YAML ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Kotlin code generation | KotlinPoet ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Template-driven generation | Mustache ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
-| Testing | JUnit 5 / Kotlin Test (`kotlin-test` from the Version Catalog; `AcliHelpTest` with 4 tests) | **Implemented** |
+| Testing | JUnit 5 / Kotlin Test (`kotlin-test` from the Version Catalog; 12 automated tests across CLI and inspection engine) | **Implemented** |
 
 ## Current project status
 
@@ -61,10 +61,11 @@ ACLI is at the very beginning of **Phase 1 — Foundation**. The verified state 
 | Gradle project scaffold | **Implemented** | `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` |
 | Gradle Wrapper | **Implemented** | Gradle `9.3.0`; verified with `gradlew.bat --version` |
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }`; Foojay toolchain resolver `1.0.0` configured in `settings.gradle.kts` |
-| Root CLI entry point | **Implemented** | `AcliCommand` in `src/main/kotlin/Main.kt` (`org.example.MainKt`) uses Clikt `5.2.1` and a Mordant `3.1.1` `Terminal`; supports `--help`, `-h`, `--version`, placeholder root output, and a `doctor` placeholder |
+| Root CLI entry point | **Implemented** | `AcliCommand` in `src/main/kotlin/Main.kt` (`org.example.MainKt`) supports `--help`, `-h`, `--version`, placeholder root output, `doctor` placeholder, and `inspect` |
+| Project inspection (`acli inspect`) | **Implemented (partial)** | Read-only inspection engine (`org.example.acli.engines.project.ProjectInspector`) and CLI command report modules, plugins, wrapper, Version Catalog, languages, Compose/XML signals, manifest, and SDK levels with detected/unknown classification (`ACLI-015`–`ACLI-017`). Dependency listing and diagnostics pending (`ACLI-018`) |
 | Gradle build | **Implemented** | `gradlew.bat build --console=plain` succeeds; `test` executes the test suite |
 | Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` versions (`ACLI-010`) |
-| Automated tests | **Implemented** | `src/test/kotlin/AcliHelpTest.kt` covers root help, short help, `doctor --help`, and `--version`; `gradlew.bat test --console=plain` ran 4 tests with 0 failures |
+| Automated tests | **Implemented** | 12 tests: `AcliHelpTest` (4), `ProjectInspectorTest` (6), `InspectCommandTest` (2); `gradlew.bat test --console=plain` passes |
 | CLI dependencies and commands | **Implemented** (root only) | Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1` are configured (`ACLI-003`). Feature subcommands are **Planned** |
 | Engineering documentation | **Implemented** | This documentation baseline (see [Documentation](#documentation)) |
 | CI and releases | **Implemented** (CI) / **Planned** (releases) | GitHub Actions CI builds and tests on Java 21 (first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347); no releases; no `LICENSE` file exists yet (see [License](#license)) |
@@ -95,10 +96,12 @@ Use the wrapper from the repository root:
 | Test | `gradlew.bat test --console=plain` | `./gradlew test --console=plain` |
 | Run | `gradlew.bat run --console=plain` | `./gradlew run --console=plain` |
 | Install distribution | `gradlew.bat installDist --console=plain` | `./gradlew installDist --console=plain` |
+| Inspect a project (read-only) | `gradlew.bat run --args="inspect ." --console=plain` | `./gradlew run --args="inspect ." --console=plain` |
 
 Important current limitations:
 
-- Feature subcommands (`create`, `init`, `inspect`, `validate`, `deps`, `generate`) do not exist yet; `doctor` only prints a placeholder message. `--help`, `-h`, and `--version` work.
+- Feature subcommands beyond `inspect` (`create`, `init`, `validate`, `deps`, `generate`) do not exist yet; `doctor` only prints a placeholder message. `inspect` is read-only and does not list dependencies or emit diagnostics yet (`ACLI-018`).
+- Inspection is static text parsing: custom catalog file names, certain Groovy DSL forms, and dynamically computed values are reported as unknown rather than evaluated.
 - The generated Windows distribution launcher (`build\install\acli\bin\acli.bat`) requires a **Java 21** runtime because the application is compiled for Java 21. Running it with Java 17 fails; see [docs/development/setup.md](docs/development/setup.md) for selecting Java 21.
 - The first wrapper run and dependency resolution require network access.
 
