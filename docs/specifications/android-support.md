@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Proposed.** **No Android support is implemented yet.** ACLI cannot detect, create, inspect, validate, or modify Android projects today; the repository contains only the Kotlin/JVM CLI runtime (root command, `--help`, `--version`) and no inspection engine.
+> **Status: Partial.** **Inspection and project creation are implemented; broader Android support is not.** ACLI can inspect native Android projects read-only (`acli inspect`) and create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`). It cannot yet initialize ACLI configuration, validate compatibility, manage dependencies, generate features, or migrate projects.
 
 ## Fundamental boundary: ACLI is not an Android app
 

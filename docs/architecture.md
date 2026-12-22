@@ -15,11 +15,12 @@
 | Aspect | Status |
 | --- | --- |
 | Build structure | Single root Gradle module named `acli`; no subprojects |
-| Source code | `src/main/kotlin/Main.kt` (root `AcliCommand` and placeholder `DoctorCommand`), `AcliVersion.kt`, and the `org.example.acli` packages: `core/domain` (`InspectionFacts.kt`), `engines/project` (`ProjectInspector.kt`, `GradleFileParser.kt`), `core/application` (`InspectProjectService.kt`), `cli` (`InspectCommand.kt`) |
-| CLI runtime | Kotlin/JVM application configured with Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1`; root command, `--help`, `-h`, `--version`, `inspect [path]`, and placeholder `doctor` are available; other feature subcommands are not yet implemented |
+| Source code | `src/main/kotlin/Main.kt` (root `AcliCommand` and placeholder `DoctorCommand`), `AcliVersion.kt`, and the `org.example.acli` packages: `core/domain` (`InspectionFacts.kt`, `ProjectCreation.kt`), `core/common` (`ProjectFileWriter.kt`), `engines/project` (`ProjectInspector.kt`, `GradleFileParser.kt`), `engines/generator` (`ProjectGenerator.kt`), `core/application` (`InspectProjectService.kt`, `CreateProjectService.kt`), `cli` (`InspectCommand.kt`, `CreateCommand.kt`) |
+| CLI runtime | Kotlin/JVM application configured with Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1`; root command, `--help`, `-h`, `--version`, `inspect [path]`, `create ...`, and placeholder `doctor` are available; other feature subcommands are not yet implemented |
 | Project inspection engine | **Implemented**: read-only static inspection of Android project presence, modules, wrapper version, AGP/Kotlin versions (including catalog aliases), Version Catalog entries, languages, Compose/XML signals, manifest, IDs, SDK levels, declared dependencies, and basic diagnostics (`ACLI-015`–`ACLI-018`) |
-| Engines, core, integrations, templates | Other engines, integrations, and templates are not yet implemented; inspection packages exist inside the single root module (not separate Gradle modules) |
-| Tests | 17 tests: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2) |
+| Project creation engine | **Implemented (partial)**: deterministic templates for Kotlin+Compose, Kotlin+XML, and Java+XML with Gradle Kotlin DSL, Version Catalog, wrapper, resources/source/unit test, safe-write conflict checks, and dry-run (`ACLI-019`–`ACLI-021`); `acli init` and CLI build-validation reporting pending (`ACLI-022`, `ACLI-023`) |
+| Engines, core, integrations, templates | Other engines, integrations, and templates are not yet implemented; inspection/creation/generator packages exist inside the single root module (not separate Gradle modules) |
+| Tests | 32 tests: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (6), `CreateCommandTest` (5) |
 | Architecture modules in the tree below | Proposed architecture areas do not yet exist as separate Gradle modules |
 
 ## Proposed target structure

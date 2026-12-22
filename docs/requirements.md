@@ -9,7 +9,7 @@
 | Functional requirements (`FR-*`) | 13 | 0 | 13 |
 | Non-functional requirements (`NFR-*`) | 7 | 0 | 7 |
 
-Some non-functional requirements have foundations in the repository (the Gradle Wrapper is pinned, the JVM toolchain is set, the Version Catalog is adopted, and 17 tests execute, including read-only project inspection tests), but most feature requirements are not implemented or verified yet.
+Some non-functional requirements have foundations in the repository (the Gradle Wrapper is pinned, the JVM toolchain is set, the Version Catalog is adopted, and 32 tests execute, including read-only project inspection and project creation tests), but most feature requirements are not implemented or verified yet.
 
 ## Functional requirements
 
@@ -33,7 +33,7 @@ Some non-functional requirements have foundations in the repository (the Gradle 
 
 | ID | Requirement | Status | Notes |
 | --- | --- | --- | --- |
-| NFR-001 | **Testability.** Engines and application services shall be testable without a terminal or network access using temporary project fixtures, and every new behavior shall be covered by deterministic automated tests run through the Gradle Wrapper. | Proposed | 17 tests execute: CLI help/version, the read-only project inspection engine against temporary fixtures, and the `inspect` command. See [testing.md](development/testing.md). |
+| NFR-001 | **Testability.** Engines and application services shall be testable without a terminal or network access using temporary project fixtures, and every new behavior shall be covered by deterministic automated tests run through the Gradle Wrapper. | Proposed | 32 tests execute: CLI help/version, inspection engine and command fixtures, generator determinism/templates, creation service validation/conflicts, and create command output/exit codes. See [testing.md](development/testing.md). |
 | NFR-002 | **Maintainability.** CLI, application services, engines, and integrations shall follow the boundaries in [architecture.md](architecture.md); command handlers shall contain no engineering logic, failures shall be explicit, and decisions shall be recorded in docs/ADRs. | Proposed | Current code is the single template `Main.kt`. |
 | NFR-003 | **Extensibility.** A new command, engine capability, template set, or Android integration shall be addable through defined contracts without modifying unrelated areas or duplicating existing logic. | Proposed | Contracts and integration layout are proposed in [architecture.md](architecture.md). |
 | NFR-004 | **Cross-platform CLI behavior.** ACLI shall run on Windows, macOS, and Linux on a supported JVM, handle native path and line-ending conventions, avoid shell-specific assumptions, and produce readable output in both ANSI terminals and non-interactive/CI streams. | Proposed | Build wrapper verified on Windows only; no CLI exists yet. |

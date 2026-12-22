@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI and read-only `inspect` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI, read-only `inspect`, and `create` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes and `--dry-run`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -78,14 +78,20 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli create ...`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
-- **Purpose:** Create a new native Android project from maintained templates.
+- **Status:** **Implemented (`ACLI-019`–`ACLI-021`)** — generates deterministic Android projects; `acli init` and CLI build-validation reporting are pending (`ACLI-022`, `ACLI-023`).
+- **Syntax:** `acli create <directory> --name <name> --package <package> [--application-id <id>] --language <kotlin|java> --ui <compose|xml> [--dry-run]`
+- **Supported combinations:** Kotlin + Compose, Kotlin + XML Views, Java + XML Views. Java + Compose is rejected with exit code `2` and a message pointing to the supported alternatives.
+- **Generated content:** Gradle Kotlin DSL build scripts, Gradle Version Catalog (`gradle/libs.versions.toml`), Gradle wrapper (jar, scripts, properties; Gradle `9.6.0`), `.gitignore`, `README`-free source layout with manifest/resources, `MainActivity`, unit test, and ProGuard rules file. Template versions: AGP `9.5.3`, Kotlin `2.5.0` (Compose compiler plugin for Compose; aligned KGP for Kotlin XML), compileSdk/targetSdk `36`, minSdk `24`.
+- **Safety:** refuses to write into a non-empty target directory (exit `1`) and changes nothing; all conflicts checked before writing; files written through temp files and moved into place; `--dry-run` prints the planned file list without creating the target.
+- **Output:** created file list (`Files (N): ...`) or dry-run plan; validation is not run by this command yet (`ACLI-023`).
+- **Purpose (continued scope):** Create a new native Android project from maintained templates.
 - **High-level inputs:** target directory; project name; package/application ID; language (`kotlin` or `java`); UI toolkit (`compose` or `xml`); template/option selections.
 - **High-level outputs:** a new project following Gradle Kotlin DSL and Version Catalog conventions (see [android-support.md](android-support.md)); a summary of created files; validation results where a build/test was attempted.
-- **Safety:** refuses to write into a target that conflicts with existing files; deterministic output; never silently overwrites. Exact flags (for example preview/dry-run) are decided during implementation.
+- **Safety:** refuses to write into a target that conflicts with existing files; deterministic output; never silently overwrites.
 
 ### `acli init`
 
@@ -135,7 +141,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, and `acli d
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape. `acli --help`, `acli --version`, and `acli inspect [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, and `acli create ...` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
 # Runnable today:
@@ -143,9 +149,10 @@ acli --help
 acli --version
 acli inspect
 acli inspect path/to/project
+acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose
+acli create my-app --name MyApp --package com.example.myapp --language java --ui xml --dry-run
 
 # Planned examples - NOT runnable. These commands do not exist yet.
-acli create my-app --language kotlin --ui compose
 acli init
 acli inspect
 acli validate

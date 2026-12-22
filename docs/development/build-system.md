@@ -10,7 +10,7 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | Settings plugin | **Implemented** | `org.gradle.toolchains.foojay-resolver-convention` `1.0.0` |
 | Kotlin JVM plugin | **Implemented** | `kotlin("jvm") version "2.4.10"` |
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }` |
-| Test task | **Implemented** | `kotlin-test` and JUnit Platform configured; 17 tests execute and pass (`AcliHelpTest`, `ProjectInspectorTest`, `InspectCommandTest`) |
+| Test task | **Implemented** | `kotlin-test` and JUnit Platform configured; 32 tests execute and pass (CLI, inspection, and generator suites) |
 | Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, and `kotlin-test` versions (`ACLI-010`). The Foojay settings plugin stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases |
 | `application` plugin / CLI runtime | **Implemented** | `mainClass.set("org.example.MainKt")`; `run` and `installDist` tasks available (`ACLI-003`) |
 | Multi-module build | **Proposed** | One root module today; module layout proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
@@ -103,7 +103,7 @@ Gradle's base/Kotlin JVM lifecycle tasks are available, including `build`, `asse
 | Command | What it does today |
 | --- | --- |
 | `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) | Compiles, assembles, and runs `check`, including `test`. Verified with the catalog on 2026-12-22: `BUILD SUCCESSFUL`. |
-| `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. Verified on 2026-12-22: 17 tests (`AcliHelpTest`, `ProjectInspectorTest`, `InspectCommandTest`), 0 failures (`build/test-results/test/`). |
+| `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. Verified on 2026-12-22: 32 tests, 0 failures (`build/test-results/test/`). |
 | `gradlew.bat run --console=plain` (or `./gradlew run --console=plain`) | Compiles and runs `org.example.MainKt` (`AcliCommand`). Verified: succeeded. |
 | `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/`. Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
 
@@ -129,7 +129,7 @@ Implemented today:
 - Official Kotlin code style property (`kotlin.code.style=official`).
 - Single repository (Maven Central), no dynamic versions in the build.
 - Version Catalog centralizing all dependency/plugin versions (`ACLI-010`).
-- Build verified through the wrapper on Windows (2026-12-22): `BUILD SUCCESSFUL`; 17 tests passed.
+- Build verified through the wrapper on Windows (2026-12-22): `BUILD SUCCESSFUL`; 32 tests passed.
 - CI running the wrapper build and tests on Java 21 (`ACLI-011`; first green run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347).
 
 Planned:
