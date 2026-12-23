@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps`, `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`). **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -78,7 +78,7 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli create ...`, `acli init [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli create ...`, `acli init [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
@@ -126,11 +126,13 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ### `acli deps`
 
-- **Purpose:** Manage dependencies and Gradle Version Catalog entries in a managed project.
-- **High-level actions (planned; exact syntax TBD):** inspect declared dependencies; add a dependency; remove a dependency; update a dependency version or catalog entry.
-- **High-level inputs:** project path, dependency coordinates/alias and version, target module, action options.
-- **High-level outputs:** dependency report for read-only actions; a change plan and applied-update summary for modifying actions, with post-change validation where feasible.
-- **Safety:** preserving unrelated declarations; refusing duplicates/conflicts; preview before writing; no silent overwrites; compatibility checks where relevant.
+- **Status:** **Read-only report implemented (`ACLI-026`)**; modifying actions (`add`/`remove`/`update`) are pending (`ACLI-027`).
+- **Purpose:** Inspect declared dependencies and Gradle Version Catalog entries in a managed project.
+- **Syntax (implemented):** `acli deps [path]` (path defaults to the current directory).
+- **Implemented outputs:** Version Catalog presence, versions, libraries, and plugins; per-module dependency list with configuration name, declaration, and resolved coordinate where statically known (literal, `platform(...)`, `project(...)`, `kotlin(...)`, catalog alias); unknown/dynamic notations show reasons. Findings: `duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog` (WARNING), `unresolved-dependency` (INFO), `duplicate-catalog-entry`, `invalid-catalog-entry` (WARNING), each with file/value evidence and remediation.
+- **Exit behavior:** read-only report exits `0` even when WARNING/INFO findings exist; missing/unreadable target exits `1`.
+- **Planned actions (TBD):** add a dependency; remove a dependency; update a dependency version or catalog entry through a reviewed change plan (`ACLI-027`).
+- **Safety:** preserving unrelated declarations; refusing duplicates/conflicts; preview before writing; no silent overwrites; compatibility checks where relevant. The implemented report is strictly read-only (no files or caches modified; no target builds executed).
 
 ### `acli generate`
 
@@ -148,7 +150,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli create ...`, and `acli init [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli create ...`, and `acli init [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
 # Runnable today:
@@ -158,6 +160,8 @@ acli inspect
 acli inspect path/to/project
 acli validate
 acli validate path/to/project
+acli deps
+acli deps path/to/project
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose --validate
 acli create my-app --name MyApp --package com.example.myapp --language java --ui xml --dry-run
