@@ -11,12 +11,14 @@ import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.clikt.parameters.options.versionOption
 import org.example.acli.cli.CreateCommand
 import org.example.acli.cli.DepsCommand
+import org.example.acli.cli.DoctorCommand
 import org.example.acli.cli.InitCommand
 import org.example.acli.cli.InspectCommand
 import org.example.acli.cli.ValidateCommand
 import org.example.acli.core.application.CreateProjectService
 import org.example.acli.core.application.DependenciesReportService
 import org.example.acli.core.application.DependencyEditService
+import org.example.acli.core.application.DoctorService
 import org.example.acli.core.application.InitProjectService
 import org.example.acli.core.application.InspectProjectService
 import org.example.acli.core.application.ValidateProjectService
@@ -41,7 +43,7 @@ class AcliCommand : CliktCommand(name = "acli") {
 
         versionOption(AcliVersion.current)
         subcommands(
-            DoctorCommand(),
+            DoctorCommand(DoctorService(ProjectInspector(), ValidateProjectService(ProjectInspector()))),
             InspectCommand(InspectProjectService(ProjectInspector())),
             CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), WrapperBuildValidator())),
             InitCommand(InitProjectService(ProjectInspector(), ProjectFileWriter())),
@@ -66,16 +68,6 @@ class AcliCommand : CliktCommand(name = "acli") {
         terminal.println("Create. Configure. Engineer. Maintain.")
         terminal.println()
         terminal.println("No command selected. Run 'acli --help' to see available commands.")
-    }
-}
-
-class DoctorCommand : CliktCommand(name = "doctor") {
-
-    override fun help(context: Context): String =
-        "Check the development environment."
-
-    override fun run() {
-        echo("Environment diagnostics are not implemented yet.")
     }
 }
 

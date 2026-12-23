@@ -5,6 +5,7 @@ import org.example.acli.core.configuration.ConfigConsistencyChecker
 import org.example.acli.core.configuration.ConfigLoadResult
 import org.example.acli.core.domain.AcliConfiguration
 import org.example.acli.core.domain.FindingSeverity
+import org.example.acli.core.domain.ProjectSnapshot
 import org.example.acli.core.domain.ValidationFinding
 import org.example.acli.engines.compatibility.CompatibilityValidator
 import org.example.acli.engines.project.ProjectInspector
@@ -21,6 +22,10 @@ class ValidateProjectService(
     fun validate(target: Path): List<ValidationFinding> {
         val root = target.toAbsolutePath().normalize()
         val snapshot = inspector.inspect(root)
+        return validateSnapshot(root, snapshot)
+    }
+
+    internal fun validateSnapshot(root: Path, snapshot: ProjectSnapshot): List<ValidationFinding> {
         val findings = mutableListOf<ValidationFinding>()
 
         val configuration: AcliConfiguration? = when (val loaded = configLoader.loadFile(root.resolve(CONFIG_FILE_NAME))) {

@@ -30,7 +30,7 @@ class AcliHelpTest {
         val result = AcliCommand().test("doctor --help")
 
         assertEquals(0, result.statusCode)
-        assertContains(result.stdout, "Check the development environment.")
+        assertContains(result.stdout, "Diagnose project configuration, compatibility, and dependencies (read-only).")
     }
 
     @Test
