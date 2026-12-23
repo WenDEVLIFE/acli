@@ -19,7 +19,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 3 — Project Creation (complete; next: Phase 4 — Engineering Features) |
+| Phase | Phase 4 — Engineering Features (next; tasks `ACLI-024`–`ACLI-028` defined, not started) |
 | Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `create` (with optional `--validate`), `init` (`acli.yaml` generation), and placeholder `doctor`; `validate`/`deps`/`generate` do not exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 53 tests pass) |
 | Tests | **53 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3); deterministic, temp directories, no network |
@@ -55,16 +55,147 @@ Phase 3 creation progress (`src/main/kotlin/org/example/acli/`):
 
 What is **not** present yet: `validate`/`deps`/`generate` commands, a parser/validator for `acli.yaml`, architecture Gradle modules, or a license.
 
-All Phase 3 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met: generated projects are deterministic and verified with real builds where feasible; `acli init` writes configuration with conflict safety; templates and creation/init behavior are covered by automated tests; commands follow exit-code conventions. Phase 4 has no concrete tasks defined in this tracker yet.
+All Phase 3 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met: generated projects are deterministic and verified with real builds where feasible; `acli init` writes configuration with conflict safety; templates and creation/init behavior are covered by automated tests; commands follow exit-code conventions.
 
-## High Priority Tasks
+Remaining work is defined below: Phase 4 tasks (`ACLI-024`–`ACLI-028`), Phase 5 tasks (`ACLI-029`–`ACLI-033`), and Phase 6 tasks (`ACLI-034`–`ACLI-037`). None has started.
 
+## Phase 4 — Engineering Features Tasks
 
-## Medium Priority Tasks
+- [ ] **ACLI-024 — Load and validate `acli.yaml` (schema version 1)**
+  - **Goal:** Parse ACLI project configuration into typed models and reject invalid input without modifying the file.
+  - **Depends on:** ACLI-022 (`acli.yaml` writer).
+  - **Scope hints:** The YAML parsing approach (library or dependency-free subset parser) must be decided and recorded in an ADR before adding any dependency; do not add a YAML library speculatively. Reuse the draft schema and validation rules in [docs/specifications/project-configuration.md](docs/specifications/project-configuration.md). Read-only loader; never rewrites or migrates a file.
+  - **Acceptance criteria:**
+    - Parses `version: 1` into typed configuration (`project`, optional `build`, optional `android`, `templates`, `generation`) and exposes field-path errors for malformed YAML, duplicate keys, unknown fields, unsupported schema versions, invalid enums, invalid identifiers, and invalid version/API-level syntax.
+    - Rejects invalid files without modifying them; missing file is distinguishable from invalid file; no secrets are read, logged, or copied.
+    - Consistency comparison against detected project facts reports mismatches without rewriting either side (used by later commands).
+    - Automated tests cover valid files, every invalid category, missing file, and round-trip compatibility with `acli init` output; docs updated when the schema is finalized.
 
+- [ ] **ACLI-025 — Implement `acli validate` compatibility rules engine**
+  - **Goal:** Validate Kotlin, JDK, Gradle, AGP, and Android SDK compatibility against explicit, versioned rules.
+  - **Depends on:** ACLI-015–ACLI-018 (inspection facts), ACLI-024 (configuration loader).
+  - **Scope hints:** Rules are data, not scattered hardcoded checks; no specific compatibility claims are invented without a documented rule source. Read-only and no AGP on the ACLI runtime.
+  - **Acceptance criteria:**
+    - `acli validate [path]` collects declared versions from inspection/configuration, evaluates versioned compatibility rules, and reports findings with severity, evidence (file and value), and suggested remediation.
+    - Unknown/undeclared versions are reported as unknown or informational, never guessed; fixes are not applied automatically.
+    - Exit codes follow [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md): `0` when no blocking findings, `3` when blocking findings exist, `1` for operational failures, `2` for usage errors.
+    - Automated tests cover compatible, incompatible, unknown, and multi-module fixtures; rule catalogue and command behavior documented.
 
-## Low Priority Tasks
+- [ ] **ACLI-026 — Implement read-only `acli deps` dependency report**
+  - **Goal:** Inspect declared dependencies and Gradle Version Catalog entries for a managed project without modifying anything.
+  - **Depends on:** ACLI-015–ACLI-018 (dependency/catalog facts), ACLI-024 (configuration loader).
+  - **Scope hints:** Reuse dependency extraction in `ProjectInspector`; extend for catalog entries/aliases and unresolved values; do not execute target builds.
+  - **Acceptance criteria:**
+    - `acli deps [path]` (read-only action) lists declared dependencies per module with configuration name and resolved coordinate where statically known, plus Version Catalog entries; dynamic/non-literal notations are reported as unknown with reasons.
+    - Flags duplicate declarations, missing catalog aliases, or suspicious inconsistencies with evidence.
+    - Strictly read-only; no project files or caches modified.
+    - Automated tests cover positive, partial, and multi-module fixtures plus unknown notation handling.
 
+- [ ] **ACLI-027 — Implement safe dependency and Version Catalog modifications (`acli deps add/remove/update`)**
+  - **Goal:** Apply dependency and `libs.versions.toml` changes through a reviewed, conflict-safe change plan.
+  - **Depends on:** ACLI-026 (`acli deps` report), ACLI-019 (change-plan/safe-write model), ACLI-023 (optional wrapper validation reporting).
+  - **Scope hints:** Plan first, preview/dry-run, conflict and duplicate refusal, targeted edits preserving unrelated declarations/comments where feasible, atomic writes/backups or rollback path, optional post-change validation through the target project's own wrapper with honest reporting.
+  - **Acceptance criteria:**
+    - Commands compute a deterministic change plan before writing; `--dry-run`/preview mode prints planned edits without touching files.
+    - Existing conflicts, duplicates, malformed catalog syntax, or unsupported declaration forms are refused with actionable errors; unrelated content is preserved.
+    - Successful modifications are validated when requested using the project's wrapper and report PASSED/FAILED/NOT RUN without claiming success when validation cannot run.
+    - Automated tests cover add/remove/update for literal dependencies and Version Catalog entries, preview, conflict/duplicate cases, rollback behavior, and real fixtures where feasible.
+
+- [ ] **ACLI-028 — Replace `doctor` placeholder with consolidated project diagnostics**
+  - **Goal:** Provide a useful `acli doctor [path]` that consolidates configuration, compatibility, and dependency findings with actionable remediation.
+  - **Depends on:** ACLI-024, ACLI-025, ACLI-026.
+  - **Scope hints:** Combine existing inspection diagnostics with configuration validation, compatibility findings, and dependency issues; read-only. Keep environment diagnostics (JDK/SDK presence) optional and honest about what cannot be checked locally.
+  - **Acceptance criteria:**
+    - `acli doctor [path]` replaces the placeholder output and reports prioritized findings (error/warning/info) with evidence and suggested remediation; exits `0` when no blocking findings and `3` when blocking findings exist.
+    - Works on non-Android/unreadable targets with clear operational errors and documented exit codes; never modifies the target project.
+    - Automated tests cover clean, warning-only, blocking, and invalid-target cases; help text and docs updated.
+
+## Phase 5 — Code Generation Tasks
+
+- [ ] **ACLI-029 — Review and accept the code-generation technology decision (ADR-003)**
+  - **Goal:** Resolve the Proposed status of [ADR-003](docs/decisions/ADR-003-code-generation.md) before adding generation dependencies.
+  - **Depends on:** Nothing; decision task.
+  - **Scope hints:** Evaluate KotlinPoet, Mustache, and any alternatives against the planned `generate` scope; record approved dependencies with exact coordinates/versions and excluded options, or record a rejection/alternative. No dependencies are added by this task.
+  - **Acceptance criteria:**
+    - ADR-003 is Accepted, superseded, or explicitly rejected with the alternative recorded.
+    - Approved dependency list (if any) and usage boundaries are recorded; build-system and README docs reflect the decision.
+    - No build, source, or configuration files are changed.
+
+- [ ] **ACLI-030 — Define generation change-plan and safe source-edit boundary**
+  - **Goal:** Model generation requests and produce previewable, conflict-safe file edits for existing projects.
+  - **Depends on:** ACLI-019 (change-plan/safe-write model), ACLI-027 (safe modification workflow), ACLI-029 (generation tech decision).
+  - **Scope hints:** Extend the change-plan model for creates, targeted edits, and deletes; never write before planning; preserve unrelated user code/comments; provide backup/rollback or staging on failure; no AGP on ACLI runtime.
+  - **Acceptance criteria:**
+    - Generation requests produce deterministic change plans covering planned creates/updates/deletes with preview output.
+    - Conflicts (existing files, ambiguous anchors, malformed target files) stop or require explicit decisions rather than overwriting silently.
+    - Safe apply supports recovery/rollback on failure; automated tests cover create/update/delete plans, conflict refusal, preview, and rollback using temporary fixtures.
+
+- [ ] **ACLI-031 — Implement `acli generate` with core feature and source templates**
+  - **Goal:** Generate common Android building blocks into an existing project, adapting to its detected language, UI toolkit, package, and conventions.
+  - **Depends on:** ACLI-024 (configuration), ACLI-029, ACLI-030.
+  - **Scope hints:** Define a documented initial template catalogue (for example screen/component/layout or activity wiring for Kotlin/Java × Compose/XML); reuse project inspection/configuration; use approved generation libraries only if ACLI-029 approved them.
+  - **Acceptance criteria:**
+    - `acli generate [path] ...` exposes documented options/choices and validates target Android project compatibility; unsupported combinations fail with clear errors and usage exit codes.
+    - Generated source/resources/build edits follow the project's detected language, UI toolkit, package/namespace, and existing conventions; generated code is deterministic.
+    - All edits go through the ACLI-030 change-plan boundary with preview/conflict handling; failed validation provides recovery information.
+    - Automated tests cover supported combinations, conflicts, invalid targets, and failure paths; generated fixtures are build-validated where feasible with honest reporting.
+
+- [ ] **ACLI-032 — Add integration templates (Room, DataStore, Retrofit, Ktor, Hilt, Koin)**
+  - **Goal:** Generate Android library integration scaffolding with dependency and configuration planning.
+  - **Depends on:** ACLI-031, ACLI-025 (compatibility), ACLI-027 (dependency/catalog changes).
+  - **Scope hints:** Each integration declares its required dependencies/Version Catalog entries, source/resources, and compatibility constraints; project-level and module-level wiring must respect existing project conventions; generated code validated with real builds/tests where feasible.
+  - **Acceptance criteria:**
+    - Supported integrations generate deterministic, conflict-aware changes for applicable language/UI combinations and add required dependency/catalog entries through the safe plan.
+    - Integrations that are already present or conflict are reported safely; unsupported combinations fail clearly.
+    - Automated tests cover each integration's happy path, duplicate/conflict handling, and dependency planning; real-build validation results are documented and reported honestly.
+
+- [ ] **ACLI-033 — Generated-project validation matrix and documentation**
+  - **Goal:** Prove generation quality across supported combinations and document the supported catalogue.
+  - **Depends on:** ACLI-031, ACLI-032.
+  - **Scope hints:** Build a fixture/matrix of generated outputs (language × UI × integration) and run available real Android build/test validation; document environment-dependent checks and unsupported areas.
+  - **Acceptance criteria:**
+    - Automated tests cover deterministic output and the full supported generation matrix, including failure/conflict cases.
+    - Real-build validation results are recorded per combination where the environment supports them (Android SDK/JDK/network), with explicit "not validated" notes otherwise.
+    - Documentation (cli-commands, android-support, README) reflects the implemented generation catalogue and limitations.
+
+## Phase 6 — Advanced Engineering Tasks
+
+- [ ] **ACLI-034 — Implement migration engine with versioned, previewable migration steps**
+  - **Goal:** Support evolving ACLI configurations and project setups through explicit, validated migrations.
+  - **Depends on:** ACLI-024, ACLI-027, ACLI-030.
+  - **Scope hints:** Versioned migration steps for `acli.yaml` (and future project configuration changes); previewable, re-runnable where feasible, backup/rollback, validation after apply; never silently upgrades a user's file.
+  - **Acceptance criteria:**
+    - Migrations are versioned, listed/documented, previewable, and apply through the safe-write boundary with conflict detection and recovery information.
+    - Unsupported/newer versions are refused with clear messages and no modification; already-current files are handled idempotently.
+    - Validation runs after migration when applicable; automated tests cover single-step, multi-step, already-current, conflict, and failure/rollback cases.
+
+- [ ] **ACLI-035 — Advanced multi-module diagnostics and maintenance workflows**
+  - **Goal:** Extend inspection/diagnostics/validation to larger and multi-module Android projects.
+  - **Depends on:** ACLI-028 (`doctor`), ACLI-025 (`validate`), ACLI-026 (`deps`).
+  - **Scope hints:** Cross-module consistency checks (namespaces, SDK levels, plugin versions, dependencies), clearer module-scoped diagnostics, performance safeguards for large trees; read-only unless an explicit maintenance command is added.
+  - **Acceptance criteria:**
+    - Multi-module fixtures report per-module and cross-module findings with evidence and severity without false positives on consistent projects.
+    - Large/multi-module inspection remains read-only and deterministic; no target code execution.
+    - Automated tests cover multi-module clean, inconsistent, and partial fixtures; performance expectations recorded for representative trees.
+
+- [ ] **ACLI-036 — CI and automation contract: non-interactive operation and machine-readable reporting**
+  - **Goal:** Make ACLI predictable in CI and scripts.
+  - **Depends on:** ACLI-025, ACLI-026, ACLI-028; conventions from ACLI-009 and ACLI-012 (complete).
+  - **Scope hints:** Non-interactive operation for all commands; stable stdout/stderr/exit codes; opt-in machine-readable output (for example JSON) with a documented schema if a dependency/decision requires it; no prompts when explicit options are supplied; no secrets in output.
+  - **Acceptance criteria:**
+    - Commands never block on interactive prompts in non-interactive environments and follow the documented exit-code contract.
+    - Machine-readable output mode is explicit, documented, deterministic, and free of decorative styling; human output remains stable for scripts.
+    - Automated tests verify non-interactive behavior, stream separation, exit codes, and structured output; CI smoke usage documented.
+
+- [ ] **ACLI-037 — Release engineering: license, packaging, distribution, and reproducible release process**
+  - **Goal:** Prepare ACLI for public distribution with licensing and reproducible releases.
+  - **Depends on:** ACLI-024–ACLI-036 for full release readiness (licensing/process work may start earlier).
+  - **Scope hints:** Choose and add a `LICENSE`; decide release/versioning governance; produce reproducible distribution artifacts for supported platforms; document installation, verification, and release steps; ensure no secrets/credentials.
+  - **Acceptance criteria:**
+    - A license file is added and repository docs reflect it.
+    - Distribution artifacts are built from a documented, reproducible process (versioned/tagged release, wrapper-based builds) with verification steps.
+    - Cross-platform launcher/package behavior is documented and tested where feasible; release process includes rollback/security guidance and never embeds secrets.
+    - README, docs/roadmap, and CONTRIBUTING reflect release and licensing status.
 
 ## In Progress
 
@@ -260,6 +391,9 @@ Known dependencies between tasks:
 - ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 completed in parallel where they did not require the CLI runtime (all complete).
 - ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (all complete). Phase 2 is complete.
 - ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
+- Phase 4 tasks are pending: ACLI-025 depends on ACLI-015–ACLI-018 and ACLI-024; ACLI-026 depends on ACLI-015–ACLI-018 and ACLI-024; ACLI-027 depends on ACLI-026, ACLI-019, and ACLI-023; ACLI-028 depends on ACLI-024, ACLI-025, and ACLI-026. ACLI-024 depends on ACLI-022 (complete).
+- Phase 5 tasks are pending: ACLI-029 is a decision task (no dependencies); ACLI-030 depends on ACLI-019, ACLI-027, and ACLI-029; ACLI-031 depends on ACLI-024, ACLI-029, and ACLI-030; ACLI-032 depends on ACLI-031, ACLI-025, and ACLI-027; ACLI-033 depends on ACLI-031 and ACLI-032.
+- Phase 6 tasks are pending: ACLI-034 depends on ACLI-024, ACLI-027, and ACLI-030; ACLI-035 depends on ACLI-028, ACLI-025, and ACLI-026; ACLI-036 depends on ACLI-025, ACLI-026, and ACLI-028; ACLI-037 depends on ACLI-024–ACLI-036 for release readiness (licensing/process work may start earlier).
 
 ## Next Milestones
 
@@ -271,6 +405,8 @@ Known dependencies between tasks:
 6. **Phase 2 exit** — ACLI-018 complete; dependencies and diagnostics reported, representative fixtures verified. (Reached.)
 7. **First project creation** — ACLI-019–ACLI-021 complete; `acli create` generates realistic Android projects for supported combinations. (Reached; templates verified by real builds.)
 8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
-9. **Phase 4 — Engineering Features** — dependency/Version Catalog management, compatibility validation, project health diagnostics (tasks to be defined).
+9. **Phase 4 — Engineering Features** — ACLI-024–ACLI-028 complete: `acli.yaml` loader/validator, `acli validate` compatibility rules, read-only `acli deps` report, safe dependency/Version Catalog modifications, and consolidated `acli doctor` diagnostics.
+10. **Phase 5 — Code Generation** — ACLI-029–ACLI-033 complete: code-generation technology decision, safe generation change plans, `acli generate` core templates, integration templates, and validation matrix/docs.
+11. **Phase 6 — Advanced Engineering** — ACLI-034–ACLI-037 complete: migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with license/distribution.
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.
