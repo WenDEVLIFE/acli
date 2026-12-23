@@ -1,11 +1,11 @@
 package org.example.acli.core.application
 
+import org.example.acli.core.common.BuildValidator
 import org.example.acli.core.common.FileConflictException
 import org.example.acli.core.common.ProjectFileWriter
+import org.example.acli.core.domain.BuildValidationResult
 import org.example.acli.core.domain.ChangePlan
-import org.example.acli.core.domain.ProjectLanguage
 import org.example.acli.core.domain.ProjectSpec
-import org.example.acli.core.domain.UiToolkit
 import org.example.acli.engines.generator.ProjectGenerator
 import java.nio.file.Files
 import java.nio.file.Path
@@ -19,18 +19,21 @@ data class CreateProjectRequest(
     val targetDirectory: Path,
     val spec: ProjectSpec,
     val dryRun: Boolean = false,
+    val validate: Boolean = false,
 )
 
 data class CreateProjectResult(
     val targetDirectory: Path,
     val files: List<String>,
     val dryRun: Boolean,
+    val buildValidation: BuildValidationResult? = null,
 )
 
 /** Orchestrates validated project creation through the generator and safe-write boundary. */
 class CreateProjectService(
     private val generator: ProjectGenerator,
     private val fileWriter: ProjectFileWriter,
+    private val buildValidator: BuildValidator,
 ) {
 
     fun plan(request: CreateProjectRequest): ChangePlan {
@@ -55,7 +58,16 @@ class CreateProjectService(
                 throw TargetConflictException(error.conflicts)
             }
         }
-        return CreateProjectResult(root, files, request.dryRun)
+        val buildValidation = if (request.validate) {
+            if (request.dryRun) {
+                BuildValidationResult.notRun("Dry run: project files were not written, so build validation was skipped.")
+            } else {
+                buildValidator.validate(root)
+            }
+        } else {
+            null
+        }
+        return CreateProjectResult(root, files, request.dryRun, buildValidation)
     }
 
     private fun checkTargetAvailable(root: Path) {

@@ -1,5 +1,6 @@
 package org.example.acli.core.application
 
+import org.example.acli.core.common.BuildValidator
 import org.example.acli.core.common.ProjectFileWriter
 import org.example.acli.core.domain.ProjectLanguage
 import org.example.acli.core.domain.ProjectSpec
@@ -21,7 +22,11 @@ class InitProjectServiceTest {
 
     private val inspector = ProjectInspector()
     private val writer = ProjectFileWriter()
-    private val creator = CreateProjectService(ProjectGenerator(), writer)
+    private val creator = CreateProjectService(
+        ProjectGenerator(),
+        writer,
+        BuildValidator { error("validation is not used in init tests") },
+    )
     private val service = InitProjectService(inspector, writer)
 
     private val kotlinComposeSpec = ProjectSpec(

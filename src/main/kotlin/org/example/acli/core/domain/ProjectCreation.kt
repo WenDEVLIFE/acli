@@ -26,3 +26,24 @@ data class ChangePlan(val files: List<PlannedFile>) {
         }
     }
 }
+
+enum class BuildValidationStatus { PASSED, FAILED, NOT_RUN }
+
+/** Outcome of an optional post-create build validation through the generated project's wrapper. */
+data class BuildValidationResult(
+    val status: BuildValidationStatus,
+    val command: List<String>,
+    val exitCode: Int? = null,
+    val reason: String? = null,
+) {
+    companion object {
+        fun passed(command: List<String>, exitCode: Int = 0): BuildValidationResult =
+            BuildValidationResult(BuildValidationStatus.PASSED, command, exitCode)
+
+        fun failed(command: List<String>, exitCode: Int?, reason: String): BuildValidationResult =
+            BuildValidationResult(BuildValidationStatus.FAILED, command, exitCode, reason)
+
+        fun notRun(reason: String, command: List<String> = emptyList()): BuildValidationResult =
+            BuildValidationResult(BuildValidationStatus.NOT_RUN, command, exitCode = null, reason = reason)
+    }
+}

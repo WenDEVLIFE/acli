@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.testing.test
 import org.example.AcliCommand
 import org.example.acli.core.application.CreateProjectRequest
 import org.example.acli.core.application.CreateProjectService
+import org.example.acli.core.common.BuildValidator
 import org.example.acli.core.common.ProjectFileWriter
 import org.example.acli.core.domain.ProjectLanguage
 import org.example.acli.core.domain.ProjectSpec
@@ -19,7 +20,11 @@ import kotlin.test.assertTrue
 
 class InitCommandTest {
 
-    private val creator = CreateProjectService(ProjectGenerator(), ProjectFileWriter())
+    private val creator = CreateProjectService(
+        ProjectGenerator(),
+        ProjectFileWriter(),
+        BuildValidator { error("validation is not used in init tests") },
+    )
 
     @Test
     fun `init command creates acli yaml and prints its content`() = withTempRoot { temp ->

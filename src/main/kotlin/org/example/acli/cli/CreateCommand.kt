@@ -12,6 +12,7 @@ import org.example.acli.core.application.CreateProjectRequest
 import org.example.acli.core.application.CreateProjectService
 import org.example.acli.core.application.InvalidProjectRequestException
 import org.example.acli.core.application.TargetConflictException
+import org.example.acli.core.domain.BuildValidationStatus
 import org.example.acli.core.domain.ProjectLanguage
 import org.example.acli.core.domain.ProjectSpec
 import org.example.acli.core.domain.UiToolkit
@@ -43,6 +44,10 @@ class CreateCommand(private val service: CreateProjectService) : CliktCommand(na
         .choice("compose", "xml")
         .required()
     private val dryRun by option("--dry-run", help = "Show planned files without writing").flag()
+    private val validate by option(
+        "--validate",
+        help = "Build and test the generated project with its own Gradle wrapper (requires Android SDK)",
+    ).flag()
 
     override fun run() {
         val spec = ProjectSpec(
@@ -53,7 +58,7 @@ class CreateCommand(private val service: CreateProjectService) : CliktCommand(na
             ui = if (ui == "compose") UiToolkit.COMPOSE else UiToolkit.XML,
         )
         val result = try {
-            service.create(CreateProjectRequest(Paths.get(directory), spec, dryRun))
+            service.create(CreateProjectRequest(Paths.get(directory), spec, dryRun, validate))
         } catch (error: InvalidProjectRequestException) {
             throw CliktError(error.message ?: "Invalid project request", statusCode = 2)
         } catch (error: TargetConflictException) {
@@ -67,5 +72,21 @@ class CreateCommand(private val service: CreateProjectService) : CliktCommand(na
             echo("Files (${result.files.size}):")
         }
         result.files.forEach { path -> echo("  $path") }
+
+        val validation = result.buildValidation ?: return
+        val statusLabel = when (validation.status) {
+            BuildValidationStatus.PASSED -> "PASSED"
+            BuildValidationStatus.FAILED -> "FAILED"
+            BuildValidationStatus.NOT_RUN -> "NOT RUN"
+        }
+        echo("Build validation: $statusLabel")
+        if (validation.command.isNotEmpty()) {
+            echo("  Command: ${validation.command.joinToString(" ")}")
+        }
+        validation.exitCode?.let { echo("  Exit code: $it") }
+        validation.reason?.let { echo("  Reason: $it") }
+        if (validation.status == BuildValidationStatus.FAILED) {
+            throw CliktError("Build validation failed for the generated project.", statusCode = 1)
+        }
     }
 }

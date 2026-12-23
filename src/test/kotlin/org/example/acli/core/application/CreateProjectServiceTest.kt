@@ -1,6 +1,9 @@
 package org.example.acli.core.application
 
+import org.example.acli.core.common.BuildValidator
 import org.example.acli.core.common.ProjectFileWriter
+import org.example.acli.core.domain.BuildValidationResult
+import org.example.acli.core.domain.BuildValidationStatus
 import org.example.acli.core.domain.Fact
 import org.example.acli.core.domain.ProjectLanguage
 import org.example.acli.core.domain.ProjectSpec
@@ -15,11 +18,13 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CreateProjectServiceTest {
 
-    private val service = CreateProjectService(ProjectGenerator(), ProjectFileWriter())
+    private val validator = RecordingValidator()
+    private val service = CreateProjectService(ProjectGenerator(), ProjectFileWriter(), validator)
 
     private val kotlinComposeSpec = ProjectSpec(
         projectName = "Demo App",
@@ -128,6 +133,75 @@ class CreateProjectServiceTest {
         }
         assertContains(error.message.orEmpty(), "not supported")
         assertContains(error.message.orEmpty(), "Kotlin")
+    }
+
+    @Test
+    fun `does not run build validation by default`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+
+        val result = service.create(CreateProjectRequest(target, kotlinComposeSpec))
+
+        assertEquals(0, validator.calls)
+        assertNull(result.buildValidation)
+    }
+
+    @Test
+    fun `runs build validation only when explicitly requested`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+        val command = listOf("gradlew.bat", "assembleDebug", "testDebugUnitTest", "--console=plain")
+        validator.result = BuildValidationResult.passed(command)
+        validator.calls = 0
+
+        val result = service.create(CreateProjectRequest(target, kotlinComposeSpec, validate = true))
+
+        assertEquals(1, validator.calls)
+        assertEquals(target.toAbsolutePath().normalize(), validator.lastTarget)
+        assertEquals(BuildValidationStatus.PASSED, result.buildValidation?.status)
+        assertEquals(command, result.buildValidation?.command)
+        assertEquals(0, result.buildValidation?.exitCode)
+        assertNull(result.buildValidation?.reason)
+    }
+
+    @Test
+    fun `keeps generated files and reports failed build validation`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+        val command = listOf("gradlew.bat", "assembleDebug", "testDebugUnitTest", "--console=plain")
+        validator.result = BuildValidationResult.failed(command, exitCode = 2, reason = "Gradle wrapper exited with code 2")
+        validator.calls = 0
+
+        val result = service.create(CreateProjectRequest(target, kotlinComposeSpec, validate = true))
+
+        assertEquals(BuildValidationStatus.FAILED, result.buildValidation?.status)
+        assertEquals(2, result.buildValidation?.exitCode)
+        assertEquals("Gradle wrapper exited with code 2", result.buildValidation?.reason)
+        assertTrue(Files.isRegularFile(target.resolve("settings.gradle.kts")))
+    }
+
+    @Test
+    fun `dry run with validate skips validation and reports not run`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+        validator.calls = 0
+
+        val result = service.create(
+            CreateProjectRequest(target, kotlinComposeSpec, dryRun = true, validate = true),
+        )
+
+        assertEquals(0, validator.calls)
+        assertEquals(BuildValidationStatus.NOT_RUN, result.buildValidation?.status)
+        assertContains(result.buildValidation?.reason.orEmpty(), "Dry run")
+        assertFalse(Files.exists(target))
+    }
+
+    private class RecordingValidator : BuildValidator {
+        var result: BuildValidationResult = BuildValidationResult.passed(emptyList())
+        var calls = 0
+        var lastTarget: Path? = null
+
+        override fun validate(targetDirectory: Path): BuildValidationResult {
+            calls++
+            lastTarget = targetDirectory
+            return result
+        }
     }
 
     private fun withTempRoot(block: (Path) -> Unit) {

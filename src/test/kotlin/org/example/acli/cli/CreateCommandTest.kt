@@ -2,6 +2,11 @@ package org.example.acli.cli
 
 import org.example.AcliCommand
 import com.github.ajalt.clikt.testing.test
+import org.example.acli.core.application.CreateProjectService
+import org.example.acli.core.common.BuildValidator
+import org.example.acli.core.common.ProjectFileWriter
+import org.example.acli.core.domain.BuildValidationResult
+import org.example.acli.engines.generator.ProjectGenerator
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
@@ -79,6 +84,100 @@ class CreateCommandTest {
         assertContains(result.stdout, "--language")
         assertContains(result.stdout, "--ui")
         assertContains(result.stdout, "--dry-run")
+        assertContains(result.stdout, "--validate")
+    }
+
+    @Test
+    fun `create does not run validation without the validate flag`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+        val validator = FakeValidator()
+        val command = CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), validator))
+
+        val result = command.test(
+            "\"${target.toCliPath()}\" --name Demo --package com.example.demo --language kotlin --ui compose",
+        )
+
+        assertEquals(0, result.statusCode)
+        assertEquals(0, validator.calls)
+        assertFalse(result.stdout.contains("Build validation:"))
+        assertTrue(Files.isRegularFile(target.resolve("settings.gradle.kts")))
+    }
+
+    @Test
+    fun `validate flag reports passed build validation`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+        val validator = FakeValidator(
+            BuildValidationResult.passed(
+                listOf("gradlew.bat", "assembleDebug", "testDebugUnitTest", "--console=plain"),
+            ),
+        )
+        val command = CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), validator))
+
+        val result = command.test(
+            "\"${target.toCliPath()}\" --name Demo --package com.example.demo --language kotlin --ui compose --validate",
+        )
+
+        assertEquals(0, result.statusCode)
+        assertEquals(1, validator.calls)
+        assertContains(result.stdout, "Build validation: PASSED")
+        assertContains(result.stdout, "Command: gradlew.bat assembleDebug testDebugUnitTest --console=plain")
+        assertContains(result.stdout, "Exit code: 0")
+    }
+
+    @Test
+    fun `validate failure exits with code 1 and keeps generated files`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+        val validator = FakeValidator(
+            BuildValidationResult.failed(
+                command = listOf("gradlew.bat", "assembleDebug", "testDebugUnitTest", "--console=plain"),
+                exitCode = 1,
+                reason = "Gradle wrapper exited with code 1",
+            ),
+        )
+        val command = CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), validator))
+
+        val result = command.test(
+            "\"${target.toCliPath()}\" --name Demo --package com.example.demo --language kotlin --ui compose --validate",
+        )
+
+        assertEquals(1, result.statusCode)
+        assertContains(result.stdout, "Build validation: FAILED")
+        assertContains(result.stdout, "Exit code: 1")
+        assertContains(result.stdout, "Gradle wrapper exited with code 1")
+        assertContains(result.stderr, "Build validation failed")
+        assertTrue(Files.isRegularFile(target.resolve("settings.gradle.kts")))
+    }
+
+    @Test
+    fun `validate not run reports the reason and exits zero`() = withTempRoot { temp ->
+        val target = temp.resolve("demo")
+        val validator = FakeValidator(
+            BuildValidationResult.notRun(
+                reason = "Android SDK is not configured",
+                command = listOf("gradlew.bat", "assembleDebug", "testDebugUnitTest", "--console=plain"),
+            ),
+        )
+        val command = CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), validator))
+
+        val result = command.test(
+            "\"${target.toCliPath()}\" --name Demo --package com.example.demo --language kotlin --ui compose --validate",
+        )
+
+        assertEquals(0, result.statusCode)
+        assertContains(result.stdout, "Build validation: NOT RUN")
+        assertContains(result.stdout, "Reason: Android SDK is not configured")
+        assertTrue(Files.isRegularFile(target.resolve("settings.gradle.kts")))
+    }
+
+    private class FakeValidator(
+        private val result: BuildValidationResult = BuildValidationResult.passed(emptyList()),
+    ) : BuildValidator {
+        var calls = 0
+
+        override fun validate(targetDirectory: Path): BuildValidationResult {
+            calls++
+            return result
+        }
     }
 
     private fun Path.toCliPath(): String = toString().replace('\\', '/')

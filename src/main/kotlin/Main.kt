@@ -17,6 +17,7 @@ import org.example.acli.core.application.InitProjectService
 import org.example.acli.core.application.InspectProjectService
 import org.example.acli.core.common.ProjectFileWriter
 import org.example.acli.engines.generator.ProjectGenerator
+import org.example.acli.engines.generator.WrapperBuildValidator
 import org.example.acli.engines.project.ProjectInspector
 
 
@@ -34,7 +35,7 @@ class AcliCommand : CliktCommand(name = "acli") {
         subcommands(
             DoctorCommand(),
             InspectCommand(InspectProjectService(ProjectInspector())),
-            CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter())),
+            CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), WrapperBuildValidator())),
             InitCommand(InitProjectService(ProjectInspector(), ProjectFileWriter())),
         )
     }
