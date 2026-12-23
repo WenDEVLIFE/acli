@@ -22,7 +22,10 @@ import java.nio.file.Paths
 abstract class DependencyEditCommand(
     name: String,
     protected val editService: DependencyEditService,
+    private val automationCommand: String,
 ) : CliktCommand(name = name) {
+
+    protected val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     protected fun runEdit(block: () -> DependencyEditResult) {
         val result = try {
@@ -35,30 +38,36 @@ abstract class DependencyEditCommand(
             throw CliktError(error.message ?: "Unable to inspect target project", statusCode = 1)
         }
 
-        if (result.dryRun) {
-            echo("Dry run: ${result.plan.edits.size} planned change(s):")
-            result.plan.summary().forEach { echo("  $it") }
-        } else if (result.rolledBack) {
-            echo("Rolled back ${result.plan.edits.size} change(s) after failed validation:")
-            result.plan.summary().forEach { echo("  $it") }
+        if (json) {
+            echo(AutomationJson.dependencyEditResultJson(automationCommand, result).render())
         } else {
-            echo("Applied ${result.plan.edits.size} change(s):")
-            result.plan.summary().forEach { echo("  $it") }
-        }
+            if (result.dryRun) {
+                echo("Dry run: ${result.plan.edits.size} planned change(s):")
+                result.plan.summary().forEach { echo("  $it") }
+            } else if (result.rolledBack) {
+                echo("Rolled back ${result.plan.edits.size} change(s) after failed validation:")
+                result.plan.summary().forEach { echo("  $it") }
+            } else {
+                echo("Applied ${result.plan.edits.size} change(s):")
+                result.plan.summary().forEach { echo("  $it") }
+            }
 
-        val validation = result.buildValidation ?: return
-        val statusLabel = when (validation.status) {
-            BuildValidationStatus.PASSED -> "PASSED"
-            BuildValidationStatus.FAILED -> "FAILED"
-            BuildValidationStatus.NOT_RUN -> "NOT RUN"
+            val validation = result.buildValidation
+            if (validation != null) {
+                val statusLabel = when (validation.status) {
+                    BuildValidationStatus.PASSED -> "PASSED"
+                    BuildValidationStatus.FAILED -> "FAILED"
+                    BuildValidationStatus.NOT_RUN -> "NOT RUN"
+                }
+                echo("Build validation: $statusLabel")
+                if (validation.command.isNotEmpty()) {
+                    echo("  Command: ${validation.command.joinToString(" ")}")
+                }
+                validation.exitCode?.let { echo("  Exit code: $it") }
+                validation.reason?.let { echo("  Reason: $it") }
+            }
         }
-        echo("Build validation: $statusLabel")
-        if (validation.command.isNotEmpty()) {
-            echo("  Command: ${validation.command.joinToString(" ")}")
-        }
-        validation.exitCode?.let { echo("  Exit code: $it") }
-        validation.reason?.let { echo("  Reason: $it") }
-        if (validation.status == BuildValidationStatus.FAILED) {
+        if (result.buildValidation?.status == BuildValidationStatus.FAILED) {
             throw CliktError("Build validation failed for dependency change.", statusCode = 1)
         }
     }
@@ -66,7 +75,7 @@ abstract class DependencyEditCommand(
 
 class AddDependencyCommand(
     editService: DependencyEditService,
-) : DependencyEditCommand("add", editService) {
+) : DependencyEditCommand("add", editService, "deps add") {
 
     override fun help(context: Context): String =
         "Add a literal dependency to a module's dependencies block (planned, conflict-checked)."
@@ -87,7 +96,7 @@ class AddDependencyCommand(
 
 class RemoveDependencyCommand(
     editService: DependencyEditService,
-) : DependencyEditCommand("remove", editService) {
+) : DependencyEditCommand("remove", editService, "deps remove") {
 
     override fun help(context: Context): String =
         "Remove a literal dependency from a module's dependencies block (planned, conflict-checked)."
@@ -108,7 +117,7 @@ class RemoveDependencyCommand(
 
 class UpdateDependencyCommand(
     editService: DependencyEditService,
-) : DependencyEditCommand("update", editService) {
+) : DependencyEditCommand("update", editService, "deps update") {
 
     override fun help(context: Context): String =
         "Update a literal dependency's version in a module's dependencies block (planned, conflict-checked)."
@@ -140,6 +149,9 @@ class CatalogCommand(
         )
     }
 
+    override val invokeWithoutSubcommand: Boolean
+        get() = true
+
     override fun help(context: Context): String =
         "Modify Gradle Version Catalog entries in gradle/libs.versions.toml (planned, conflict-checked)."
 
@@ -153,7 +165,7 @@ class CatalogCommand(
 
 class CatalogAddCommand(
     editService: DependencyEditService,
-) : DependencyEditCommand("add", editService) {
+) : DependencyEditCommand("add", editService, "deps catalog add") {
 
     override fun help(context: Context): String =
         "Add a library entry and version to the Version Catalog."
@@ -173,7 +185,7 @@ class CatalogAddCommand(
 
 class CatalogUpdateCommand(
     editService: DependencyEditService,
-) : DependencyEditCommand("update", editService) {
+) : DependencyEditCommand("update", editService, "deps catalog update") {
 
     override fun help(context: Context): String =
         "Update the version of an existing Version Catalog entry."
@@ -193,7 +205,7 @@ class CatalogUpdateCommand(
 
 class CatalogRemoveCommand(
     editService: DependencyEditService,
-) : DependencyEditCommand("remove", editService) {
+) : DependencyEditCommand("remove", editService, "deps catalog remove") {
 
     override fun help(context: Context): String =
         "Remove an entry from the Version Catalog."

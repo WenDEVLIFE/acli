@@ -5,6 +5,8 @@ import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.default
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
 import org.example.acli.core.application.InspectProjectService
 import org.example.acli.core.domain.AndroidSdkFacts
 import org.example.acli.core.domain.CatalogSnapshot
@@ -28,6 +30,7 @@ class InspectCommand(private val service: InspectProjectService) : CliktCommand(
         name = "path",
         help = "Project directory to inspect (defaults to the current directory)",
     ).default(".")
+    private val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     override fun run() {
         val target = Paths.get(path)
@@ -36,7 +39,33 @@ class InspectCommand(private val service: InspectProjectService) : CliktCommand(
         } catch (error: ProjectInspectionException) {
             throw CliktError(error.message ?: "Unable to inspect $path", statusCode = 1)
         }
-        render(target, snapshot)
+        if (json) {
+            renderJson(target, snapshot)
+        } else {
+            render(target, snapshot)
+        }
+    }
+
+    private fun renderJson(target: Path, snapshot: ProjectSnapshot) {
+        val payload = Json.obj(
+            "schemaVersion" to Json.num(AutomationJson.SCHEMA_VERSION),
+            "command" to Json.str("inspect"),
+            "target" to Json.str(AutomationJson.targetPath(target)),
+            "projectName" to AutomationJson.stringFact(snapshot.projectName),
+            "androidProject" to AutomationJson.boolFact(snapshot.androidProject),
+            "gradleWrapperVersion" to AutomationJson.stringFact(snapshot.gradleWrapperVersion),
+            "agpVersion" to AutomationJson.stringFact(snapshot.agpVersion),
+            "kotlinPluginVersion" to AutomationJson.stringFact(snapshot.kotlinPluginVersion),
+            "versionCatalog" to AutomationJson.catalogJson(
+                snapshot.versionCatalog.present,
+                snapshot.versionCatalog.versions,
+                snapshot.versionCatalog.libraries,
+                snapshot.versionCatalog.plugins,
+            ),
+            "modules" to Json.arr(snapshot.modules.map { AutomationJson.inspectModuleJson(it) }),
+            "diagnostics" to Json.arr(snapshot.diagnostics.map { AutomationJson.diagnosticJson(it) }),
+        )
+        echo(payload.render())
     }
 
     private fun render(target: Path, snapshot: ProjectSnapshot) {

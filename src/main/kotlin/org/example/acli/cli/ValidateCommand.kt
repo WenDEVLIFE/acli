@@ -5,6 +5,8 @@ import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.default
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
 import org.example.acli.core.application.ValidateProjectService
 import org.example.acli.core.domain.FindingSeverity
 import org.example.acli.core.domain.ValidationFinding
@@ -21,6 +23,7 @@ class ValidateCommand(private val service: ValidateProjectService) : CliktComman
         name = "path",
         help = "Project directory to validate (defaults to the current directory)",
     ).default(".")
+    private val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     override fun run() {
         val target = Paths.get(path)
@@ -28,6 +31,24 @@ class ValidateCommand(private val service: ValidateProjectService) : CliktComman
             service.validate(target)
         } catch (error: ProjectInspectionException) {
             throw CliktError(error.message ?: "Unable to validate $path", statusCode = 1)
+        }
+
+        if (json) {
+            val errors = findings.count { it.severity == FindingSeverity.ERROR }
+            echo(
+                Json.obj(
+                    "schemaVersion" to Json.num(AutomationJson.SCHEMA_VERSION),
+                    "command" to Json.str("validate"),
+                    "target" to Json.str(AutomationJson.targetPath(target)),
+                    "valid" to Json.bool(errors == 0),
+                    "summary" to AutomationJson.findingsSummary(findings),
+                    "findings" to AutomationJson.findingsArray(findings),
+                ).render(),
+            )
+            if (errors > 0) {
+                throw CliktError("Validation failed with $errors blocking finding(s).", statusCode = 3)
+            }
+            return
         }
 
         echo("ACLI validation")

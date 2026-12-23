@@ -26,9 +26,14 @@ class MigrateCommand(private val service: MigrateProjectService) : CliktCommand(
     ).default(".")
     private val dryRun by option("--dry-run", help = "Show planned migration changes without writing").flag()
     private val listMigrations by option("--list", help = "List available migrations and exit").flag()
+    private val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     override fun run() {
         if (listMigrations) {
+            if (json) {
+                echo(AutomationJson.migrateListJson(service.latestVersion, service.steps).render())
+                return
+            }
             echo("Available acli.yaml migrations (latest schema version: ${service.latestVersion}):")
             service.steps.forEach { step ->
                 echo("  ${step.id}: v${step.fromVersion} -> v${step.toVersion} - ${step.title}")
@@ -47,6 +52,14 @@ class MigrateCommand(private val service: MigrateProjectService) : CliktCommand(
             throw CliktError(error.message ?: "Migration validation failed", statusCode = 1)
         } catch (error: MigrationConflictException) {
             throw CliktError(error.message ?: "Migration conflict", statusCode = 1)
+        }
+
+        if (json) {
+            echo(AutomationJson.migrateResultJson(result).render())
+            if (result.rolledBack) {
+                throw CliktError("Migration validation failed; acli.yaml was restored.", statusCode = 1)
+            }
+            return
         }
 
         val plan = result.plan

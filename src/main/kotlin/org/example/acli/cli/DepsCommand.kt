@@ -6,6 +6,8 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.default
+import com.github.ajalt.clikt.parameters.options.flag
+import com.github.ajalt.clikt.parameters.options.option
 import org.example.acli.core.application.DependenciesReportService
 import org.example.acli.core.application.DependencyEditService
 import org.example.acli.core.domain.Confidence
@@ -43,6 +45,7 @@ class DepsCommand(
         name = "path",
         help = "Project directory for the read-only report (defaults to the current directory)",
     ).default(".")
+    private val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     override fun run() {
         if (currentContext.invokedSubcommand != null) {
@@ -53,6 +56,25 @@ class DepsCommand(
             service.report(target)
         } catch (error: ProjectInspectionException) {
             throw CliktError(error.message ?: "Unable to inspect dependencies for $path", statusCode = 1)
+        }
+
+        if (json) {
+            echo(
+                Json.obj(
+                    "schemaVersion" to Json.num(AutomationJson.SCHEMA_VERSION),
+                    "command" to Json.str("deps"),
+                    "target" to Json.str(AutomationJson.targetPath(target)),
+                    "catalog" to AutomationJson.catalogJson(
+                        report.catalog.present,
+                        report.catalog.versions,
+                        report.catalog.libraries,
+                        report.catalog.plugins,
+                    ),
+                    "modules" to Json.arr(report.modules.map { AutomationJson.dependencyModuleJson(it) }),
+                    "findings" to AutomationJson.findingsArray(report.findings),
+                ).render(),
+            )
+            return
         }
 
         echo("ACLI dependency report")

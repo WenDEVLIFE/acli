@@ -25,6 +25,9 @@ class GenerateCommand(private val service: GenerateFeatureService) : CliktComman
         subcommands(ScreenCommand(service), IntegrationCommand(service))
     }
 
+    override val invokeWithoutSubcommand: Boolean
+        get() = true
+
     override fun help(context: Context): String =
         "Generate Android features and source code into an existing project."
 
@@ -47,12 +50,13 @@ class ScreenCommand(private val service: GenerateFeatureService) : CliktCommand(
     private val packageName by option("--package", help = "Override base package/namespace")
     private val dryRun by option("--dry-run", help = "Show planned changes without writing").flag()
     private val validate by option("--validate", help = "Build and test the project with its own Gradle wrapper").flag()
+    private val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     override fun run() {
         val result = executeGenerate {
             service.generateScreen(Paths.get(path), name, packageName, dryRun, validate)
         }
-        reportGenerateResult(result)
+        reportGenerateResult(result, json, "generate screen")
     }
 }
 
@@ -70,12 +74,13 @@ class IntegrationCommand(private val service: GenerateFeatureService) : CliktCom
     private val packageName by option("--package", help = "Override base package/namespace")
     private val dryRun by option("--dry-run", help = "Show planned changes without writing").flag()
     private val validate by option("--validate", help = "Build and test the project with its own Gradle wrapper").flag()
+    private val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     override fun run() {
         val result = executeGenerate {
             service.generateIntegration(Paths.get(path), integration, packageName, dryRun, validate)
         }
-        reportGenerateResult(result)
+        reportGenerateResult(result, json, "generate integration")
     }
 }
 
@@ -94,7 +99,14 @@ private fun CliktCommand.executeGenerate(block: () -> GenerateResult): GenerateR
         throw CliktError(error.message ?: "Unable to inspect target project", statusCode = 1)
     }
 
-private fun CliktCommand.reportGenerateResult(result: GenerateResult) {
+private fun CliktCommand.reportGenerateResult(result: GenerateResult, json: Boolean, automationCommand: String) {
+    if (json) {
+        echo(AutomationJson.generateResultJson(automationCommand, result).render())
+        if (result.buildValidation?.status == BuildValidationStatus.FAILED) {
+            throw CliktError("Build validation failed for generated feature.", statusCode = 1)
+        }
+        return
+    }
     if (result.dryRun) {
         echo("Dry run: ${result.plan.changes.size} planned change(s):")
     } else if (result.rolledBack) {

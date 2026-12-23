@@ -36,6 +36,7 @@ class InitCommand(private val service: InitProjectService) : CliktCommand(name =
     private val ui by option("--ui", help = "Override the UI toolkit: compose or xml")
         .choice("compose", "xml")
     private val force by option("--force", help = "Overwrite an existing acli.yaml").flag()
+    private val json by option("--json", help = "Emit a single machine-readable JSON document on stdout").flag()
 
     override fun run() {
         val request = InitProjectRequest(
@@ -59,6 +60,19 @@ class InitCommand(private val service: InitProjectService) : CliktCommand(name =
             throw CliktError(error.message ?: "acli.yaml already exists", statusCode = 1)
         }
 
+        if (json) {
+            echo(
+                Json.obj(
+                    "schemaVersion" to Json.num(AutomationJson.SCHEMA_VERSION),
+                    "command" to Json.str("init"),
+                    "target" to Json.str(AutomationJson.targetPath(result.targetDirectory)),
+                    "configFile" to Json.str("acli.yaml"),
+                    "overwritten" to Json.bool(result.overwritten),
+                    "content" to Json.str(result.content),
+                ).render(),
+            )
+            return
+        }
         if (result.overwritten) {
             echo("Overwrote ACLI project configuration: ${result.configFile}")
         } else {

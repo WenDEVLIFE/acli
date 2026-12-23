@@ -2,9 +2,11 @@
 package org.example
 
 import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.context
-import com.github.ajalt.clikt.core.main
+import com.github.ajalt.clikt.core.parse
 import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.core.terminal
 import com.github.ajalt.mordant.terminal.Terminal
@@ -86,6 +88,24 @@ class AcliCommand : CliktCommand(name = "acli") {
     }
 }
 
+/**
+ * Normalizes Clikt usage/parse errors to the documented automation exit code (`2`) while keeping
+ * command-signaled exit codes (`1` operational, `3` blocking findings) unchanged.
+ */
+internal fun automationExitCode(error: CliktError): Int =
+    if (error is UsageError && error.statusCode == 1) 2 else error.statusCode
+
 fun main(args: Array<String>) {
-    AcliCommand().main(args)
+    val command = AcliCommand()
+    val exitCode = try {
+        command.parse(args.toList())
+        0
+    } catch (error: CliktError) {
+        command.echoFormattedHelp(error)
+        automationExitCode(error)
+    } catch (error: Exception) {
+        System.err.println("Error: unexpected failure: ${error.message ?: error::class.simpleName}")
+        4
+    }
+    kotlin.system.exitProcess(exitCode)
 }

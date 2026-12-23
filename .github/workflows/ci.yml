@@ -41,3 +41,39 @@ jobs:
 
       - name: Run build
         run: ./gradlew build --console=plain
+
+      - name: CLI automation smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew installDist --console=plain
+          CLI=build/install/acli/bin/acli
+          "$CLI" --version
+          "$CLI" --help > /dev/null
+          WORK="$(mktemp -d)"
+          "$CLI" create "$WORK/demo" --name "Demo App" --package com.example.demo --language kotlin --ui compose --json > "$WORK/create.json"
+          grep -q '"schemaVersion":1' "$WORK/create.json"
+          grep -q '"command":"create"' "$WORK/create.json"
+          "$CLI" init "$WORK/demo" --json > "$WORK/init.json"
+          grep -q '"command":"init"' "$WORK/init.json"
+          grep -q 'version: 2' "$WORK/init.json"
+          "$CLI" inspect "$WORK/demo" --json > "$WORK/inspect.json"
+          grep -q '"command":"inspect"' "$WORK/inspect.json"
+          "$CLI" deps "$WORK/demo" --json > "$WORK/deps.json"
+          grep -q '"command":"deps"' "$WORK/deps.json"
+          "$CLI" validate "$WORK/demo" --json > "$WORK/validate.json"
+          grep -q '"valid":true' "$WORK/validate.json"
+          "$CLI" doctor "$WORK/demo" --json > "$WORK/doctor.json"
+          grep -q '"command":"doctor"' "$WORK/doctor.json"
+          "$CLI" migrate --list --json > "$WORK/migrate.json"
+          grep -q '"config-v1-to-v2-namespace"' "$WORK/migrate.json"
+          set +e
+          "$CLI" create > /dev/null 2> "$WORK/usage.err"
+          USAGE_CODE=$?
+          set -e
+          if [ "$USAGE_CODE" -ne 2 ]; then
+            echo "::error::Expected usage exit code 2, got $USAGE_CODE"
+            exit 1
+          fi
+          grep -q "Error:" "$WORK/usage.err"
+          echo "CLI automation smoke passed (JSON output and exit codes)."
