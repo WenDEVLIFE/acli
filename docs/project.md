@@ -77,7 +77,7 @@ ACLI aims to make these engineering tasks explicit, repeatable, and safe from th
 
 ## Core capabilities
 
-Phase 1–5 capabilities are **Implemented**: `acli inspect`, `acli validate`, `acli deps` (report and safe edits), `acli doctor`, `acli create`, `acli init`, `acli generate screen`, and `acli generate integration`, with the generation catalogue and validation matrix in [docs/specifications/generation-matrix.md](specifications/generation-matrix.md). Phase 6 is **In progress**: `acli migrate` and `acli.yaml` schema version 2/migrations are implemented (`ACLI-034`, [project-configuration.md](specifications/project-configuration.md)), and read-only multi-module diagnostics are implemented (`ACLI-035`, [multi-module-diagnostics.md](specifications/multi-module-diagnostics.md)); the CI/automation contract and release engineering remain Planned/Proposed. Detailed requirements are tracked in [docs/requirements.md](requirements.md), and command behavior is specified in [docs/specifications/cli-commands.md](specifications/cli-commands.md).
+Phase 1–5 capabilities are **Implemented**: `acli inspect`, `acli validate`, `acli deps` (report and safe edits), `acli doctor`, `acli create`, `acli init`, `acli generate screen`, and `acli generate integration`, with the generation catalogue and validation matrix in [docs/specifications/generation-matrix.md](specifications/generation-matrix.md). Phase 6 is **In progress**: `acli migrate` and `acli.yaml` schema version 2/migrations are implemented (`ACLI-034`, [project-configuration.md](specifications/project-configuration.md)), read-only multi-module diagnostics are implemented (`ACLI-035`, [multi-module-diagnostics.md](specifications/multi-module-diagnostics.md)), and the non-interactive/JSON automation contract is implemented (`ACLI-036`, [cli-automation.md](specifications/cli-automation.md)); release engineering remains Planned/Proposed. Detailed requirements are tracked in [docs/requirements.md](requirements.md), and command behavior is specified in [docs/specifications/cli-commands.md](specifications/cli-commands.md).
 
 | Capability | Description | Phase (see [roadmap](roadmap.md)) |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Status labels: **Implemented** (present and verified), **Planned** (future direc
 | --- | --- | --- |
 | Kotlin/JVM | Implementation language and runtime (Kotlin JVM plugin `2.4.10`, JVM toolchain 21) | **Implemented** |
 | Gradle Kotlin DSL + Gradle Wrapper `9.3.0` | Build and wrapper | **Implemented** |
-| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (189 tests across CLI, inspection, multi-module diagnostics, generation, integrations, generation matrix, initialization, configuration/migrations, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
+| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (194 tests across CLI, automation contract/JSON, inspection, multi-module diagnostics, generation, integrations, generation matrix, initialization, configuration/migrations, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
 | Clikt | Command-line parsing and subcommands ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | Mordant | Terminal output and styling ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | KotlinPoet `2.5.0` | Structured Kotlin source generation ([ADR-003](decisions/ADR-003-code-generation.md), Accepted) | **Planned** — approved, not yet added |
@@ -156,7 +156,7 @@ The staged path is described in [docs/roadmap.md](roadmap.md). The planned inter
 | Phase 3 | Android project creation and ACLI initialization for Compose/XML and Kotlin/Java, with build validation | **Implemented** |
 | Phase 4 | Dependency and Version Catalog management, compatibility validation, project health diagnostics | **Implemented** |
 | Phase 5 | Feature and source code generation, architecture templates, safe source modification, validation matrix | **Implemented** |
-| Phase 6 | Configuration migrations (`ACLI-034`) and read-only multi-module diagnostics (`ACLI-035`) implemented; deeper CI integration, release and distribution remain planned | **In progress** |
+| Phase 6 | Configuration migrations (`ACLI-034`), read-only multi-module diagnostics (`ACLI-035`), and CI/automation contract (`ACLI-036`) implemented; release and distribution remain planned | **In progress** |
 
 ## Related documents
 

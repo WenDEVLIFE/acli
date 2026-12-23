@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Partial — Phases 1–5 are implemented; Phase 6 is in progress (configuration migrations and multi-module diagnostics implemented; CI/automation contract and release engineering remain).** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), migrate `acli.yaml` through versioned schema migrations (`acli migrate`, [project-configuration.md](project-configuration.md)), validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)), diagnose projects (`acli doctor`), report and edit dependencies and Version Catalog entries (`acli deps`), and generate screens (`acli generate screen`) and integrations (`acli generate integration`: Room, DataStore, Retrofit, Ktor, Hilt, Koin for Kotlin projects) through the change-plan boundary. The generated-project catalogue and real-build validation record are in [generation-matrix.md](generation-matrix.md).
+> **Status: Partial — Phases 1–5 are implemented; Phase 6 is in progress (configuration migrations, multi-module diagnostics, and the CI/automation contract implemented; release engineering remains).** ACLI's automation contract (`--json`, exit codes, non-interactive behavior) is documented in [cli-automation.md](cli-automation.md). ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), migrate `acli.yaml` through versioned schema migrations (`acli migrate`, [project-configuration.md](project-configuration.md)), validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)), diagnose projects (`acli doctor`), report and edit dependencies and Version Catalog entries (`acli deps`), and generate screens (`acli generate screen`) and integrations (`acli generate integration`: Room, DataStore, Retrofit, Ktor, Hilt, Koin for Kotlin projects) through the change-plan boundary. The generated-project catalogue and real-build validation record are in [generation-matrix.md](generation-matrix.md).
 
 ## Fundamental boundary: ACLI is not an Android app
 
@@ -115,6 +115,7 @@ Phases 1–5 are implemented; Phase 6 is **In progress** (migration engine and m
 - [docs/specifications/cli-commands.md](cli-commands.md)
 - [docs/specifications/generation-matrix.md](generation-matrix.md)
 - [docs/specifications/multi-module-diagnostics.md](multi-module-diagnostics.md)
+- [docs/specifications/cli-automation.md](cli-automation.md)
 - [docs/specifications/compatibility-rules.md](compatibility-rules.md)
 - [docs/specifications/project-configuration.md](project-configuration.md)
 - [docs/requirements.md](../requirements.md)

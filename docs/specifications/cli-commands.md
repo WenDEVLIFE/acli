@@ -41,7 +41,7 @@ Running `acli` directly requires the Gradle-wrapper tasks (`gradlew.bat run`) or
 
 ### Exit codes (agreed, `ACLI-012`)
 
-These codes are the contract for new commands. Because structured error handling is not implemented yet, current Clikt usage errors exit with the framework default (`1`) until the CLI boundary maps them to the codes below.
+These codes are the contract for all commands. The CLI boundary now normalizes Clikt parse/usage errors to `2`, maps command/domain failures to `1`/`2`, and reports unexpected exceptions as exit `4` with a concise stderr message (no stack trace by default). See [cli-automation.md](cli-automation.md) for the machine-readable contract.
 
 | Code | Category | Meaning |
 | --- | --- | --- |
@@ -65,6 +65,8 @@ Mapping rules from domain/engine errors to output and exit code:
 - Exit codes are reserved: do not reuse them for different meanings. New categories need a documented update to this table.
 - Errors preserve causes internally; user-facing messages stay concise and never dump secrets or environment values.
 - Signal/termination exits from the JVM (for example `130` on interrupt) are outside this contract.
+- **Non-interactive:** commands never prompt or read stdin; choices are explicit options/flags; refusals exit non-zero with a stderr message.
+- **Machine-readable output (`--json`, `ACLI-036`):** every command/subcommand supports `--json` for a single compact, deterministic JSON document on stdout (schema version `1`); human output remains unchanged when the flag is absent. Error/stream separation follows the table above. See [cli-automation.md](cli-automation.md) for per-command fields and examples.
 
 ## Planned command surface
 
@@ -261,5 +263,6 @@ These expectations apply to every command and are **Proposed** until implemented
 - [docs/specifications/android-support.md](android-support.md)
 - [docs/specifications/generation-matrix.md](generation-matrix.md)
 - [docs/specifications/multi-module-diagnostics.md](multi-module-diagnostics.md)
+- [docs/specifications/cli-automation.md](cli-automation.md)
 - [docs/architecture.md](../architecture.md)
 - [TASK.md](../../TASK.md) — operational tasks
