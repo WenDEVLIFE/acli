@@ -38,3 +38,4 @@ Use a **dependency-free, strict subset parser** for `acli.yaml` schema version 1
 - `acli.yaml` files using unsupported YAML features are rejected with clear errors rather than partially parsed.
 - The loader and consistency checker provide the read-only foundation for `acli validate`, `acli deps`, `acli doctor`, and future migrations.
 - Schema changes that require richer YAML must revisit this ADR explicitly.
+- **Implementation note (2026-12-23, `ACLI-034`):** schema version 2 adds a required `project.namespace` scalar field (copied from `project.package` by migration). The same dependency-free strict subset parser now validates versions 1 and 2 (version 1 remains readable; a v1 file with `namespace` is rejected as unknown; v2 requires a valid namespace); `acli migrate` upgrades v1 files through the versioned migration engine (`engines/migration`) using the existing change-plan boundary. No parser dependency was added.

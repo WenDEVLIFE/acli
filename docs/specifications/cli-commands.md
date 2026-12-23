@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create`, `init`, `generate screen`, and `generate integration` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`) with safe `add`/`remove`/`update` and `catalog add`/`update`/`remove` edits (`ACLI-027`). **`acli doctor [path]`** is implemented (`ACLI-028`) consolidating inspection/config/compatibility/dependency diagnostics. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. **`acli generate screen`** is implemented (`ACLI-031`) for Compose/XML screens, and **`acli generate integration`** is implemented (`ACLI-032`) for Room, DataStore, Retrofit, Ktor, Hilt, and Koin. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create`, `init`, `migrate`, `generate screen`, and `generate integration` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`) with safe `add`/`remove`/`update` and `catalog add`/`update`/`remove` edits (`ACLI-027`). **`acli doctor [path]`** is implemented (`ACLI-028`) consolidating inspection/config/compatibility/dependency diagnostics. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` (schema version 2) from detected facts with overrides and refuses overwrites unless `--force`. **`acli migrate`** is implemented (`ACLI-034`): it lists, previews, and applies versioned `acli.yaml` migrations with backup, validation, and rollback. **`acli generate screen`** is implemented (`ACLI-031`) for Compose/XML screens, and **`acli generate integration`** is implemented (`ACLI-032`) for Room, DataStore, Retrofit, Ktor, Hilt, and Koin. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -77,8 +77,9 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli deps` | Manage dependencies and Gradle Version Catalog entries | Yes | Yes, through a reviewed change plan | Phase 4 |
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
+| `acli migrate` | Apply versioned, previewable `acli.yaml` schema migrations | Yes (configuration only) | Yes, through the change plan with backup/rollback | Phase 6 |
 
-Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]` (and `deps add/remove/update`, `deps catalog add/update/remove`), `acli doctor [path]`, `acli create ...`, `acli init [path]`, `acli generate screen <Name>`, and `acli generate integration <name>` exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]` (and `deps add/remove/update`, `deps catalog add/update/remove`), `acli doctor [path]`, `acli create ...`, `acli init [path]`, `acli migrate [path]`, `acli generate screen <Name>`, and `acli generate integration <name>` exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
@@ -97,12 +98,23 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 - **Status:** **Implemented (`ACLI-022`)** — writes `acli.yaml` only; no Gradle build files, source, or resources are modified.
 - **Syntax:** `acli init [path] [--name <name>] [--package <package>] [--application-id <id>] [--language <kotlin|java>] [--ui <compose|xml>] [--force]`
-- **Behavior:** inspects the target project, requires a recognized native Android project, derives `acli.yaml` schema version `1` from detected facts (`project.name`, `project.package`, `project.applicationId`, `project.language`, `project.ui`, detected `build.gradle`/`agp`/`kotlin`, and `android.compileSdk`/`minSdk`/`targetSdk`), and prints the written configuration. Optional overrides replace detected values. Unknown build/Android facts are omitted rather than guessed.
-- **Safety:** refuses non-Android/unreadable targets (exit `1`) and existing `acli.yaml` (exit `1`) without writing; `--force` atomically replaces `acli.yaml`. Invalid override values exit `2`. Prints no secrets and never reads environment secrets.
-- **Still planned:** loading/validating `acli.yaml` remains unimplemented ([project-configuration.md](project-configuration.md)).
-- **Purpose (original scope):** Initialize ACLI project configuration in an existing native Android project so later commands can rely on explicit project settings.
-- **High-level outputs:** a proposed `acli.yaml` at the project root; a summary of detected facts and written configuration.
-- **Safety:** requires a recognizable native Android project; does not modify Gradle build files, source, or resources; never writes secrets.
+- **Behavior:** inspects the target project, requires a recognized native Android project, derives `acli.yaml` schema version `2` from detected facts (`project.name`, `project.package`, `project.namespace`, `project.applicationId`, `project.language`, `project.ui`, detected `build.gradle`/`agp`/`kotlin`, and `android.compileSdk`/`minSdk`/`targetSdk`), and prints the written configuration. `project.namespace` uses the detected module namespace when available, otherwise the resolved package. Optional overrides replace detected values. Unknown build/Android facts are omitted rather than guessed.
+- **Safety:** refuses non-Android/unreadable targets (exit `1`) and existing `acli.yaml` (exit `1`) without writing; `--force` atomically replaces `acli.yaml`. Invalid override values exit `2`. Prints no secrets and never reads environment secrets. Schema versions 1 and 2 are validated read-only by the loader ([project-configuration.md](project-configuration.md)).
+- **Purpose:** Initialize ACLI project configuration in an existing native Android project so later commands can rely on explicit project settings.
+- **High-level outputs:** an `acli.yaml` at the project root; a summary of detected facts and written configuration.
+
+### `acli migrate`
+
+- **Status:** **Implemented (`ACLI-034`)** — versioned, previewable `acli.yaml` schema migrations applied through the ACLI-030 change-plan boundary with backup, post-apply validation, and rollback.
+- **Syntax:** `acli migrate [path] [--dry-run] [--list]` (path defaults to the current directory).
+- **Scope:** configuration files only (`acli.yaml`); project build/dependency migrations are not implemented yet.
+- **Migration catalogue (versioned, contiguous steps):**
+  - `config-v1-to-v2-namespace` (`v1 -> v2`, "Add project.namespace"): inserts `project.namespace` after `project.package` (copying `project.package` when absent), preserving comments and unrelated content, and bumps `version` to `2`.
+- **Behavior:** `--list` prints the available migration steps and latest schema version without touching files. Otherwise the command reads `acli.yaml`, plans all steps from the declared version to the latest supported version, and prints a preview (`create acli.yaml.v<from>.bak` + `update acli.yaml`). Validation runs both on the plan output (before writing) and on the written file after apply; output reports `Validation: PASSED` and `Backup: acli.yaml.v<from>.bak`. `--dry-run` prints the plan without writing.
+- **Conflicts and failures:** missing target/`acli.yaml`, invalid/missing `version`, invalid source configuration, and unsupported older versions exit `1` without modifying files. A declared schema version newer than supported (for example `3` with latest `2`) is refused with a clear message and no changes. An existing backup path (`acli.yaml.v<from>.bak`) is a preflight conflict and blocks the migration without writes. If post-apply validation fails, the applied changes are rolled back (`acli.yaml` restored, backup removed), the report says `Rolled back migration after failed validation:` with `Validation: FAILED`, and the command exits `1`.
+- **Idempotency:** if `acli.yaml` is already at the latest schema version, nothing is written (no backup) and the command prints `already at schema version <n>; no migration needed.` with exit `0`.
+- **Validation:** after apply, `acli.yaml` must load and validate at the target schema version; otherwise the change plan is restored. Other commands never migrate implicitly.
+- **Safety:** change plan first; backup created atomically with the migrated file; conflict refusal before writing; no silent upgrades; backup path uses the *from* version so repeated migrations of future versions use distinct backups.
 
 ### `acli inspect`
 
@@ -176,7 +188,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli doctor [path]`, `acli create ...`, `acli init [path]`, `acli generate screen <Name>`, and `acli generate integration <name>` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli doctor [path]`, `acli create ...`, `acli init [path]`, `acli migrate [path]`, `acli generate screen <Name>`, and `acli generate integration <name>` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
 # Runnable today:
@@ -196,6 +208,9 @@ acli create my-app --name MyApp --package com.example.myapp --language kotlin --
 acli create my-app --name MyApp --package com.example.myapp --language java --ui xml --dry-run
 acli init
 acli init path/to/project --language kotlin --ui compose
+acli migrate --list
+acli migrate path/to/project --dry-run
+acli migrate path/to/project
 acli generate screen Home --path path/to/project --dry-run
 acli generate integration room --path path/to/project --dry-run
 acli generate integration hilt --path path/to/project --validate

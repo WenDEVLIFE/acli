@@ -7,7 +7,7 @@
 - **Approved generation dependencies (not yet added to the build):**
   - `com.squareup:kotlinpoet:2.5.0` — Apache-2.0; verified on Maven Central 2026-12-23. Its POM declares `kotlin-stdlib` `2.5.0` at runtime; verify resolved stdlib alignment with the project's Kotlin plugin when it is added.
   - `com.github.spullara.mustache.java:compiler:0.9.14` — Apache-2.0; verified on Maven Central 2026-12-23; no runtime dependencies declared.
-- **Configuration input parsing is not part of this decision.** `acli.yaml` schema version 1 is parsed by the dependency-free loader recorded in [ADR-004](ADR-004-configuration-parsing.md). kotlinx.serialization and a YAML library are not approved by this ADR.
+- **Configuration input parsing is not part of this decision.** `acli.yaml` is parsed by the dependency-free loader recorded in [ADR-004](ADR-004-configuration-parsing.md) (schema versions 1 and 2). kotlinx.serialization and a YAML library are not approved by this ADR.
 - **No dependency is added by this decision task.** `ACLI-031`/`ACLI-032` add the approved libraries through the Version Catalog when generation code needs them, with build/test verification. No generation code or templates exist yet.
 - **Implementation note (2026-12-23):** `ACLI-031` initial `screen` templates and `ACLI-032` integration templates use deterministic Kotlin string builders (no new dependencies); KotlinPoet/Mustache remain approved for later structured generation and are not yet added.
 
@@ -32,7 +32,7 @@ Use a split generation approach with four parts:
 
 1. **KotlinPoet for structured Kotlin source.** Generate new Kotlin files (and Kotlin code fragments where a structured model is appropriate) through KotlinPoet's API rather than string concatenation. This keeps imports, formatting, and syntax valid by construction and makes generated Kotlin easier to test.
 2. **Mustache for template-driven output.** Use logic-less Mustache templates for Java sources, XML layouts/resources, manifests, Gradle Kotlin DSL files/snippets, and other text or configuration artifacts. Templates are versioned assets with metadata (target language, UI toolkit, parameters, expected outputs) managed by the template engine.
-3. **Project configuration input (superseded by ADR-004).** `acli.yaml` schema version 1 is read by the dependency-free loader recorded in [ADR-004](ADR-004-configuration-parsing.md). This ADR does not approve kotlinx.serialization or a YAML library; revisit separately if a future schema requires them. Configuration describes *what* to generate; it is not itself a template.
+3. **Project configuration input (superseded by ADR-004).** `acli.yaml` (schema versions 1 and 2) is read by the dependency-free loader recorded in [ADR-004](ADR-004-configuration-parsing.md). This ADR does not approve kotlinx.serialization or a YAML library; revisit separately if a future schema requires them. Configuration describes *what* to generate; it is not itself a template.
 4. **Validation and safe-write as a mandatory boundary.** Every generator produces a **change plan** first. The safe-write boundary applies it only after conflict checks and explicit policy; validation runs feasibility-permitting builds/tests of the managed project through its own Gradle Wrapper. Files are never silently overwritten; existing-file edits are targeted and conflict-aware.
 
 Scope notes:

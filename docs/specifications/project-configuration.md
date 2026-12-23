@@ -1,6 +1,6 @@
 # ACLI Project Configuration (`acli.yaml`)
 
-> **Status: Draft schema — written by `acli init` and loaded/validated read-only by the schema-v1 loader (`ACLI-024`); no CLI command surfaces it yet.** The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
+> **Status: Implemented — schema version 2 (current).** `acli init` writes schema version 2; `AcliConfigLoader` validates versions 1 and 2 read-only (`ACLI-024`); `acli migrate` upgrades version 1 files through versioned, previewable migrations (`ACLI-034`); `acli validate`/`acli doctor` compare configuration with detected facts; `acli generate` uses it as a fallback for package/language/UI. The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
 
 ## Purpose and scope
 
@@ -19,19 +19,20 @@
 | Encoding | UTF-8 |
 | Format | YAML subset parsed by the dependency-free loader (`ACLI-024`, [ADR-004](../decisions/ADR-004-configuration-parsing.md)); no YAML library is added |
 
-`acli init` writes this file and `AcliConfigLoader` validates schema version 1 read-only (`ACLI-024`); no CLI command consumes configuration yet ([cli-commands.md](cli-commands.md)). `acli create` does not yet write `acli.yaml`.
+`acli init` writes this file and `AcliConfigLoader` validates schema versions 1 and 2 read-only (`ACLI-024`); `acli migrate` explicitly upgrades version 1 files to version 2 (`ACLI-034`); `acli validate`/`acli doctor` consume it for consistency checks ([cli-commands.md](cli-commands.md)). `acli create` does not yet write `acli.yaml`.
 
-## Draft file format
+## File format
 
-The following is the illustrative schema version 1 format; fields may evolve through explicit schema changes.
+The current schema version is 2; version 1 files remain readable by the loader and are upgraded explicitly with `acli migrate`.
 
 ```yaml
-# ACLI project configuration (schema version 1).
-version: 1
+# ACLI project configuration (schema version 2).
+version: 2
 
 project:
   name: MyApplication
   package: com.example.myapplication
+  namespace: com.example.myapplication
   applicationId: com.example.myapplication
   language: kotlin        # kotlin | java
   ui: compose             # compose | xml
@@ -56,31 +57,32 @@ generation:
 
 ## Schema and field status
 
-All fields are **Proposed / Draft**. "Required" describes the intended rule once a loader exists.
+All fields are **Implemented** in the schema-v1/v2 loader. "Required" describes the loader rule.
 
-| Field | Purpose | Required (proposed) | Status |
+| Field | Purpose | Required | Status |
 | --- | --- | --- | --- |
-| `version` | Schema version for this configuration format | Yes (integer) | **Proposed** |
-| `project.name` | Human-readable project name | Yes for generated projects; populated by `init` | **Proposed** |
-| `project.package` | Base package/namespace for generated code | Yes for generation | **Proposed** |
-| `project.applicationId` | Android application ID | Yes for app modules | **Proposed** |
-| `project.language` | Managed project's source language | Yes | **Proposed** |
-| `project.ui` | Managed project's UI toolkit | Yes | **Proposed** |
-| `build.gradle` | Gradle version selected for the project | Optional; detected from the project when omitted | **Proposed** |
-| `build.agp` | Android Gradle Plugin version | Optional; detected when omitted | **Proposed** |
-| `build.kotlin` | Kotlin version | Optional; detected when omitted | **Proposed** |
-| `build.jdk` | JDK version intended for the project | Optional; detected/validated when omitted | **Proposed** |
-| `android.compileSdk` | Android compile SDK level | Optional; detected when omitted | **Proposed** |
-| `android.minSdk` | Android minimum SDK level | Optional; detected when omitted | **Proposed** |
-| `android.targetSdk` | Android target SDK level | Optional; detected when omitted | **Proposed** |
-| `templates.set` | Named template set used by generation commands | Optional (default: `default`) | **Proposed** |
-| `generation.tests` | Whether generated features include tests where supported | Optional (default: `true`) | **Proposed** |
+| `version` | Schema version for this configuration format | Yes (integer; supported: `1`, `2`) | **Implemented** |
+| `project.name` | Human-readable project name | Yes for generated projects; populated by `init` | **Implemented** |
+| `project.package` | Base package for generated code | Yes for generation | **Implemented** |
+| `project.namespace` | Android namespace used for resources/generated imports | Yes in schema version 2; absent in version 1 (v1 used `project.package` as the namespace proxy) | **Implemented** |
+| `project.applicationId` | Android application ID | Yes for app modules | **Implemented** |
+| `project.language` | Managed project's source language | Yes | **Implemented** |
+| `project.ui` | Managed project's UI toolkit | Yes | **Implemented** |
+| `build.gradle` | Gradle version selected for the project | Optional; detected from the project when omitted | **Implemented** |
+| `build.agp` | Android Gradle Plugin version | Optional; detected when omitted | **Implemented** |
+| `build.kotlin` | Kotlin version | Optional; detected when omitted | **Implemented** |
+| `build.jdk` | JDK version intended for the project | Optional; detected/validated when omitted | **Implemented** |
+| `android.compileSdk` | Android compile SDK level | Optional; detected when omitted | **Implemented** |
+| `android.minSdk` | Android minimum SDK level | Optional; detected when omitted | **Implemented** |
+| `android.targetSdk` | Android target SDK level | Optional; detected when omitted | **Implemented** |
+| `templates.set` | Named template set used by generation commands | Optional (default: `default`) | **Implemented** |
+| `generation.tests` | Whether generated features include tests where supported | Optional (default: `true`) | **Implemented** |
 
 Placeholders such as `"<agp-version>"` in the draft are not valid production values; real values must be concrete version strings validated as described below. No specific version numbers are mandated by this specification.
 
 ## Validation rules (proposed)
 
-1. **Schema version.** `version` must be present and supported. A file declaring a newer, unsupported version is rejected with a clear error and is **not modified**.
+1. **Schema version.** `version` must be present and be one of the supported versions (`1`, `2`). A file declaring a newer, unsupported version (for example `3`) is rejected with a clear error and is **not modified**; `acli migrate` refuses it without writes. Version 1 files remain readable and can be upgraded explicitly to version 2.
 2. **Structure.** The file must be a valid YAML mapping with the expected top-level keys and value types; duplicate keys and malformed YAML are errors.
 3. **Required fields.** Fields required for the requested operation must be present (with `init` and `create` populating them from input and detection). Missing values are reported with the field path.
 4. **Enumerations.** `project.language` must be one of `kotlin`, `java`; `project.ui` must be one of `compose`, `xml`. All four combinations are intended to be valid.
@@ -101,21 +103,25 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 
 ## Versioning and migration
 
-- The top-level `version` field identifies the schema version. The draft starts at `1`.
-- Additive, backward-compatible fields may keep the same schema version if old files remain valid; breaking changes require a new schema version.
-- Migration of configuration files is planned for the migration engine in Phase 6 ([architecture.md](../architecture.md), [roadmap.md](../roadmap.md)). Until migrations exist, a loader must either support older versions explicitly or refuse with a clear error and leave the file untouched.
+- The top-level `version` field identifies the schema version. Schema version 1 was the initial format; version 2 is current and requires `project.namespace` (copied from `project.package` by migration when absent).
+- Additive, backward-compatible fields may keep the same schema version if old files remain valid; breaking changes require a new schema version. The loader accepts versions `1` and `2`; newer versions are rejected without modification.
+- `acli migrate [path] [--dry-run] [--list]` (`ACLI-034`, implemented) runs versioned, contiguous migration steps from the file's declared version to the latest supported version. The current catalogue contains:
+  - `config-v1-to-v2-namespace` — `v1 -> v2`, "Add project.namespace": inserts `project.namespace` after `project.package` (preserving comments/order) and bumps `version` to `2`.
+- Migrations are explicit and previewable (`--dry-run` and `--list`), applied through the ACLI-030 change-plan/applier boundary with conflict detection, and create a pre-migration backup (`acli.yaml.v<from-version>.bak`) atomically with the migrated file. An existing backup path is a conflict and blocks the migration without writes.
+- After applying, the migrated file is validated against the schema; validation failure restores `acli.yaml` and removes the backup. Already-current files are a no-op (idempotent). Newer/unknown schema versions and invalid source files are refused with clear errors and no changes.
 - ACLI never silently upgrades or rewrites a user's configuration: migrations are explicit, previewable, and backed up.
 
 ## Interaction with planned commands
 
-| Command | Relationship to `acli.yaml` (proposed) |
+| Command | Relationship to `acli.yaml` |
 | --- | --- |
-| `acli init` | **Implemented**: creates initial configuration from detected project facts and user overrides; refuses to overwrite an existing file unless `--force`. |
+| `acli init` | **Implemented**: creates schema version 2 configuration from detected project facts (including `project.namespace`) and user overrides; refuses to overwrite an existing file unless `--force`. |
+| `acli migrate` | **Implemented**: lists/previews/applies versioned configuration migrations (currently v1 -> v2); backup, validation, and rollback. |
 | `acli create` | Does not write `acli.yaml` yet; planned to generate initial configuration for a new project. |
-| `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. |
-| `acli deps` / `acli generate` | Read configuration for defaults and target conventions; do not modify `acli.yaml` unless an explicit option requests it. |
+| `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. `validate`/`doctor` accept schema versions 1 and 2; newer/invalid versions produce `config-invalid` findings. |
+| `acli deps` / `acli generate` | Read configuration as a fallback for defaults/target conventions (for example package/language/UI/namespace); they do not modify `acli.yaml`. |
 
-`acli init` is implemented and writes the file; the schema-v1 loader (`ACLI-024`) validates it read-only, but no command exposes or consumes those values yet ([cli-commands.md](cli-commands.md)).
+`acli init` writes schema version 2; the loader (`ACLI-024`) validates versions 1 and 2 read-only; `acli migrate` (`ACLI-034`) upgrades version 1 files explicitly; `acli validate`/`acli doctor` report mismatches between configured `project.namespace` (or `project.package` for v1 files) and detected facts ([cli-commands.md](cli-commands.md)).
 
 ## Open questions
 
@@ -126,8 +132,8 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 
 ## Related documents
 
-- [docs/architecture.md](../architecture.md) — `core/configuration` responsibilities
-- [ADR-003 — Code Generation](../decisions/ADR-003-code-generation.md) — YAML + kotlinx.serialization input
-- [docs/specifications/cli-commands.md](cli-commands.md) — command behavior
+- [docs/architecture.md](../architecture.md) — `core/configuration` and `engines/migration` responsibilities
+- [ADR-004 — Configuration Parsing](../decisions/ADR-004-configuration-parsing.md) — dependency-free strict YAML-subset parser
+- [docs/specifications/cli-commands.md](cli-commands.md) — command behavior (`init`, `migrate`, `validate`, `doctor`)
 - [docs/specifications/android-support.md](android-support.md) — managed project support
 - [docs/requirements.md](../requirements.md) — FR-009

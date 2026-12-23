@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Partial — Phases 1–5 are implemented; Phase 6 (migrations, advanced diagnostics, release engineering) is not.** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)), diagnose projects (`acli doctor`), report and edit dependencies and Version Catalog entries (`acli deps`), and generate screens (`acli generate screen`) and integrations (`acli generate integration`: Room, DataStore, Retrofit, Ktor, Hilt, Koin for Kotlin projects) through the change-plan boundary. The generated-project catalogue and real-build validation record are in [generation-matrix.md](generation-matrix.md).
+> **Status: Partial — Phases 1–5 are implemented; Phase 6 is in progress (configuration migrations implemented; advanced diagnostics and release engineering remain).** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), migrate `acli.yaml` through versioned schema migrations (`acli migrate`, [project-configuration.md](project-configuration.md)), validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)), diagnose projects (`acli doctor`), report and edit dependencies and Version Catalog entries (`acli deps`), and generate screens (`acli generate screen`) and integrations (`acli generate integration`: Room, DataStore, Retrofit, Ktor, Hilt, Koin for Kotlin projects) through the change-plan boundary. The generated-project catalogue and real-build validation record are in [generation-matrix.md](generation-matrix.md).
 
 ## Fundamental boundary: ACLI is not an Android app
 
@@ -20,7 +20,7 @@ ACLI targets **native Android projects** built with Gradle. The implemented prof
 - **Toolchain validation:** AGP, Kotlin, Gradle, JDK, and Android SDK version compatibility.
 - **Engineering surfaces:** modules, dependencies, tests, and project/feature templates.
 
-Implemented behavior covers the single-module Gradle Kotlin DSL profile described above; multi-module management, Groovy DSL, and migrations remain proposed for later phases. Compatibility rules are explicit, versioned data introduced in [compatibility-rules.md](compatibility-rules.md).
+Implemented behavior covers the single-module Gradle Kotlin DSL profile described above; `acli.yaml` schema migrations are implemented (`acli migrate`), while multi-module management and Groovy DSL remain proposed for later phases. Compatibility rules are explicit, versioned data introduced in [compatibility-rules.md](compatibility-rules.md).
 
 ## Support matrix
 
@@ -44,7 +44,7 @@ Implemented behavior covers the single-module Gradle Kotlin DSL profile describe
 | Project templates | New project generation for Kotlin/Java × Compose/XML on Gradle Kotlin DSL with Version Catalogs | Phase 3 | **Implemented** (`ACLI-019`–`ACLI-023`) |
 | Feature templates & generation | Architecture/feature templates for supported language and UI combinations | Phase 5 | **Partially implemented** (`acli generate screen`: Kotlin Compose, Kotlin/Java XML; `ACLI-031`) |
 | Android library integrations | `compose`, `xml`, `room`, `datastore`, `retrofit`, `ktor`, `hilt`, `koin` knowledge and templates (see [architecture.md](../architecture.md)) | Phase 5+ | **Partially implemented** (`acli generate integration`: room, datastore, retrofit, ktor, hilt, koin for Kotlin projects; `compose`/`xml` via `acli generate screen`; see [generation-matrix.md](generation-matrix.md)) |
-| Migrations | Versioned, previewable, validated project migrations | Phase 6 | **Planned** |
+| Migrations | Versioned, previewable, validated project migrations | Phase 6 | **Partially implemented** (`ACLI-034`: `acli migrate` for `acli.yaml` schema migrations v1 -> v2 with preview, backup, validation, rollback; project build/dependency migrations not implemented) |
 
 ### Not targeted initially (proposed)
 
@@ -106,7 +106,7 @@ Runtime probes (for example actually running a Gradle build) are optional valida
 | Phase 5 — Code Generation | Feature/source generation with integration templates and validation |
 | Phase 6 — Advanced Engineering | Migrations, advanced diagnostics, CI-friendly operation, distribution |
 
-Phases 1–5 are implemented; Phase 6 is **Planned**; see [docs/roadmap.md](../roadmap.md).
+Phases 1–5 are implemented; Phase 6 is **In progress** (migration engine delivered); see [docs/roadmap.md](../roadmap.md).
 
 ## Related documents
 
