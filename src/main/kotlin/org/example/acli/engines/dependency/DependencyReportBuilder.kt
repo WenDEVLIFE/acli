@@ -34,6 +34,7 @@ class DependencyReportBuilder {
                 dependencies = module.dependencies,
             )
         }
+        addCrossModuleDependencyVersionFindings(snapshot.modules, findings)
 
         return DependencyReport(
             modules = modules,
@@ -214,6 +215,66 @@ class DependencyReportBuilder {
             )
         }
     }
+
+    private fun addCrossModuleDependencyVersionFindings(
+        modules: List<ModuleSnapshot>,
+        findings: MutableList<ValidationFinding>,
+    ) {
+        if (modules.size < 2) {
+            return
+        }
+        val usagesByArtifact = linkedMapOf<String, MutableList<ModuleUsage>>()
+        for (module in modules) {
+            val buildFile = (module.buildScript as? Fact.Detected)?.value
+            for (dependency in module.dependencies) {
+                val coordinate = (dependency.coordinate as? Fact.Detected)?.value ?: continue
+                if (coordinate.startsWith("project(")) {
+                    continue
+                }
+                val parts = coordinate.split(':')
+                if (parts.size < 3) {
+                    continue
+                }
+                val version = parts[2].trim()
+                if (version.isEmpty()) {
+                    continue
+                }
+                val artifact = "${parts[0]}:${parts[1]}"
+                usagesByArtifact.getOrPut(artifact) { mutableListOf() }
+                    .add(ModuleUsage(module.name, buildFile, version))
+            }
+        }
+        usagesByArtifact.forEach { (artifact, usages) ->
+            val distinctVersions = usages.map { it.version }.distinct().sorted()
+            if (distinctVersions.size <= 1) {
+                return@forEach
+            }
+            val summary = usages
+                .groupBy { it.version }
+                .toSortedMap()
+                .entries
+                .joinToString(", ") { (version, entries) ->
+                    "${entries.map { it.moduleName }.distinct().sorted().joinToString("+")}=$version"
+                }
+            val modulesSummary = usages.map { it.moduleName }.distinct().sorted().joinToString(", ")
+            findings.add(
+                ValidationFinding(
+                    ruleId = "conflicting-module-dependency-version",
+                    severity = FindingSeverity.WARNING,
+                    message = "Modules declare multiple versions for $artifact: $summary.",
+                    file = usages.first().buildFile,
+                    value = "$artifact=${distinctVersions.joinToString(",")}, modules=$modulesSummary",
+                    remediation = "Align $artifact versions across modules (for example through the Version Catalog).",
+                ),
+            )
+        }
+    }
+
+    private data class ModuleUsage(
+        val moduleName: String,
+        val buildFile: String?,
+        val version: String,
+    )
 
     private companion object {
         const val CATALOG_FILE = "gradle/libs.versions.toml"

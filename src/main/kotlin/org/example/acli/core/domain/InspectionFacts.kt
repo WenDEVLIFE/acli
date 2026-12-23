@@ -60,6 +60,7 @@ data class ModuleSnapshot(
     val directory: String,
     val buildScript: Fact<String>,
     val pluginIds: List<String>,
+    val pluginVersions: Map<String, String> = emptyMap(),
     val applicationId: Fact<String>,
     val namespace: Fact<String>,
     val languages: LanguageFacts,

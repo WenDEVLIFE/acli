@@ -27,7 +27,9 @@ class ProjectInspectionException(message: String, cause: Throwable? = null) : Ru
  * The inspector only reads well-known project files and source directory listings. It never
  * executes target project code, Gradle scripts, or builds, and never writes to the target.
  */
-class ProjectInspector {
+class ProjectInspector(
+    private val multiModuleDiagnostics: MultiModuleDiagnostics = MultiModuleDiagnostics(),
+) {
 
     fun inspect(target: Path): ProjectSnapshot {
         val root = target.toAbsolutePath().normalize()
@@ -119,6 +121,11 @@ class ProjectInspector {
                 directory = moduleDirectory?.let { relativeOrSelf(root, it) } ?: "",
                 buildScript = buildScriptFact,
                 pluginIds = modulePluginIds,
+                pluginVersions = declarations
+                    .mapNotNull { declaration ->
+                        declaration.version?.takeIf { it.isNotBlank() }?.let { declaration.id to it }
+                    }
+                    .toMap(),
                 applicationId = extractStringFact(strippedText, buildRelative, "applicationId", APPLICATION_ID_REGEX),
                 namespace = extractStringFact(strippedText, buildRelative, "namespace", NAMESPACE_REGEX),
                 languages = detectLanguages(moduleDirectory, root),
@@ -153,22 +160,24 @@ class ProjectInspector {
             )
         }
 
-        val diagnostics = buildDiagnostics(
-            root = root,
-            settingsFile = settingsFile,
-            buildFiles = buildFiles,
-            androidProject = androidProject,
-            gradleWrapperVersion = gradleWrapperVersion,
-            agpVersion = agpVersion,
-            kotlinPluginVersion = kotlinPluginVersion,
-            allDeclarations = allDeclarations,
-            moduleNames = moduleNames,
-            moduleDirectories = moduleDirectories,
-            moduleBuildFiles = moduleBuildFiles,
-            modules = modules,
-            catalogPresent = catalogPresent,
-            catalogText = catalogText,
-        )
+        val diagnostics = (
+            buildDiagnostics(
+                root = root,
+                settingsFile = settingsFile,
+                buildFiles = buildFiles,
+                androidProject = androidProject,
+                gradleWrapperVersion = gradleWrapperVersion,
+                agpVersion = agpVersion,
+                kotlinPluginVersion = kotlinPluginVersion,
+                allDeclarations = allDeclarations,
+                moduleNames = moduleNames,
+                moduleDirectories = moduleDirectories,
+                moduleBuildFiles = moduleBuildFiles,
+                modules = modules,
+                catalogPresent = catalogPresent,
+                catalogText = catalogText,
+            ) + multiModuleDiagnostics.analyze(modules)
+        ).sortedWith(DIAGNOSTIC_ORDER)
 
         return ProjectSnapshot(
             projectName = detectProjectName(
@@ -402,12 +411,7 @@ class ProjectInspector {
             addPluginVersionDiagnostics(allDeclarations, KOTLIN_PLATFORM_PLUGIN_IDS, "Kotlin", diagnostics)
         }
 
-        return diagnostics.sortedWith(
-            compareBy<Diagnostic> { it.severity.ordinal }
-                .thenBy { it.code }
-                .thenBy { it.source.path }
-                .thenBy { it.message },
-        )
+        return diagnostics.sortedWith(DIAGNOSTIC_ORDER)
     }
 
     private fun addPluginVersionDiagnostics(
@@ -544,15 +548,19 @@ class ProjectInspector {
         if (!Files.isDirectory(sourceDirectory)) {
             return Fact.Detected(false, FactSource(relative, "Source directory not found"), Confidence.MEDIUM)
         }
-        val count = try {
+        // Only presence matters for language detection; short-circuit on the first match so
+        // large source trees are not fully walked.
+        val found = try {
             Files.walk(sourceDirectory).use { stream ->
-                stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(extension) }.count()
+                stream.anyMatch { path ->
+                    Files.isRegularFile(path) && path.fileName.toString().endsWith(extension)
+                }
             }
         } catch (_: IOException) {
             return Fact.Unknown("Could not scan $relative")
         }
-        return if (count > 0) {
-            Fact.Detected(true, FactSource(relative, "$count source file(s)"), Confidence.HIGH)
+        return if (found) {
+            Fact.Detected(true, FactSource(relative, "Matching source file(s) found"), Confidence.HIGH)
         } else {
             Fact.Detected(false, FactSource(relative, "No matching source files"), Confidence.MEDIUM)
         }
@@ -781,6 +789,11 @@ class ProjectInspector {
 
     private companion object {
         const val CATALOG_RELATIVE_PATH = "gradle/libs.versions.toml"
+
+        val DIAGNOSTIC_ORDER = compareBy<Diagnostic> { it.severity.ordinal }
+            .thenBy { it.code }
+            .thenBy { it.source.path }
+            .thenBy { it.message }
 
         val ANDROID_PLUGIN_IDS = setOf(
             "com.android.application",

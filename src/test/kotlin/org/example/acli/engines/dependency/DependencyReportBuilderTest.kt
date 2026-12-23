@@ -248,6 +248,87 @@ class DependencyReportBuilderTest {
         assertTrue(report.findings.isEmpty())
     }
 
+    @Test
+    fun `reports conflicting dependency versions across modules`() = withTempDir { temp ->
+        val target = temp.resolve("multi")
+        write(target, "settings.gradle.kts", "include(\":app\", \":core\")\n")
+        write(
+            target,
+            "app/build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "9.5.3"
+            }
+
+            dependencies {
+                implementation("com.example:shared:1.0")
+            }
+            """.trimIndent(),
+        )
+        write(
+            target,
+            "core/build.gradle.kts",
+            """
+            plugins {
+                id("com.android.library") version "9.5.3"
+            }
+
+            dependencies {
+                implementation("com.example:shared:2.0")
+                implementation(project(":app"))
+            }
+            """.trimIndent(),
+        )
+
+        val report = builder.build(inspector.inspect(target))
+        val finding = report.findings.single { it.ruleId == "conflicting-module-dependency-version" }
+
+        assertEquals(FindingSeverity.WARNING, finding.severity)
+        assertEquals("app/build.gradle.kts", finding.file)
+        assertContains(finding.message, "com.example:shared")
+        assertContains(finding.message, ":app=1.0")
+        assertContains(finding.message, ":core=2.0")
+        assertContains(finding.value.orEmpty(), "com.example:shared=1.0,2.0")
+        assertContains(finding.value.orEmpty(), "modules=:app, :core")
+        assertContains(finding.remediation.orEmpty(), "Align")
+    }
+
+    @Test
+    fun `does not report cross-module dependency findings when versions match`() = withTempDir { temp ->
+        val target = temp.resolve("multi")
+        write(target, "settings.gradle.kts", "include(\":app\", \":core\")\n")
+        write(
+            target,
+            "app/build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "9.5.3"
+            }
+
+            dependencies {
+                implementation("com.example:shared:1.0")
+            }
+            """.trimIndent(),
+        )
+        write(
+            target,
+            "core/build.gradle.kts",
+            """
+            plugins {
+                id("com.android.library") version "9.5.3"
+            }
+
+            dependencies {
+                implementation("com.example:shared:1.0")
+            }
+            """.trimIndent(),
+        )
+
+        val report = builder.build(inspector.inspect(target))
+
+        assertTrue(report.findings.isEmpty(), "Expected no findings but was ${report.findings}")
+    }
+
     private fun detectedValue(dependency: org.example.acli.core.domain.DependencyDeclaration): String =
         (dependency.coordinate as Fact.Detected).value
 
