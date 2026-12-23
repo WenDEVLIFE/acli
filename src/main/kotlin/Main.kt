@@ -15,6 +15,7 @@ import org.example.acli.cli.DoctorCommand
 import org.example.acli.cli.GenerateCommand
 import org.example.acli.cli.InitCommand
 import org.example.acli.cli.InspectCommand
+import org.example.acli.cli.MigrateCommand
 import org.example.acli.cli.ValidateCommand
 import org.example.acli.core.application.CreateProjectService
 import org.example.acli.core.application.DependenciesReportService
@@ -23,6 +24,7 @@ import org.example.acli.core.application.DoctorService
 import org.example.acli.core.application.GenerateFeatureService
 import org.example.acli.core.application.InitProjectService
 import org.example.acli.core.application.InspectProjectService
+import org.example.acli.core.application.MigrateProjectService
 import org.example.acli.core.application.ValidateProjectService
 import org.example.acli.core.common.GenerationPlanApplier
 import org.example.acli.core.common.ProjectFileEditor
@@ -69,6 +71,7 @@ class AcliCommand : CliktCommand(name = "acli") {
                     WrapperBuildValidator(),
                 ),
             ),
+            MigrateCommand(MigrateProjectService(GenerationPlanBuilder(), GenerationPlanApplier())),
         )
     }
 

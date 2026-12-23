@@ -1,6 +1,19 @@
 package org.example.acli.core.domain
 
-/** Typed representation of `acli.yaml` schema version 1. */
+/** Supported `acli.yaml` schema versions. */
+object ConfigSchema {
+    const val VERSION_1 = 1
+    const val VERSION_2 = 2
+    const val CURRENT_VERSION = VERSION_2
+    val SUPPORTED_VERSIONS: Set<Int> = linkedSetOf(VERSION_1, VERSION_2)
+}
+
+/**
+ * Typed representation of `acli.yaml`.
+ *
+ * Schema version 1 has no `project.namespace` field; schema version 2 requires it. The loader
+ * accepts both versions so existing files remain readable until explicitly migrated.
+ */
 data class AcliConfiguration(
     val version: Int,
     val project: AcliProjectConfig,
@@ -16,6 +29,7 @@ data class AcliProjectConfig(
     val applicationId: String,
     val language: ProjectLanguage,
     val ui: UiToolkit,
+    val namespace: String? = null,
 )
 
 data class AcliBuildConfig(

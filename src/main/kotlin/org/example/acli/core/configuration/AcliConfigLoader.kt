@@ -6,6 +6,7 @@ import org.example.acli.core.domain.AcliConfiguration
 import org.example.acli.core.domain.AcliGenerationConfig
 import org.example.acli.core.domain.AcliProjectConfig
 import org.example.acli.core.domain.AcliTemplatesConfig
+import org.example.acli.core.domain.ConfigSchema
 import org.example.acli.core.domain.ProjectLanguage
 import org.example.acli.core.domain.UiToolkit
 import java.io.IOException
@@ -21,8 +22,9 @@ sealed interface ConfigLoadResult {
 }
 
 /**
- * Read-only loader and strict schema validator for `acli.yaml` (schema version 1).
+ * Read-only loader and strict schema validator for `acli.yaml`.
  *
+ * Supports schema versions 1 and 2 (current: version 2, which requires `project.namespace`).
  * Parsing uses a dependency-free subset of YAML (nested mappings, scalar values, comments) and
  * rejects unknown fields, duplicate keys, malformed syntax, and unsupported schema versions with
  * field-path errors. The file is never modified.
@@ -85,7 +87,7 @@ private sealed interface ScalarResult {
     data class Error(val message: String) : ScalarResult
 }
 
-/** Strict parser for the YAML subset required by `acli.yaml` schema version 1. */
+/** Strict parser for the YAML subset required by `acli.yaml` schema versions 1 and 2. */
 private class ConfigTextParser {
 
     fun parse(text: String): ParsedConfig {
@@ -213,10 +215,10 @@ private class ConfigTextParser {
             return parseSingleQuoted(raw)
         }
         if (raw.startsWith("[") || raw.startsWith("{") || raw == "-" || raw.startsWith("- ")) {
-            return ScalarResult.Error("Lists and inline collections are not supported in acli.yaml schema version 1.")
+            return ScalarResult.Error("Lists and inline collections are not supported in acli.yaml.")
         }
         if (raw == "null" || raw == "~") {
-            return ScalarResult.Error("Null values are not supported in acli.yaml schema version 1.")
+            return ScalarResult.Error("Null values are not supported in acli.yaml.")
         }
         return when {
             raw == "true" -> ScalarResult.Value(true)
@@ -336,7 +338,7 @@ private class ConfigSchemaValidator {
         checkUnknownFields(root, TOP_LEVEL_FIELDS, "")
 
         val version = validateVersion(root)
-        val project = validateProject(root["project"])
+        val project = validateProject(root["project"], version ?: ConfigSchema.VERSION_1)
         val build = validateBuild(root["build"])
         val android = validateAndroid(root["android"])
         val templates = validateTemplates(root["templates"])
@@ -346,7 +348,7 @@ private class ConfigSchemaValidator {
             return null
         }
         return AcliConfiguration(
-            version = version ?: 1,
+            version = version ?: ConfigSchema.CURRENT_VERSION,
             project = project ?: return null,
             build = build,
             android = android,
@@ -368,16 +370,19 @@ private class ConfigSchemaValidator {
             errors.add(ConfigValidationError("version", "Expected an integer for 'version'."))
             return null
         }
-        if (raw != SUPPORTED_VERSION) {
+        if (raw !in ConfigSchema.SUPPORTED_VERSIONS) {
             errors.add(
-                ConfigValidationError("version", "Unsupported schema version: $raw (supported: $SUPPORTED_VERSION)."),
+                ConfigValidationError(
+                    "version",
+                    "Unsupported schema version: $raw (supported: ${ConfigSchema.SUPPORTED_VERSIONS.joinToString(", ")}).",
+                ),
             )
             return null
         }
         return raw
     }
 
-    private fun validateProject(raw: Any?): AcliProjectConfig? {
+    private fun validateProject(raw: Any?, version: Int): AcliProjectConfig? {
         if (!containsValue(raw)) {
             errors.add(ConfigValidationError("project", "Missing required field 'project'."))
             return null
@@ -387,7 +392,8 @@ private class ConfigSchemaValidator {
             errors.add(ConfigValidationError("project", "Expected a mapping for 'project'."))
             return null
         }
-        checkUnknownFields(map, PROJECT_FIELDS, "project")
+        val requiresNamespace = version >= ConfigSchema.VERSION_2
+        checkUnknownFields(map, if (requiresNamespace) PROJECT_FIELDS_V2 else PROJECT_FIELDS_V1, "project")
 
         val name = requireString(map, "project", "name") { value ->
             if (value.isBlank()) {
@@ -404,6 +410,17 @@ private class ConfigSchemaValidator {
             } else {
                 null
             }
+        }
+        val namespace = if (requiresNamespace) {
+            requireString(map, "project", "namespace") { value ->
+                if (!PACKAGE_NAME_REGEX.matches(value)) {
+                    "Invalid namespace: '$value'."
+                } else {
+                    null
+                }
+            }
+        } else {
+            null
         }
         val applicationId = requireString(map, "project", "applicationId") { value ->
             if (!APPLICATION_ID_REGEX.matches(value)) {
@@ -430,12 +447,16 @@ private class ConfigSchemaValidator {
         if (name == null || packageName == null || applicationId == null || language == null || ui == null) {
             return null
         }
+        if (requiresNamespace && namespace == null) {
+            return null
+        }
         return AcliProjectConfig(
             name = name,
             packageName = packageName,
             applicationId = applicationId,
             language = if (language == "kotlin") ProjectLanguage.KOTLIN else ProjectLanguage.JAVA,
             ui = if (ui == "compose") UiToolkit.COMPOSE else UiToolkit.XML,
+            namespace = namespace,
         )
     }
 
@@ -614,9 +635,9 @@ private class ConfigSchemaValidator {
     }
 
     private companion object {
-        const val SUPPORTED_VERSION = 1
         val TOP_LEVEL_FIELDS = setOf("version", "project", "build", "android", "templates", "generation")
-        val PROJECT_FIELDS = setOf("name", "package", "applicationId", "language", "ui")
+        val PROJECT_FIELDS_V1 = setOf("name", "package", "applicationId", "language", "ui")
+        val PROJECT_FIELDS_V2 = PROJECT_FIELDS_V1 + "namespace"
         val BUILD_FIELDS = setOf("gradle", "agp", "kotlin", "jdk")
         val ANDROID_FIELDS = setOf("compileSdk", "minSdk", "targetSdk")
         val TEMPLATES_FIELDS = setOf("set")

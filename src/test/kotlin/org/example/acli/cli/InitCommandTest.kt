@@ -46,7 +46,8 @@ class InitCommandTest {
 
         assertEquals(0, result.statusCode)
         assertContains(result.stdout, "Created ACLI project configuration")
-        assertContains(result.stdout, "version: 1")
+        assertContains(result.stdout, "version: 2")
+        assertContains(result.stdout, "namespace: \"com.example.demo\"")
         assertContains(result.stdout, "name: \"Demo App\"")
         val config = target.resolve("acli.yaml")
         assertTrue(Files.isRegularFile(config))

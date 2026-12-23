@@ -157,9 +157,10 @@ class AcliConfigLoaderTest {
         val result = loader.load(target)
 
         val config = assertIs<ConfigLoadResult.Valid>(result).configuration
-        assertEquals(1, config.version)
+        assertEquals(2, config.version)
         assertEquals("Demo Roundtrip", config.project.name)
         assertEquals("com.example.roundtrip", config.project.packageName)
+        assertEquals("com.example.roundtrip", config.project.namespace)
         assertEquals("com.example.roundtrip", config.project.applicationId)
         assertEquals(ProjectLanguage.KOTLIN, config.project.language)
         assertEquals(UiToolkit.XML, config.project.ui)
@@ -244,11 +245,96 @@ class AcliConfigLoaderTest {
         )
         assertEquals(listOf("version"), missingVersion.errors.map { it.path })
 
-        val unsupported = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: 2\n"))
+        val unsupported = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: 3\n"))
         assertTrue(unsupported.errors.any { it.message.contains("Unsupported schema version") })
 
         val wrongType = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: \"1\"\n"))
         assertTrue(wrongType.errors.any { it.message.contains("Expected an integer") })
+    }
+
+    @Test
+    fun `loads schema version 2 with required namespace and keeps version 1 readable`() {
+        val v2 = assertIs<ConfigLoadResult.Valid>(
+            loader.loadText(
+                """
+                version: 2
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                """.trimIndent(),
+            ),
+        ).configuration
+        assertEquals(2, v2.version)
+        assertEquals("com.example.demo", v2.project.namespace)
+
+        val missingNamespace = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 2
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(listOf("project.namespace"), missingNamespace.errors.map { it.path })
+        assertTrue(missingNamespace.errors.single().message.contains("Missing required field"))
+
+        val invalidNamespace = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 2
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: "bad namespace"
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                """.trimIndent(),
+            ),
+        )
+        assertContains(invalidNamespace.errors.single().message, "Invalid namespace")
+
+        val v1 = assertIs<ConfigLoadResult.Valid>(
+            loader.loadText(
+                """
+                version: 1
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                """.trimIndent(),
+            ),
+        ).configuration
+        assertEquals(1, v1.version)
+        assertEquals(null, v1.project.namespace)
+
+        val v1WithNamespace = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 1
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                """.trimIndent(),
+            ),
+        )
+        assertContains(v1WithNamespace.errors.single().message, "Unknown field")
+        assertEquals("project.namespace", v1WithNamespace.errors.single().path)
     }
 
     @Test

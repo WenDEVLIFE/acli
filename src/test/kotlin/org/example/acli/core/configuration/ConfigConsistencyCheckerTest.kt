@@ -80,6 +80,7 @@ class ConfigConsistencyCheckerTest {
             project = config.project.copy(
                 name = "Other Name",
                 packageName = "com.other.app",
+                namespace = "com.other.app",
                 applicationId = "com.other.app",
                 language = ProjectLanguage.JAVA,
                 ui = UiToolkit.XML,
@@ -97,8 +98,8 @@ class ConfigConsistencyCheckerTest {
         assertEquals("Other Name", byField.getValue("project.name").configured)
         assertEquals("Demo App", byField.getValue("project.name").detected)
         assertEquals("settings.gradle.kts", byField.getValue("project.name").detectedSource)
-        assertEquals("com.other.app", byField.getValue("project.package").configured)
-        assertEquals("com.example.demo", byField.getValue("project.package").detected)
+        assertEquals("com.other.app", byField.getValue("project.namespace").configured)
+        assertEquals("com.example.demo", byField.getValue("project.namespace").detected)
         assertEquals("com.other.app", byField.getValue("project.applicationId").configured)
         assertEquals("java", byField.getValue("project.language").configured)
         assertEquals("kotlin", byField.getValue("project.language").detected)

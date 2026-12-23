@@ -2,6 +2,7 @@ package org.example.acli.core.application
 
 import org.example.acli.core.common.FileConflictException
 import org.example.acli.core.common.ProjectFileWriter
+import org.example.acli.core.domain.ConfigSchema
 import org.example.acli.core.domain.Fact
 import org.example.acli.core.domain.ProjectLanguage
 import org.example.acli.core.domain.ProjectSnapshot
@@ -78,6 +79,7 @@ class InitProjectService(
 
         val projectName = resolveProjectName(snapshot, request.overrides)
         val packageName = resolvePackageName(primaryModule?.namespace, primaryModule?.applicationId, request.overrides)
+        val namespace = resolveNamespace(primaryModule?.namespace, packageName)
         val applicationId = resolveApplicationId(primaryModule?.applicationId, packageName, request.overrides)
         val language = resolveLanguage(snapshot, request.overrides)
         val ui = resolveUi(snapshot, request.overrides)
@@ -87,6 +89,7 @@ class InitProjectService(
             primaryModuleSdk = primaryModule,
             projectName = projectName,
             packageName = packageName,
+            namespace = namespace,
             applicationId = applicationId,
             language = language,
             ui = ui,
@@ -134,6 +137,14 @@ class InitProjectService(
         throw UnsupportedProjectException("Could not determine project package/namespace; pass --package <package>.")
     }
 
+    private fun resolveNamespace(detectedNamespace: Fact<String>?, packageName: String): String {
+        val detected = (detectedNamespace as? Fact.Detected)?.value
+        if (detected != null) {
+            return ProjectValidation.requireValidPackageName(detected)
+        }
+        return packageName
+    }
+
     private fun resolveApplicationId(
         detectedApplicationId: Fact<String>?,
         packageName: String,
@@ -174,16 +185,18 @@ class InitProjectService(
         primaryModuleSdk: org.example.acli.core.domain.ModuleSnapshot?,
         projectName: String,
         packageName: String,
+        namespace: String,
         applicationId: String,
         language: ProjectLanguage,
         ui: UiToolkit,
     ): String = buildString {
         appendLine("# ACLI project configuration.")
-        appendLine("version: 1")
+        appendLine("version: ${ConfigSchema.CURRENT_VERSION}")
         appendLine()
         appendLine("project:")
         appendLine("  name: ${yamlString(projectName)}")
         appendLine("  package: ${yamlString(packageName)}")
+        appendLine("  namespace: ${yamlString(namespace)}")
         appendLine("  applicationId: ${yamlString(applicationId)}")
         appendLine("  language: ${language.name.lowercase()}")
         appendLine("  ui: ${ui.name.lowercase()}")

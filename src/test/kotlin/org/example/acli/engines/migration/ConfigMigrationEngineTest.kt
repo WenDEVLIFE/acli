@@ -1,0 +1,238 @@
+package org.example.acli.engines.migration
+
+import org.example.acli.core.configuration.AcliConfigLoader
+import org.example.acli.core.configuration.ConfigLoadResult
+import org.example.acli.core.domain.ConfigMigrationStepInfo
+import org.example.acli.core.domain.InvalidMigrationSourceException
+import org.example.acli.core.domain.MigrationValidationException
+import org.example.acli.core.domain.UnsupportedSchemaVersionException
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class ConfigMigrationEngineTest {
+
+    private val engine = ConfigMigrationEngine()
+    private val loader = AcliConfigLoader()
+
+    @Test
+    fun `plans schema version 1 to 2 migration preserving comments and unrelated content`() {
+        val original = """
+            # ACLI project configuration.
+            version: 1 # schema version
+
+            project:
+              # keep this comment
+              name: "Demo App"
+              package: "com.example.demo"
+              applicationId: "com.example.demo"
+              language: kotlin
+              ui: compose
+
+            build:
+              gradle: "9.6.0"
+
+            templates:
+              set: default
+
+            generation:
+              tests: true
+        """.trimIndent() + "\n"
+
+        val plan = engine.plan(original)
+
+        assertTrue(plan.required)
+        assertEquals(1, plan.currentVersion)
+        assertEquals(2, plan.targetVersion)
+        assertEquals(listOf("config-v1-to-v2-namespace"), plan.steps.map { it.id })
+        assertEquals("acli.yaml.v1.bak", plan.backupRelativePath)
+        assertEquals(original, plan.originalContent)
+
+        val migrated = plan.migratedContent
+        assertContains(migrated, "# ACLI project configuration.")
+        assertContains(migrated, "version: 2 # schema version")
+        assertContains(migrated, "  # keep this comment\n  name: \"Demo App\"\n  package: \"com.example.demo\"\n  namespace: \"com.example.demo\"\n  applicationId: \"com.example.demo\"")
+        assertContains(migrated, "build:\n  gradle: \"9.6.0\"")
+        assertContains(migrated, "templates:\n  set: default")
+        assertContains(migrated, "generation:\n  tests: true")
+        assertFalse(migrated.contains("version: 1"))
+
+        val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadText(migrated)).configuration
+        assertEquals(2, loaded.version)
+        assertEquals("com.example.demo", loaded.project.namespace)
+        assertEquals("Demo App", loaded.project.name)
+
+        val current = engine.plan(migrated)
+        assertFalse(current.required)
+        assertTrue(current.steps.isEmpty())
+        assertEquals(2, current.currentVersion)
+        assertEquals(2, current.targetVersion)
+        assertEquals(null, current.backupRelativePath)
+        assertEquals(migrated, current.migratedContent)
+    }
+
+    @Test
+    fun `refuses newer unknown missing and invalid schema sources`() {
+        val v3 = """
+            version: 3
+            project:
+              name: Demo
+              package: com.example.demo
+              namespace: com.example.demo
+              applicationId: com.example.demo
+              language: kotlin
+              ui: compose
+        """.trimIndent() + "\n"
+        val newer = assertFailsWith<UnsupportedSchemaVersionException> { engine.plan(v3) }
+        assertContains(newer.message.orEmpty(), "newer than supported")
+        assertContains(newer.message.orEmpty(), "latest supported: 2")
+        assertContains(newer.message.orEmpty(), "No changes were made")
+
+        val v0 = "version: 0\nproject:\n  name: Demo\n"
+        val older = assertFailsWith<UnsupportedSchemaVersionException> { engine.plan(v0) }
+        assertContains(older.message.orEmpty(), "oldest supported: 1")
+
+        val missingVersion = "project:\n  name: Demo\n"
+        val invalid = assertFailsWith<InvalidMigrationSourceException> { engine.plan(missingVersion) }
+        assertContains(invalid.message.orEmpty(), "valid integer 'version'")
+
+        val invalidV1 = """
+            version: 1
+            project:
+              name: Demo
+              package: com.example.demo
+              language: kotlin
+              ui: compose
+        """.trimIndent() + "\n"
+        val sourceError = assertFailsWith<InvalidMigrationSourceException> { engine.plan(invalidV1) }
+        assertContains(sourceError.message.orEmpty(), "invalid and cannot be migrated")
+        assertContains(sourceError.message.orEmpty(), "project.applicationId")
+        assertContains(sourceError.message.orEmpty(), "No changes were made")
+
+        val invalidV2 = """
+            version: 2
+            project:
+              name: Demo
+              package: com.example.demo
+              applicationId: com.example.demo
+              language: kotlin
+              ui: compose
+        """.trimIndent() + "\n"
+        val v2Error = assertFailsWith<InvalidMigrationSourceException> { engine.plan(invalidV2) }
+        assertContains(v2Error.message.orEmpty(), "project.namespace")
+    }
+
+    @Test
+    fun `supports multi-step migration chains with contiguous ordered steps`() {
+        val stepOne = TextStep("step-1-2", 1, 2) { content ->
+            content.replace("version: 1", "version: 2").trimEnd() + "\n# migrated-1-2\n"
+        }
+        val stepTwo = TextStep("step-2-3", 2, 3) { content ->
+            content.replace("version: 2", "version: 3").trimEnd() + "\n# migrated-2-3\n"
+        }
+        val catalog = MigrationCatalog(listOf(stepTwo, stepOne))
+        val validator = ConfigMigrationValidator { content ->
+            if (content.contains("version: 1") || content.contains("version: 2") || content.contains("version: 3")) {
+                emptyList()
+            } else {
+                listOf("unexpected version")
+            }
+        }
+        val multiStepEngine = ConfigMigrationEngine(catalog, validator)
+        val v1 = "version: 1\n# config\n"
+
+        assertEquals(listOf("step-1-2", "step-2-3"), multiStepEngine.steps.map { it.id })
+        assertEquals(1, catalog.earliestVersion)
+        assertEquals(3, catalog.latestVersion)
+
+        val plan = multiStepEngine.plan(v1)
+        assertTrue(plan.required)
+        assertEquals(1, plan.currentVersion)
+        assertEquals(3, plan.targetVersion)
+        assertEquals(listOf("step-1-2", "step-2-3"), plan.steps.map { it.id })
+        assertEquals("acli.yaml.v1.bak", plan.backupRelativePath)
+        assertContains(plan.migratedContent, "version: 3")
+        assertContains(plan.migratedContent, "# migrated-1-2")
+        assertContains(plan.migratedContent, "# migrated-2-3")
+
+        val fromV2 = multiStepEngine.plan("version: 2\n# config\n")
+        assertEquals(listOf("step-2-3"), fromV2.steps.map { it.id })
+        assertEquals(2, fromV2.currentVersion)
+        assertEquals(3, fromV2.targetVersion)
+
+        val current = multiStepEngine.plan("version: 3\n# config\n")
+        assertFalse(current.required)
+        assertTrue(current.steps.isEmpty())
+    }
+
+    @Test
+    fun `rejects invalid migrated output and catalog misconfiguration`() {
+        val brokenStep = TextStep("broken-1-2", 1, 2) { content ->
+            content.replace("version: 1", "version: 2") + "\nbroken YAML line\n"
+        }
+        val brokenEngine = ConfigMigrationEngine(MigrationCatalog(listOf(brokenStep)))
+        val validV1 = "version: 1\nproject:\n  name: Demo\n  package: com.example.demo\n  applicationId: com.example.demo\n  language: kotlin\n  ui: compose\n"
+
+        val invalidOutput = assertFailsWith<MigrationValidationException> { brokenEngine.plan(validV1) }
+        assertContains(invalidOutput.message.orEmpty(), "produced an invalid acli.yaml")
+        assertContains(invalidOutput.message.orEmpty(), "No changes were made")
+
+        val noBumpStep = TextStep("nobump-1-2", 1, 2) { content -> content }
+        val noBumpEngine = ConfigMigrationEngine(MigrationCatalog(listOf(noBumpStep)))
+        val notReached = assertFailsWith<MigrationValidationException> { noBumpEngine.plan(validV1) }
+        assertContains(notReached.message.orEmpty(), "did not reach schema version 2")
+
+        assertFailsWith<IllegalArgumentException> {
+            MigrationCatalog(emptyList())
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MigrationCatalog(
+                listOf(
+                    TextStep("a", 1, 2) { it },
+                    TextStep("b", 3, 4) { it },
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MigrationCatalog(
+                listOf(
+                    TextStep("a", 1, 2) { it },
+                    TextStep("a", 2, 3) { it },
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MigrationCatalog(listOf(TextStep("bad", 1, 3) { it }))
+        }
+    }
+
+    @Test
+    fun `reads only top-level integer versions`() {
+        assertEquals(1, declaredSchemaVersion("version: 1\n"))
+        assertEquals(2, declaredSchemaVersion("version: 2 # trailing comment\n"))
+        assertEquals(null, declaredSchemaVersion("project:\n  version: 2\n"))
+        assertEquals(null, declaredSchemaVersion("version: \"2\"\n"))
+        assertEquals(null, declaredSchemaVersion("# version: 2\n"))
+    }
+
+    private class TextStep(
+        id: String,
+        from: Int,
+        to: Int,
+        private val transform: (String) -> String,
+    ) : ConfigMigrationStep {
+        override val info = ConfigMigrationStepInfo(
+            id = id,
+            fromVersion = from,
+            toVersion = to,
+            title = "Test step $from -> $to",
+            description = "Test migration step $from -> $to.",
+        )
+
+        override fun migrate(content: String): String = transform(content)
+    }
+}

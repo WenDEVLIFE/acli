@@ -67,7 +67,9 @@ class GenerateFeatureService(
             )
         }
         val packageName = resolvePackage(module, configuration, packageOverride)
-        val namespace = (module.namespace as? Fact.Detected)?.value ?: packageName
+        val namespace = (module.namespace as? Fact.Detected)?.value
+            ?: configuration?.project?.namespace
+            ?: packageName
         val modulePrefix = modulePrefix(module)
 
         val operations = when (ui) {

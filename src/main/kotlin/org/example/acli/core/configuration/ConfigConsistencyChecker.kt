@@ -25,7 +25,12 @@ class ConfigConsistencyChecker {
             ?: snapshot.modules.firstOrNull { it.namespace is Fact.Detected }
             ?: snapshot.modules.firstOrNull()
         if (primaryModule != null) {
-            compareFact("project.package", config.project.packageName, primaryModule.namespace, mismatches)
+            if (config.project.namespace != null) {
+                compareFact("project.namespace", config.project.namespace, primaryModule.namespace, mismatches)
+            } else {
+                // Schema version 1 files have no explicit namespace; package was the namespace proxy.
+                compareFact("project.package", config.project.packageName, primaryModule.namespace, mismatches)
+            }
             compareFact("project.applicationId", config.project.applicationId, primaryModule.applicationId, mismatches)
             compareFact("android.compileSdk", config.android?.compileSdk, primaryModule.androidSdk.compileSdk, mismatches)
             compareFact("android.minSdk", config.android?.minSdk, primaryModule.androidSdk.minSdk, mismatches)
