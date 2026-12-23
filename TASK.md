@@ -19,12 +19,12 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 3 — Project Creation (in progress; `acli create` + `acli init` implemented; post-create validation pending) |
-| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `create` (Kotlin/Java + Compose/XML templates), `init` (`acli.yaml` generation), and placeholder `doctor`; `validate`/`deps`/`generate` do not exist |
-| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 42 tests pass) |
-| Tests | **42 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (6), `CreateCommandTest` (5), `InitProjectServiceTest` (5), `InitCommandTest` (5); deterministic, temp directories, no network |
+| Phase | Phase 3 — Project Creation (complete; next: Phase 4 — Engineering Features) |
+| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `create` (with optional `--validate`), `init` (`acli.yaml` generation), and placeholder `doctor`; `validate`/`deps`/`generate` do not exist |
+| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 53 tests pass) |
+| Tests | **53 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3); deterministic, temp directories, no network |
 | Project inspection | **Implemented**: read-only `acli inspect [path]` reports project/module/plugin/wrapper/catalog/language/UI/manifest/SDK facts, declared dependencies with resolved coordinates where statically known, and basic diagnostics (errors/warnings with evidence and remediation) |
-| Project creation | **Implemented (partial)**: `acli create` generates deterministic Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) with conflict-safe writes and dry-run; `acli init [path]` derives `acli.yaml` from inspection facts with overrides and refuses existing config unless `--force`. CLI build-validation reporting pending (`ACLI-023`) |
+| Project creation | **Implemented**: `acli create` generates deterministic Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) with conflict-safe writes, dry-run, and optional `--validate` through the generated project's own Gradle wrapper with honest PASSED/FAILED/NOT RUN reporting; `acli init [path]` derives `acli.yaml` from inspection facts with overrides and refuses existing config unless `--force` |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
@@ -34,7 +34,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 ## Current Development Phase
 
-**Phase 3 — Project Creation (in progress). Phases 1–2 are complete.**
+**Phase 3 — Project Creation (complete). Phases 1–2 are complete. Next: Phase 4 — Engineering Features.**
 
 Phase 1 foundation (complete): Kotlin/JVM Gradle scaffold with Version Catalog, Gradle Wrapper `9.3.0`, JVM toolchain 21, Gradle `application` plugin, Clikt `5.2.1` + Mordant `3.1.1`, root `AcliCommand` (`--help`, `-h`, `--version`), engineering documentation baseline, logging/exit-code conventions, detection catalogue, and CI.
 
@@ -48,25 +48,17 @@ Phase 3 creation progress (`src/main/kotlin/org/example/acli/`):
 - `core/application/CreateProjectService.kt`: input validation, compatibility check, target conflict detection, dry-run, and delegation to the generator/writer.
 - `cli/CreateCommand.kt`: `acli create <directory> --name <name> --package <pkg> [--application-id <id>] --language <kotlin|java> --ui <compose|xml> [--dry-run]`; invalid input exits `2`, target conflict exits `1`.
 - `cli/InitCommand.kt` + `core/application/InitProjectService.kt`: `acli init [path]` derives `acli.yaml` (schema version 1) from detected project name/package/applicationId/language/UI/build/Android SDK facts, supports overrides (`--name`, `--package`, `--application-id`, `--language`, `--ui`), refuses an existing `acli.yaml` unless `--force`, rejects non-Android targets, and never modifies other project files.
+- Optional post-create validation: `core/common/BuildValidator.kt` contract, `engines/generator/WrapperBuildValidator.kt` (runs the generated project's own wrapper with `assembleDebug testDebugUnitTest --console=plain`, 600s timeout, Android SDK prerequisite check, PASSED/FAILED/NOT_RUN outcomes), `CreateProjectService` validation hook (`validate` flag, dry-run skips validation), and `acli create --validate` reporting.
 - `core/application/ProjectValidation.kt`: shared project-name/package/applicationId validation; `ProjectInspector` now detects `rootProject.name`; `ProjectFileWriter` supports validated single-file writes with explicit overwrite.
-- Tests: 42 total (`InitProjectServiceTest` 5, `InitCommandTest` 5 added; inspector project-name assertion).
-- Real-build verification: generated Kotlin+Compose, Kotlin+XML, and Java+XML projects each succeeded with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` (Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, compileSdk `36`, JDK 21, Android SDK `E:\Android`).
+- Tests: 53 total (`WrapperBuildValidatorTest` 3 added; create service/command validation tests added).
+- Real-build verification: generated Kotlin+Compose, Kotlin+XML, and Java+XML projects each succeeded with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` (Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, compileSdk `36`, JDK 21, Android SDK `E:\Android`). End-to-end `acli create ... --validate` through the installed distribution reported `Build validation: PASSED` (exit `0`).
 
-What is **not** present yet: CLI build-validation reporting after create (`ACLI-023`), `validate`/`deps`/`generate`, architecture Gradle modules, or a license.
+What is **not** present yet: `validate`/`deps`/`generate` commands, a parser/validator for `acli.yaml`, architecture Gradle modules, or a license.
 
-Phase 3 exit criteria are defined in [docs/roadmap.md](docs/roadmap.md). Remaining work: `ACLI-023` (post-create build validation reporting).
+All Phase 3 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met: generated projects are deterministic and verified with real builds where feasible; `acli init` writes configuration with conflict safety; templates and creation/init behavior are covered by automated tests; commands follow exit-code conventions. Phase 4 has no concrete tasks defined in this tracker yet.
 
 ## High Priority Tasks
 
-- [ ] **ACLI-023 — Add optional post-create build validation reporting to `acli create`**
-  - **Goal:** Validate generated projects through their own Gradle Wrapper where feasible, with honest reporting when validation cannot run.
-  - **Depends on:** ACLI-017 (`inspect` can verify generated facts) and ACLI-019–ACLI-021 (`create`, complete).
-  - **Scope hints:** Add an explicit opt-in validation flag/step (for example `--validate`), run the generated project's wrapper (`assembleDebug` and unit tests) with controlled working directory/arguments/timeouts and target project treated as untrusted input, and report success, failure, or "validation not run" (with the reason) rather than claiming success.
-  - **Acceptance criteria:**
-    - Default `acli create` remains fast and does not run Gradle; validation is explicit.
-    - When requested, validation uses the generated project's own wrapper, reports the exact commands/outcome, and exits with a documented non-zero code on failure.
-    - When validation cannot run (missing wrapper, network, Android SDK/JDK), the output says so plainly and does not claim the project builds.
-    - Automated tests cover the reporting contract using a fake/stubbed validation runner; real-build validation remains documented as environment-dependent.
 
 ## Medium Priority Tasks
 
@@ -247,6 +239,15 @@ None.
     - Tests: `InitProjectServiceTest` (5) covering detected facts + other files unchanged, Java/XML detection, conflict refusal + `--force` overwrite, non-Android/missing target no-write, overrides + validation errors; `InitCommandTest` (5) covering CLI creation, conflict/force, non-Android exit, overrides, help. Full suite on 2026-12-22: `gradlew.bat test --console=plain` -> 42 tests, 0 failures.
   - **Note:** Documentation task spec's proposed YAML schema used (no YAML library; rendered deterministically). No Gradle/source/resource files are modified; only `acli.yaml` is written. Nothing parses `acli.yaml` yet.
 
+- [x] **ACLI-023 — Add optional post-create build validation reporting to `acli create`**
+  - **Evidence:**
+    - Domain: `BuildValidationStatus` (`PASSED`, `FAILED`, `NOT_RUN`) and `BuildValidationResult` (command, exit code, reason) in `core/domain/ProjectCreation.kt`; `CreateProjectRequest.validate` flag and `CreateProjectResult.buildValidation`.
+    - Contract/implementation: `core/common/BuildValidator.kt`; `engines/generator/WrapperBuildValidator.kt` runs the generated project's own wrapper (`gradlew.bat` via `cmd /c` on Windows, `gradlew` otherwise) with `assembleDebug testDebugUnitTest --console=plain`, fixed working directory, 600s timeout, treats target as untrusted, and returns `NOT_RUN` with reasons for missing wrapper, missing Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT`/`local.properties sdk.dir`), or wrapper start failure. Output is streamed to the console; exit code `0` maps to `PASSED`, non-zero to `FAILED`, timeout/interruption to `FAILED` with null exit code.
+    - Service/CLI: validation only runs when `--validate` is passed and files were written (dry-run reports `NOT RUN`); default `acli create` does not run Gradle. `acli create --validate` prints `Build validation: PASSED|FAILED|NOT RUN`, command, exit code/reason; failure exits `1` (acli prints an error to stderr) while `NOT RUN` exits `0` and never claims the project builds.
+    - Tests: `WrapperBuildValidatorTest` (3) covering missing wrapper, missing Android SDK (Windows) and Unix wrapper naming/`local.properties` fallback; `CreateProjectServiceTest` (+4: default no validation, requested validation result, failure keeps files, dry-run skips) and `CreateCommandTest` (+4: no flag, PASSED output, FAILED exit `1`, NOT RUN exit `0`) using a fake `BuildValidator`. Full suite on 2026-12-22: `gradlew.bat test --console=plain` -> 53 tests, 0 failures.
+    - Real end-to-end verification (JDK 21, `ANDROID_HOME=E:\Android`): installed distribution `acli create <temp> --name "Demo Validated" --package com.example.validated --language kotlin --ui xml --validate` printed `Build validation: PASSED`, command `cmd /c ...\gradlew.bat assembleDebug testDebugUnitTest --console=plain`, `Exit code: 0`; process exit `0`.
+  - **Note:** Real build validation depends on Android SDK/JDK/network; automated suite covers the reporting contract with a stub runner. Validation output streams from Gradle directly.
+
 ## Blocked Tasks
 
 None.
@@ -258,7 +259,7 @@ Known dependencies between tasks:
 - ACLI-011 is complete with an observed successful workflow run.
 - ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 completed in parallel where they did not require the CLI runtime (all complete).
 - ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (all complete). Phase 2 is complete.
-- ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 depends on ACLI-017 and ACLI-019–ACLI-021 (complete) and remains pending.
+- ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
 
 ## Next Milestones
 
@@ -269,6 +270,7 @@ Known dependencies between tasks:
 5. **Read-only project inspection** — ACLI-015, ACLI-016, and ACLI-017 complete; `acli inspect` reports project facts from fixtures and the repository. (Reached.)
 6. **Phase 2 exit** — ACLI-018 complete; dependencies and diagnostics reported, representative fixtures verified. (Reached.)
 7. **First project creation** — ACLI-019–ACLI-021 complete; `acli create` generates realistic Android projects for supported combinations. (Reached; templates verified by real builds.)
-8. **Phase 3 exit** — ACLI-022 complete (`acli init` writes `acli.yaml` with conflict safety). Remaining: ACLI-023 post-create validation reporting.
+8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
+9. **Phase 4 — Engineering Features** — dependency/Version Catalog management, compatibility validation, project health diagnostics (tasks to be defined).
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.

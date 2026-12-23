@@ -82,12 +82,12 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli creat
 
 ### `acli create`
 
-- **Status:** **Implemented (`ACLI-019`–`ACLI-021`)** — generates deterministic Android projects; `acli init` and CLI build-validation reporting are pending (`ACLI-022`, `ACLI-023`).
-- **Syntax:** `acli create <directory> --name <name> --package <package> [--application-id <id>] --language <kotlin|java> --ui <compose|xml> [--dry-run]`
+- **Status:** **Implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`)** — generates deterministic Android projects; optional `--validate` runs build/test validation through the generated project's own wrapper.
+- **Syntax:** `acli create <directory> --name <name> --package <package> [--application-id <id>] --language <kotlin|java> --ui <compose|xml> [--dry-run] [--validate]`
 - **Supported combinations:** Kotlin + Compose, Kotlin + XML Views, Java + XML Views. Java + Compose is rejected with exit code `2` and a message pointing to the supported alternatives.
 - **Generated content:** Gradle Kotlin DSL build scripts, Gradle Version Catalog (`gradle/libs.versions.toml`), Gradle wrapper (jar, scripts, properties; Gradle `9.6.0`), `.gitignore`, `README`-free source layout with manifest/resources, `MainActivity`, unit test, and ProGuard rules file. Template versions: AGP `9.5.3`, Kotlin `2.5.0` (Compose compiler plugin for Compose; aligned KGP for Kotlin XML), compileSdk/targetSdk `36`, minSdk `24`.
 - **Safety:** refuses to write into a non-empty target directory (exit `1`) and changes nothing; all conflicts checked before writing; files written through temp files and moved into place; `--dry-run` prints the planned file list without creating the target.
-- **Output:** created file list (`Files (N): ...`) or dry-run plan; validation is not run by this command yet (`ACLI-023`).
+- **Post-create validation (`--validate`):** opt-in; the default command does not run Gradle. When requested (and not `--dry-run`), ACLI runs the generated project's own Gradle wrapper (`gradlew.bat` via `cmd /c` on Windows, `gradlew` elsewhere) with `assembleDebug testDebugUnitTest --console=plain`, in the generated project directory, with a 600-second timeout. Output reports `Build validation: PASSED`, `FAILED`, or `NOT RUN` with the exact command, exit code, and/or reason. Missing wrapper, missing Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT`/`local.properties sdk.dir`), or wrapper start failure produce `NOT RUN`; Gradle failure or timeout produces `FAILED` and command exit `1`; `NOT RUN` exits `0` and never claims the project builds. `--dry-run --validate` reports `NOT RUN` (nothing written).
 - **Purpose (continued scope):** Create a new native Android project from maintained templates.
 - **High-level inputs:** target directory; project name; package/application ID; language (`kotlin` or `java`); UI toolkit (`compose` or `xml`); template/option selections.
 - **High-level outputs:** a new project following Gradle Kotlin DSL and Version Catalog conventions (see [android-support.md](android-support.md)); a summary of created files; validation results where a build/test was attempted.
@@ -154,6 +154,7 @@ acli --version
 acli inspect
 acli inspect path/to/project
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose
+acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose --validate
 acli create my-app --name MyApp --package com.example.myapp --language java --ui xml --dry-run
 acli init
 acli init path/to/project --language kotlin --ui compose
