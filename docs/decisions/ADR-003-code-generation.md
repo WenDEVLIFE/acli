@@ -69,7 +69,7 @@ Scope notes:
 
 ### Follow-up actions (not started)
 
-1. Design the change-plan and safe-edit contracts before implementing generation (`ACLI-030`).
+1. Design the change-plan and safe-edit contracts before implementing generation (`ACLI-030`, complete).
 2. Add KotlinPoet `2.5.0` and Mustache compiler `0.9.14` to the Version Catalog when the generation engine is implemented (`ACLI-031`/`ACLI-032`), verifying resolved `kotlin-stdlib` alignment.
 3. Validate representative generated projects for Kotlin/Java and Compose/XML with real builds/tests where feasible (`ACLI-033`).
 4. Revisit this ADR if KotlinPoet/Mustache prove insufficient for a concrete generation need.

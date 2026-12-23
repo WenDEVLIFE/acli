@@ -19,10 +19,10 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 5 — Code Generation (in progress; `ACLI-029` complete; `ACLI-030`–`ACLI-033` pending) |
+| Phase | Phase 5 — Code Generation (in progress; `ACLI-029`, `ACLI-030` complete; `ACLI-031`–`ACLI-033` pending) |
 | Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), and `init` (`acli.yaml` generation); `generate` does not exist |
-| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 120 tests pass) |
-| Tests | **120 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (5), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6); deterministic, temp directories, no network |
+| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 129 tests pass) |
+| Tests | **129 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (5), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6), `GenerationPlanBuilderTest` (3), `GenerationPlanApplierTest` (6); deterministic, temp directories, no network |
 | Project inspection | **Implemented**: read-only `acli inspect [path]` reports project/module/plugin/wrapper/catalog/language/UI/manifest/SDK facts, declared dependencies with resolved coordinates where statically known, and basic diagnostics (errors/warnings with evidence and remediation) |
 | Project creation | **Implemented**: `acli create` generates deterministic Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) with conflict-safe writes, dry-run, and optional `--validate` through the generated project's own Gradle wrapper with honest PASSED/FAILED/NOT RUN reporting; `acli init [path]` derives `acli.yaml` from inspection facts with overrides and refuses existing config unless `--force` |
 | Configuration (`acli.yaml`) | **Implemented (loader/validator, `ACLI-024`)**: strict dependency-free subset parser + schema-v1 validation with field-path errors, missing/invalid distinction, and read-only consistency comparison against detected facts ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)); used read-only by `acli validate` |
@@ -30,6 +30,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | Dependency management (`acli deps`) | **Implemented**: read-only report (`ACLI-026`) lists Version Catalog entries and per-module dependencies with resolved coordinates where statically known; findings for `duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog`, `unresolved-dependency`, `duplicate-catalog-entry`, `invalid-catalog-entry` with evidence/remediation. Safe `add`/`remove`/`update` literal edits and `catalog add/update/remove` Version Catalog edits (`ACLI-027`) with plan/`--dry-run` preview, conflict/duplicate refusal, atomic replacement, optional wrapper validation, and rollback on failed validation |
 | Project diagnostics (`acli doctor`) | **Implemented (`ACLI-028`)**: read-only consolidated diagnostics merging inspection diagnostics, `acli.yaml` config-invalid/mismatch findings, compatibility rules, and dependency findings into severity-prioritized output with evidence/remediation; exit `3` for blocking findings, `1` for missing/non-Android targets |
 | Code generation dependencies | **Approved, not yet added (`ACLI-029`)**: [ADR-003](docs/decisions/ADR-003-code-generation.md) Accepted 2026-12-23 for KotlinPoet `2.5.0` (`com.squareup:kotlinpoet:2.5.0`) and Mustache compiler `0.9.14` (`com.github.spullara.mustache.java:compiler:0.9.14`), both Apache-2.0; configuration parsing remains dependency-free per ADR-004 |
+| Generation change-plan boundary | **Implemented (`ACLI-030`)**: `GenerationChangePlan` (create/update/delete + preview), `GenerationPlanBuilder` (anchor-based text edits, conflict refusal for existing/missing/ambiguous/unreadable targets), `GenerationPlanApplier` (preflight checks, atomic writes, rollback/restore); no `generate` CLI command yet |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
@@ -44,7 +45,8 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 Phase 5 progress:
 
 - [ADR-003](docs/decisions/ADR-003-code-generation.md) accepted (2026-12-23) for KotlinPoet `2.5.0` (`com.squareup:kotlinpoet:2.5.0`) and Mustache compiler `0.9.14` (`com.github.spullara.mustache.java:compiler:0.9.14`), both Apache-2.0, verified on Maven Central; configuration input parsing remains dependency-free per [ADR-004](docs/decisions/ADR-004-configuration-parsing.md). No build/source changes were made.
-- Remaining Phase 5 work: `ACLI-030` (generation change-plan/safe-edit boundary), `ACLI-031` (`acli generate` core templates), `ACLI-032` (integration templates), `ACLI-033` (validation matrix/docs). Phase 6 tasks (`ACLI-034`–`ACLI-037`) remain planned.
+- `core/domain/GenerationChanges.kt` + `engines/generator/GenerationPlanBuilder.kt` + `core/common/GenerationPlanApplier.kt`: deterministic generation change plans (create/update/delete + preview), anchor-based text edit operations with conflict refusal (existing targets, missing files, missing/ambiguous anchors, unreadable UTF-8, path escapes, duplicate paths), and safe apply/restore with preflight checks, atomic writes, and rollback on failure.
+- Remaining Phase 5 work: `ACLI-031` (`acli generate` core templates), `ACLI-032` (integration templates), `ACLI-033` (validation matrix/docs). Phase 6 tasks (`ACLI-034`–`ACLI-037`) remain planned.
 
 Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 
@@ -86,15 +88,6 @@ All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Remaini
 All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
 
 ## Phase 5 — Code Generation Tasks
-
-- [ ] **ACLI-030 — Define generation change-plan and safe source-edit boundary**
-  - **Goal:** Model generation requests and produce previewable, conflict-safe file edits for existing projects.
-  - **Depends on:** ACLI-019 (change-plan/safe-write model), ACLI-027 (safe modification workflow), ACLI-029 (generation tech decision).
-  - **Scope hints:** Extend the change-plan model for creates, targeted edits, and deletes; never write before planning; preserve unrelated user code/comments; provide backup/rollback or staging on failure; no AGP on ACLI runtime.
-  - **Acceptance criteria:**
-    - Generation requests produce deterministic change plans covering planned creates/updates/deletes with preview output.
-    - Conflicts (existing files, ambiguous anchors, malformed target files) stop or require explicit decisions rather than overwriting silently.
-    - Safe apply supports recovery/rollback on failure; automated tests cover create/update/delete plans, conflict refusal, preview, and rollback using temporary fixtures.
 
 - [ ] **ACLI-031 — Implement `acli generate` with core feature and source templates**
   - **Goal:** Generate common Android building blocks into an existing project, adapting to its detected language, UI toolkit, package, and conventions.
@@ -398,6 +391,14 @@ None.
     - No build, source, or configuration files were changed (`build.gradle.kts`, `gradle/libs.versions.toml`, `src/` untouched); no dependencies added.
   - **Note:** Follow-up for `ACLI-031`/`ACLI-032`: add approved libraries through the Version Catalog with build/test verification and check resolved `kotlin-stdlib` alignment.
 
+- [x] **ACLI-030 — Define generation change-plan and safe source-edit boundary**
+  - **Evidence:**
+    - `core/domain/GenerationChanges.kt`: `GenerationChange` (`GenerationCreate`, `GenerationUpdate`, `GenerationDelete`), `GenerationChangePlan` with deterministic `preview()` lines (`create`/`update`/`delete <path>: <description>`), `GenerationConflictException`.
+    - `engines/generator/GenerationPlanBuilder.kt`: declarative `GenerationOperation` (`CreateFile`, `ReplaceText`, `InsertBefore`, `InsertAfter`, `DeleteFile`) and `GenerationPlanBuilder` producing deterministic plans; refuses existing create targets, missing files, non-regular targets, unreadable UTF-8 files, empty/missing/ambiguous anchors, identical replacements, empty inserted text, duplicate paths, and path escapes.
+    - `core/common/GenerationPlanApplier.kt`: preflight conflict checks for all changes before writing (existing create target, missing/changed update/delete target), atomic writes via `AtomicFileWriter`, delete support, rollback of applied changes on write failure, and `restore` for post-validation rollback with post-state verification.
+    - Tests: `GenerationPlanBuilderTest` (3: deterministic create/update/insert/delete plan + preview, conflict categories, unreadable/non-file targets), `GenerationPlanApplierTest` (6: apply/restore, preflight conflicts untouched, missing files, rollback on write failure, rollback of delete on failure, restore refusal after external change). Full suite on 2026-12-23: `gradlew.bat test --console=plain` -> 129 tests, 0 failures.
+  - **Note:** No CLI command uses this boundary yet; `ACLI-031` will build `acli generate` on top of it. No AGP on ACLI runtime.
+
 ## Blocked Tasks
 
 None.
@@ -411,7 +412,7 @@ Known dependencies between tasks:
 - ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (all complete). Phase 2 is complete.
 - ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
 - Phase 4 tasks: ACLI-024–ACLI-028 are complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). Phase 4 is complete.
-- Phase 5 tasks: ACLI-029 is complete (ADR-003 accepted for KotlinPoet/Mustache; no dependencies added). Pending: ACLI-030 depends on ACLI-019, ACLI-027, and ACLI-029 (all complete); ACLI-031 depends on ACLI-024, ACLI-029, and ACLI-030; ACLI-032 depends on ACLI-031, ACLI-025, and ACLI-027; ACLI-033 depends on ACLI-031 and ACLI-032.
+- Phase 5 tasks: ACLI-029 (ADR-003 accepted) and ACLI-030 (generation change-plan/safe-edit boundary) are complete. Pending: ACLI-031 depends on ACLI-024, ACLI-029, and ACLI-030 (all complete); ACLI-032 depends on ACLI-031, ACLI-025, and ACLI-027; ACLI-033 depends on ACLI-031 and ACLI-032.
 - Phase 6 tasks are pending: ACLI-034 depends on ACLI-024, ACLI-027, and ACLI-030; ACLI-035 depends on ACLI-028, ACLI-025, and ACLI-026; ACLI-036 depends on ACLI-025, ACLI-026, and ACLI-028; ACLI-037 depends on ACLI-024–ACLI-036 for release readiness (licensing/process work may start earlier).
 
 ## Next Milestones
@@ -425,7 +426,7 @@ Known dependencies between tasks:
 7. **First project creation** — ACLI-019–ACLI-021 complete; `acli create` generates realistic Android projects for supported combinations. (Reached; templates verified by real builds.)
 8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
 9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
-10. **Phase 5 — Code Generation** — in progress: ACLI-029 complete (ADR-003 accepted for KotlinPoet/Mustache); remaining ACLI-030–ACLI-033 (generation edit boundary, `acli generate`, integrations, validation matrix).
+10. **Phase 5 — Code Generation** — in progress: ACLI-029 and ACLI-030 complete (ADR-003 accepted; generation change-plan/safe-edit boundary); remaining ACLI-031–ACLI-033 (`acli generate`, integrations, validation matrix).
 11. **Phase 6 — Advanced Engineering** — ACLI-034–ACLI-037 complete: migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with license/distribution.
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.
