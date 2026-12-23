@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted — 2026-12-23.** `acli.yaml` schema version 1 is loaded and validated by a dependency-free strict subset parser in `src/main/kotlin/org/example/acli/core/configuration/` (`ACLI-024`). No YAML library is added to the build. [ADR-003](ADR-003-code-generation.md) remains **Proposed**; this decision does not approve its generation dependencies.
+**Accepted — 2026-12-23.** `acli.yaml` schema version 1 is loaded and validated by a dependency-free strict subset parser in `src/main/kotlin/org/example/acli/core/configuration/` (`ACLI-024`). No YAML library is added to the build. [ADR-003](ADR-003-code-generation.md) was still **Proposed** when this decision was made; it was later accepted (2026-12-23) for KotlinPoet/Mustache only, not for YAML parsing.
 
 ## Context
 
@@ -12,7 +12,7 @@ Requirements for parsing:
 
 - Malformed YAML, duplicate keys, unknown fields, unsupported schema versions, invalid enums, invalid identifiers, and invalid version/API-level syntax must produce field-path errors and must never modify the file.
 - Parsing must be deterministic and free of secret exposure.
-- The project has not approved a YAML/kotlinx.serialization dependency; [ADR-003](ADR-003-code-generation.md) (which proposes YAML + kotlinx.serialization for generation) is still Proposed and no dependency may be added speculatively.
+- The project has not approved a YAML/kotlinx.serialization dependency; [ADR-003](ADR-003-code-generation.md) (which originally proposed YAML + kotlinx.serialization for generation) was still Proposed at the time and no dependency may be added speculatively.
 
 ## Decision
 

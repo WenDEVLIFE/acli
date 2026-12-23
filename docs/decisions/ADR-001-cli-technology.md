@@ -21,7 +21,7 @@ Use **Kotlin/JVM with Clikt 5.2.1 for command-line parsing and Mordant 3.1.1 for
 - **Mordant** provides terminal rendering (styled text, colors, tables) and terminal capability handling. A single terminal/output abstraction wraps it so command logic does not depend on styling details and can be tested with plain output.
 - **Kotlin/JVM** remains the implementation platform; no other CLI framework, DI container, logging framework, or coroutines dependency is approved by this decision.
 
-This decision covers the CLI presentation layer only. It does not choose the configuration, serialization, or code-generation libraries ([ADR-003](ADR-003-code-generation.md), still Proposed). Approval does not add dependencies by itself: they are added in `ACLI-003` and versioned through the Version Catalog once available (`ACLI-010`).
+This decision covers the CLI presentation layer only. It does not choose the configuration, serialization, or code-generation libraries ([ADR-003](ADR-003-code-generation.md), Accepted 2026-12-23 for KotlinPoet/Mustache; configuration parsing per [ADR-004](ADR-004-configuration-parsing.md)). Approval does not add dependencies by itself: they are added in `ACLI-003` and versioned through the Version Catalog once available (`ACLI-010`).
 
 ### Approved CLI dependency list
 

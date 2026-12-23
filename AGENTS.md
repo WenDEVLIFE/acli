@@ -20,11 +20,11 @@ Read [TASK.md](TASK.md) for current work items and [docs/project.md](docs/projec
 | Build | Gradle Kotlin DSL, Gradle Wrapper `9.3.0`, Version Catalog (`gradle/libs.versions.toml`) | — |
 | CLI framework | Clikt `5.2.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | Feature subcommands — **Planned** |
 | Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | Logging/output layer conventions (`ACLI-009`) — **Agreed**, not yet enforced |
-| Serialization / config | None | kotlinx.serialization, a YAML library (not yet chosen) — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
-| Code generation | None | KotlinPoet, Mustache — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
+| Serialization / config | Dependency-free `acli.yaml` loader ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)) | — |
+| Code generation | None | KotlinPoet `2.5.0`, Mustache compiler `0.9.14` — **Planned** (approved by [ADR-003](docs/decisions/ADR-003-code-generation.md), not yet added) |
 | Testing | `kotlin-test` and JUnit Platform configured; 120 tests (CLI, inspection, generator, create/init services, validation, configuration, compatibility, dependency report/edit, doctor diagnostics) | Additional JUnit 5 / Kotlin Test suites — **Planned** |
 
-Proposed library choices (kotlinx.serialization, a YAML library, KotlinPoet, Mustache) come from ADRs that are not yet formally adopted (ADR-003); they are not approved dependencies. Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)). Planned items are accepted direction. Neither status is permission to add dependencies on sight. See [docs/development/build-system.md](docs/development/build-system.md) and the architecture decision records starting with [ADR-001](docs/decisions/ADR-001-cli-technology.md).
+KotlinPoet `2.5.0` and Mustache compiler `0.9.14` are approved by [ADR-003](docs/decisions/ADR-003-code-generation.md) (Accepted 2026-12-23) but not yet added to the build; add them through the Version Catalog when generation code needs them (`ACLI-031`/`ACLI-032`). kotlinx.serialization and a YAML library are not adopted (configuration parsing uses [ADR-004](docs/decisions/ADR-004-configuration-parsing.md)). Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)). Planned items are accepted direction. Neither status is permission to add dependencies on sight. See [docs/development/build-system.md](docs/development/build-system.md) and the architecture decision records starting with [ADR-001](docs/decisions/ADR-001-cli-technology.md).
 
 ## Architectural boundaries
 
@@ -93,7 +93,7 @@ See [docs/development/testing.md](docs/development/testing.md).
 ## Dependency management rules
 
 - **Avoid unnecessary dependencies.** Prefer Kotlin/JVM standard library and existing project facilities before adding a library.
-- Adding a runtime or test dependency requires a concrete need, justification, and approval through the relevant task. Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md), `ACLI-014` / `ACLI-003`). Proposed library choices (kotlinx.serialization, a YAML library, KotlinPoet, Mustache) come from [ADR-003](docs/decisions/ADR-003-code-generation.md), which is not yet accepted; they are not approved dependencies.
+- Adding a runtime or test dependency requires a concrete need, justification, and approval through the relevant task. Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md), `ACLI-014` / `ACLI-003`). KotlinPoet `2.5.0` and Mustache compiler `0.9.14` are approved by [ADR-003](docs/decisions/ADR-003-code-generation.md) (Accepted 2026-12-23) but not yet added; add them through the Version Catalog when generation code needs them. kotlinx.serialization and a YAML library are not adopted (configuration parsing uses [ADR-004](docs/decisions/ADR-004-configuration-parsing.md)).
 - Dependencies and plugin versions belong in `gradle/libs.versions.toml` (`ACLI-010`). Do not pin versions inline in build scripts.
 - Keep dependency roles separated: CLI runtime dependencies must never include the Android Gradle Plugin. Template content and generated-project dependencies are a separate concern from ACLI's own classpath.
 - Prefer stable releases; avoid dynamic versions (`+`, `latest.release`), snapshots, and unmaintained libraries. Check license compatibility before adding a dependency; record notable choices in an ADR or the build documentation.

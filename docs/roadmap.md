@@ -152,7 +152,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 - Feature and source generation (`acli generate`) for Kotlin and Java projects, Jetpack Compose and XML Views.
 - Architecture templates and integration-aware generation for common Android building blocks, aligned with the proposed integrations in [docs/architecture.md](architecture.md).
-- Structured Kotlin generation with KotlinPoet where appropriate and template-driven generation with Mustache for other files (proposed; see [ADR-003](decisions/ADR-003-code-generation.md)).
+- Structured Kotlin generation with KotlinPoet where appropriate and template-driven generation with Mustache for other files (approved by [ADR-003](decisions/ADR-003-code-generation.md), Accepted; dependencies not yet added).
 - Safe modification of existing files: targeted edits, conflict detection, preview, no silent overwrites.
 - Validation of generated code and modified projects through actual builds/tests where feasible.
 

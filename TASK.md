@@ -11,7 +11,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 - A task may be checked `[x]` **only when its acceptance criteria are met and evidence is recorded** (files, commands run, observed results). Partial work stays `[ ]` with a note in "In Progress".
 - IDs are permanent and unique (`ACLI-001`, `ACLI-002`, ...). Do not renumber completed tasks.
 - Completed tasks are preserved as history; do not delete them.
-- Clikt and Mordant are approved by [ADR-001](docs/decisions/ADR-001-cli-technology.md) (ACLI-014, Accepted) and implemented in the build (`ACLI-003`). Remaining proposed libraries (kotlinx.serialization, YAML, KotlinPoet, Mustache, per [ADR-003](docs/decisions/ADR-003-code-generation.md), still Proposed) remain unapproved until their decision is accepted and a task adds them with justification.
+- Clikt and Mordant are approved by [ADR-001](docs/decisions/ADR-001-cli-technology.md) (ACLI-014, Accepted) and implemented in the build (`ACLI-003`). KotlinPoet `2.5.0` and Mustache compiler `0.9.14` are approved by [ADR-003](docs/decisions/ADR-003-code-generation.md) (Accepted 2026-12-23) but not yet added; add them through the Version Catalog when generation code needs them. kotlinx.serialization and a YAML library are not adopted (configuration parsing uses [ADR-004](docs/decisions/ADR-004-configuration-parsing.md)).
 
 ## Project Status
 
@@ -19,7 +19,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 4 — Engineering Features (complete; next: Phase 5 — Code Generation) |
+| Phase | Phase 5 — Code Generation (in progress; `ACLI-029` complete; `ACLI-030`–`ACLI-033` pending) |
 | Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), and `init` (`acli.yaml` generation); `generate` does not exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 120 tests pass) |
 | Tests | **120 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (5), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6); deterministic, temp directories, no network |
@@ -29,6 +29,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | Compatibility validation | **Implemented (`ACLI-025`)**: `acli validate [path]` evaluates declarative rule set `acli-compatibility-rules/1` (AGP/Gradle/JDK/Kotlin/SDK ordering) with evidence/remediation, unknown/uncovered INFO findings, `acli.yaml` `config-invalid`/`config-mismatch` findings, and blocking exit code `3` ([compatibility-rules.md](docs/specifications/compatibility-rules.md)) |
 | Dependency management (`acli deps`) | **Implemented**: read-only report (`ACLI-026`) lists Version Catalog entries and per-module dependencies with resolved coordinates where statically known; findings for `duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog`, `unresolved-dependency`, `duplicate-catalog-entry`, `invalid-catalog-entry` with evidence/remediation. Safe `add`/`remove`/`update` literal edits and `catalog add/update/remove` Version Catalog edits (`ACLI-027`) with plan/`--dry-run` preview, conflict/duplicate refusal, atomic replacement, optional wrapper validation, and rollback on failed validation |
 | Project diagnostics (`acli doctor`) | **Implemented (`ACLI-028`)**: read-only consolidated diagnostics merging inspection diagnostics, `acli.yaml` config-invalid/mismatch findings, compatibility rules, and dependency findings into severity-prioritized output with evidence/remediation; exit `3` for blocking findings, `1` for missing/non-Android targets |
+| Code generation dependencies | **Approved, not yet added (`ACLI-029`)**: [ADR-003](docs/decisions/ADR-003-code-generation.md) Accepted 2026-12-23 for KotlinPoet `2.5.0` (`com.squareup:kotlinpoet:2.5.0`) and Mustache compiler `0.9.14` (`com.github.spullara.mustache.java:compiler:0.9.14`), both Apache-2.0; configuration parsing remains dependency-free per ADR-004 |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
@@ -38,7 +39,12 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 ## Current Development Phase
 
-**Phase 4 — Engineering Features (complete). Phases 1–3 are complete. Next: Phase 5 — Code Generation.**
+**Phase 5 — Code Generation (in progress). Phases 1–4 are complete.**
+
+Phase 5 progress:
+
+- [ADR-003](docs/decisions/ADR-003-code-generation.md) accepted (2026-12-23) for KotlinPoet `2.5.0` (`com.squareup:kotlinpoet:2.5.0`) and Mustache compiler `0.9.14` (`com.github.spullara.mustache.java:compiler:0.9.14`), both Apache-2.0, verified on Maven Central; configuration input parsing remains dependency-free per [ADR-004](docs/decisions/ADR-004-configuration-parsing.md). No build/source changes were made.
+- Remaining Phase 5 work: `ACLI-030` (generation change-plan/safe-edit boundary), `ACLI-031` (`acli generate` core templates), `ACLI-032` (integration templates), `ACLI-033` (validation matrix/docs). Phase 6 tasks (`ACLI-034`–`ACLI-037`) remain planned.
 
 Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 
@@ -80,15 +86,6 @@ All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Remaini
 All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
 
 ## Phase 5 — Code Generation Tasks
-
-- [ ] **ACLI-029 — Review and accept the code-generation technology decision (ADR-003)**
-  - **Goal:** Resolve the Proposed status of [ADR-003](docs/decisions/ADR-003-code-generation.md) before adding generation dependencies.
-  - **Depends on:** Nothing; decision task.
-  - **Scope hints:** Evaluate KotlinPoet, Mustache, and any alternatives against the planned `generate` scope; record approved dependencies with exact coordinates/versions and excluded options, or record a rejection/alternative. No dependencies are added by this task.
-  - **Acceptance criteria:**
-    - ADR-003 is Accepted, superseded, or explicitly rejected with the alternative recorded.
-    - Approved dependency list (if any) and usage boundaries are recorded; build-system and README docs reflect the decision.
-    - No build, source, or configuration files are changed.
 
 - [ ] **ACLI-030 — Define generation change-plan and safe source-edit boundary**
   - **Goal:** Model generation requests and produce previewable, conflict-safe file edits for existing projects.
@@ -394,6 +391,13 @@ None.
     - Tests: `DoctorServiceTest` (5: clean project, warning-only missing manifest, blocking compatibility error, consolidated inspection/config/dependency findings ordered by severity, non-Android/missing targets), `DoctorCommandTest` (6: clean exit `0`, warning exit `0`, blocking exit `3`, non-Android exit `1`, missing exit `1`, help). Full suite on 2026-12-23: `gradlew.bat test --console=plain` -> 120 tests, 0 failures.
   - **Note:** No files are modified; diagnostics cover declared project facts only.
 
+- [x] **ACLI-029 — Review and accept the code-generation technology decision (ADR-003)**
+  - **Evidence:**
+    - [ADR-003](docs/decisions/ADR-003-code-generation.md) updated to **Accepted — 2026-12-23**, amended by [ADR-004](docs/decisions/ADR-004-configuration-parsing.md): approved generation dependencies are `com.squareup:kotlinpoet:2.5.0` (Apache-2.0; POM declares `kotlin-stdlib` `2.5.0` runtime — verify resolution when added) and `com.github.spullara.mustache.java:compiler:0.9.14` (Apache-2.0; no runtime dependencies), both verified on Maven Central on 2026-12-23. Configuration input parsing is superseded by ADR-004; kotlinx.serialization and a YAML library are not approved.
+    - Docs updated: `README.md` technology stack/documentation table, `docs/project.md` technology table, `docs/development/build-system.md` dependency declaration, `AGENTS.md` technology/dependency rules, `docs/decisions/ADR-001-cli-technology.md`, `docs/decisions/ADR-004-configuration-parsing.md`, `docs/specifications/cli-commands.md`, `docs/roadmap.md`, `TASK.md`.
+    - No build, source, or configuration files were changed (`build.gradle.kts`, `gradle/libs.versions.toml`, `src/` untouched); no dependencies added.
+  - **Note:** Follow-up for `ACLI-031`/`ACLI-032`: add approved libraries through the Version Catalog with build/test verification and check resolved `kotlin-stdlib` alignment.
+
 ## Blocked Tasks
 
 None.
@@ -407,7 +411,7 @@ Known dependencies between tasks:
 - ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (all complete). Phase 2 is complete.
 - ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
 - Phase 4 tasks: ACLI-024–ACLI-028 are complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). Phase 4 is complete.
-- Phase 5 tasks are pending: ACLI-029 is a decision task (no dependencies); ACLI-030 depends on ACLI-019, ACLI-027, and ACLI-029; ACLI-031 depends on ACLI-024, ACLI-029, and ACLI-030; ACLI-032 depends on ACLI-031, ACLI-025, and ACLI-027; ACLI-033 depends on ACLI-031 and ACLI-032.
+- Phase 5 tasks: ACLI-029 is complete (ADR-003 accepted for KotlinPoet/Mustache; no dependencies added). Pending: ACLI-030 depends on ACLI-019, ACLI-027, and ACLI-029 (all complete); ACLI-031 depends on ACLI-024, ACLI-029, and ACLI-030; ACLI-032 depends on ACLI-031, ACLI-025, and ACLI-027; ACLI-033 depends on ACLI-031 and ACLI-032.
 - Phase 6 tasks are pending: ACLI-034 depends on ACLI-024, ACLI-027, and ACLI-030; ACLI-035 depends on ACLI-028, ACLI-025, and ACLI-026; ACLI-036 depends on ACLI-025, ACLI-026, and ACLI-028; ACLI-037 depends on ACLI-024–ACLI-036 for release readiness (licensing/process work may start earlier).
 
 ## Next Milestones
@@ -421,7 +425,7 @@ Known dependencies between tasks:
 7. **First project creation** — ACLI-019–ACLI-021 complete; `acli create` generates realistic Android projects for supported combinations. (Reached; templates verified by real builds.)
 8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
 9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
-10. **Phase 5 — Code Generation** — ACLI-029–ACLI-033 complete: code-generation technology decision, safe generation change plans, `acli generate` core templates, integration templates, and validation matrix/docs.
+10. **Phase 5 — Code Generation** — in progress: ACLI-029 complete (ADR-003 accepted for KotlinPoet/Mustache); remaining ACLI-030–ACLI-033 (generation edit boundary, `acli generate`, integrations, validation matrix).
 11. **Phase 6 — Advanced Engineering** — ACLI-034–ACLI-037 complete: migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with license/distribution.
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.

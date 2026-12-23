@@ -145,7 +145,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 - **Purpose:** Generate features and source code into an existing managed project.
 - **High-level inputs:** project path, feature or integration kind (for example UI screen/component, or integration-specific features), name/package, options; generation adapts to the project's language and UI toolkit.
 - **High-level outputs:** new and modified source, resource, and build files following project conventions; a summary of planned/applied changes; validation results where feasible.
-- **Safety:** change plan first; conflict detection for existing files; targeted edits; preview; validation through builds/tests where feasible; never silently overwrites. Kotlin source is proposed to use KotlinPoet and other artifacts Mustache (ADR-003, Proposed).
+- **Safety:** change plan first; conflict detection for existing files; targeted edits; preview; validation through builds/tests where feasible; never silently overwrites. Kotlin source is planned to use KotlinPoet and other artifacts Mustache (ADR-003, Accepted; dependencies not yet added).
 
 ### `acli doctor`
 

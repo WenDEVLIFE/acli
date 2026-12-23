@@ -104,10 +104,8 @@ Status labels: **Implemented** (present and verified), **Planned** (future direc
 | Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (120 tests across CLI, inspection, generation, initialization, configuration, compatibility, dependency reporting/editing, diagnostics, validation reporting) | **Implemented** |
 | Clikt | Command-line parsing and subcommands ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | Mordant | Terminal output and styling ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
-| kotlinx.serialization | Serialization for project configuration ([ADR-003](decisions/ADR-003-code-generation.md), Proposed) | **Proposed** |
-| YAML | Project configuration format ([ADR-003](decisions/ADR-003-code-generation.md), Proposed) | **Proposed** |
-| KotlinPoet | Structured Kotlin source generation ([ADR-003](decisions/ADR-003-code-generation.md), Proposed) | **Proposed** |
-| Mustache | Template-driven generation ([ADR-003](decisions/ADR-003-code-generation.md), Proposed) | **Proposed** |
+| KotlinPoet `2.5.0` | Structured Kotlin source generation ([ADR-003](decisions/ADR-003-code-generation.md), Accepted) | **Planned** — approved, not yet added |
+| Mustache compiler `0.9.14` | Template-driven generation ([ADR-003](decisions/ADR-003-code-generation.md), Accepted) | **Planned** — approved, not yet added |
 | JUnit 5 / Kotlin Test | Automated test suites | **Planned** |
 
 ### Managed Android projects (future)

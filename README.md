@@ -46,10 +46,9 @@ All capabilities below are **Planned** unless marked otherwise. `acli inspect` (
 | Build | Gradle Kotlin DSL with Gradle Wrapper `9.3.0` | **Implemented** |
 | CLI framework | Clikt `5.2.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Implemented** |
 | Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Implemented** |
-| Serialization | kotlinx.serialization ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
-| Configuration format | YAML ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
-| Kotlin code generation | KotlinPoet ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
-| Template-driven generation | Mustache ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
+| Configuration parsing | Dependency-free strict YAML-subset loader ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)) | **Implemented** (`ACLI-024`) |
+| Kotlin code generation | KotlinPoet `2.5.0` ([ADR-003](docs/decisions/ADR-003-code-generation.md), Accepted) | **Planned** — approved for later addition (`ACLI-031`) |
+| Template-driven generation | Mustache compiler `0.9.14` ([ADR-003](docs/decisions/ADR-003-code-generation.md), Accepted) | **Planned** — approved for later addition (`ACLI-031`/`ACLI-032`) |
 | Testing | JUnit 5 / Kotlin Test (`kotlin-test` from the Version Catalog; 120 automated tests across CLI, inspection, generation, initialization, configuration, validation, compatibility, dependency reporting/editing, and diagnostics) | **Implemented** |
 
 ## Current project status
@@ -144,7 +143,7 @@ In short: keep changes focused, add tests for behavior, run the wrapper build be
 | [docs/development/build-system.md](docs/development/build-system.md) | Gradle, wrapper, dependency, and module conventions |
 | [docs/decisions/ADR-001-cli-technology.md](docs/decisions/ADR-001-cli-technology.md) | Accepted CLI technology: Kotlin/JVM + Clikt `5.2.1` + Mordant `3.1.1` |
 | [docs/decisions/ADR-002-project-architecture.md](docs/decisions/ADR-002-project-architecture.md) | Proposed project architecture and dependency direction |
-| [docs/decisions/ADR-003-code-generation.md](docs/decisions/ADR-003-code-generation.md) | Proposed code and template generation approach |
+| [docs/decisions/ADR-003-code-generation.md](docs/decisions/ADR-003-code-generation.md) | Accepted code generation decision: KotlinPoet `2.5.0` + Mustache compiler `0.9.14` (config parsing per ADR-004) |
 | [docs/decisions/ADR-004-configuration-parsing.md](docs/decisions/ADR-004-configuration-parsing.md) | Accepted configuration parsing approach for `acli.yaml` (dependency-free strict subset parser) |
 | [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md) | Proposed CLI command surface and behavior |
 | [docs/specifications/project-configuration.md](docs/specifications/project-configuration.md) | Proposed `acli.yaml` project configuration |
