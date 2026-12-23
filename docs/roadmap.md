@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–5 are complete (Phase 5: ADR-003 accepted, generation change-plan boundary, `acli generate screen`, `acli generate integration`, and the generated-project validation matrix/documentation). Phase 6 is in progress: the versioned `acli.yaml` migration engine (`ACLI-034`) is implemented; advanced diagnostics, CI/automation contract, and release engineering remain.
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–5 are complete (Phase 5: ADR-003 accepted, generation change-plan boundary, `acli generate screen`, `acli generate integration`, and the generated-project validation matrix/documentation). Phase 6 is in progress: the versioned `acli.yaml` migration engine (`ACLI-034`) and read-only multi-module diagnostics (`ACLI-035`) are implemented; the CI/automation contract and release engineering remain.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -13,7 +13,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 3 | Project Creation (complete; `acli create` with optional `--validate`, `acli init`) | **Implemented** |
 | Phase 4 | Engineering Features (complete; `acli.yaml` loader, `acli validate`, `acli deps` report + safe edits, `acli doctor`) | **Implemented** |
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
-| Phase 6 | Advanced Engineering (in progress; versioned `acli.yaml` migration engine implemented) | **In progress** |
+| Phase 6 | Advanced Engineering (in progress; versioned `acli.yaml` migration engine and multi-module diagnostics implemented) | **In progress** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -152,7 +152,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Deterministic generation change plans (create/update/delete + preview), anchor-based text edits with conflict refusal (including sequential multi-edit composition per file), and safe apply/restore with preflight checks, atomic writes, and rollback (`ACLI-030`).
 - `acli generate screen <Name>` for Kotlin Compose screens and Kotlin/Java XML layout + Activity + manifest registration, with `--dry-run`, conflict refusal, optional wrapper validation/rollback, and real-build verification of generated features (`ACLI-031`).
 - `acli generate integration <name>` for Room, DataStore, Retrofit, Ktor, Hilt, and Koin (Kotlin projects), adding Version Catalog entries, app module plugins/dependencies, deterministic sources, and Hilt manifest registration through the same safe plan, with conflict refusal, shared KSP reuse, `--dry-run`, optional wrapper validation/rollback, and real-build verification of all six integrations (`ACLI-032`).
-- Full generation matrix tests (`GenerationMatrixTest`), real-build validation results for 3 screen and 12 integration combinations, and the catalogue/limitations documentation in [generation-matrix.md](specifications/generation-matrix.md) (`ACLI-033`); 165 automated tests at Phase 5 exit (182 current).
+- Full generation matrix tests (`GenerationMatrixTest`), real-build validation results for 3 screen and 12 integration combinations, and the catalogue/limitations documentation in [generation-matrix.md](specifications/generation-matrix.md) (`ACLI-033`); 165 automated tests at Phase 5 exit (189 current).
 
 **Remaining:** none for Phase 5.
 
@@ -177,16 +177,17 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 6 — Advanced Engineering
 
-**Status: In progress** — the versioned `acli.yaml` migration engine and `acli migrate` command (`ACLI-034`) are implemented; advanced multi-module diagnostics (`ACLI-035`), the CI/automation contract (`ACLI-036`), and release/licensing engineering (`ACLI-037`) remain planned.
+**Status: In progress** — the versioned `acli.yaml` migration engine and `acli migrate` command (`ACLI-034`) and read-only multi-module diagnostics (`ACLI-035`) are implemented; the CI/automation contract (`ACLI-036`) and release/licensing engineering (`ACLI-037`) remain planned.
 
 **Delivered so far:**
 
 - Schema version 2 for `acli.yaml` (required `project.namespace`, with versions 1 and 2 readable by the loader and `acli init` writing version 2).
 - `acli migrate [path] [--dry-run] [--list]` with versioned contiguous migration steps (`config-v1-to-v2-namespace`), safe change-plan application, pre-migration backup (`acli.yaml.v<from>.bak`), post-apply validation, rollback on failure, refusal of newer/unknown versions without changes, and idempotent no-op handling for current files (`ACLI-034`).
+- Read-only multi-module diagnostics: cross-module namespace, SDK/JDK, plugin-version, and dependency-version consistency findings with module-scoped evidence and severities, deterministic ordering, partial-fixture safety, source-scan performance safeguard, 40-module performance budget, and catalogue in [multi-module-diagnostics.md](specifications/multi-module-diagnostics.md) (`ACLI-035`).
 
 **Remaining:**
 
-- Advanced multi-module diagnostics and maintenance workflows (`ACLI-035`), CI/automation contract (`ACLI-036`), release engineering with license/distribution (`ACLI-037`).
+- CI/automation contract (`ACLI-036`), release engineering with license/distribution (`ACLI-037`).
 
 **Outcome:** ACLI supports long-term project evolution and team workflows: migrations, deeper diagnostics, CI usage, and distribution.
 

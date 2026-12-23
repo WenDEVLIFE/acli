@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Partial — Phases 1–5 are implemented; Phase 6 is in progress (configuration migrations implemented; advanced diagnostics and release engineering remain).** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), migrate `acli.yaml` through versioned schema migrations (`acli migrate`, [project-configuration.md](project-configuration.md)), validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)), diagnose projects (`acli doctor`), report and edit dependencies and Version Catalog entries (`acli deps`), and generate screens (`acli generate screen`) and integrations (`acli generate integration`: Room, DataStore, Retrofit, Ktor, Hilt, Koin for Kotlin projects) through the change-plan boundary. The generated-project catalogue and real-build validation record are in [generation-matrix.md](generation-matrix.md).
+> **Status: Partial — Phases 1–5 are implemented; Phase 6 is in progress (configuration migrations and multi-module diagnostics implemented; CI/automation contract and release engineering remain).** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), migrate `acli.yaml` through versioned schema migrations (`acli migrate`, [project-configuration.md](project-configuration.md)), validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)), diagnose projects (`acli doctor`), report and edit dependencies and Version Catalog entries (`acli deps`), and generate screens (`acli generate screen`) and integrations (`acli generate integration`: Room, DataStore, Retrofit, Ktor, Hilt, Koin for Kotlin projects) through the change-plan boundary. The generated-project catalogue and real-build validation record are in [generation-matrix.md](generation-matrix.md).
 
 ## Fundamental boundary: ACLI is not an Android app
 
@@ -20,7 +20,7 @@ ACLI targets **native Android projects** built with Gradle. The implemented prof
 - **Toolchain validation:** AGP, Kotlin, Gradle, JDK, and Android SDK version compatibility.
 - **Engineering surfaces:** modules, dependencies, tests, and project/feature templates.
 
-Implemented behavior covers the single-module Gradle Kotlin DSL profile described above; `acli.yaml` schema migrations are implemented (`acli migrate`), while multi-module management and Groovy DSL remain proposed for later phases. Compatibility rules are explicit, versioned data introduced in [compatibility-rules.md](compatibility-rules.md).
+Implemented behavior covers the single-module Gradle Kotlin DSL profile described above plus read-only multi-module inspection/diagnostics/validation/dependency reporting; `acli.yaml` schema migrations are implemented (`acli migrate`), while Groovy DSL and multi-module generation/maintenance remain proposed for later phases. Compatibility rules are explicit, versioned data introduced in [compatibility-rules.md](compatibility-rules.md).
 
 ## Support matrix
 
@@ -38,7 +38,7 @@ Implemented behavior covers the single-module Gradle Kotlin DSL profile describe
 | AGP compatibility validation | Validate declared AGP version against Kotlin, Gradle, JDK, and SDK settings | Phase 2 detection, Phase 4 validation | **Implemented** (`ACLI-025`) |
 | Kotlin / Gradle / JDK / SDK validation | Validate declared toolchain and SDK versions against explicit rules; report findings, never blindly rewrite | Phase 4 | **Implemented** (`ACLI-025`) |
 | Single-module projects | Full planned lifecycle support | Phase 2–5 | **Implemented** for the supported catalogue |
-| Multi-module projects | Inspection and diagnostics first; dependency and generation support refined later | Phase 2+ | **Partially implemented** (inspection, diagnostics, validation, dependency report; generation targets the primary module and is not matrix-validated) |
+| Multi-module projects | Inspection and diagnostics first; dependency and generation support refined later | Phase 2+ | **Partially implemented** (inspection, per-module and cross-module diagnostics, per-module validation, dependency report with cross-module version conflicts, [multi-module-diagnostics.md](multi-module-diagnostics.md); generation targets the primary module and is not matrix-validated) |
 | Dependencies | Inspect, add, remove, and update dependencies through reviewed change plans | Phase 4 | **Implemented** (report + literal and inline catalog edits; `ACLI-026`/`ACLI-027`) |
 | Tests | Generate tests with features where supported; validate generated/modified projects with real builds/tests where feasible | Phase 3 / Phase 5 | **Partially implemented** (wrapper build/test validation implemented; test generation with features not implemented) |
 | Project templates | New project generation for Kotlin/Java × Compose/XML on Gradle Kotlin DSL with Version Catalogs | Phase 3 | **Implemented** (`ACLI-019`–`ACLI-023`) |
@@ -106,7 +106,7 @@ Runtime probes (for example actually running a Gradle build) are optional valida
 | Phase 5 — Code Generation | Feature/source generation with integration templates and validation |
 | Phase 6 — Advanced Engineering | Migrations, advanced diagnostics, CI-friendly operation, distribution |
 
-Phases 1–5 are implemented; Phase 6 is **In progress** (migration engine delivered); see [docs/roadmap.md](../roadmap.md).
+Phases 1–5 are implemented; Phase 6 is **In progress** (migration engine and multi-module diagnostics delivered); see [docs/roadmap.md](../roadmap.md).
 
 ## Related documents
 
@@ -114,6 +114,7 @@ Phases 1–5 are implemented; Phase 6 is **In progress** (migration engine deliv
 - [docs/architecture.md](../architecture.md)
 - [docs/specifications/cli-commands.md](cli-commands.md)
 - [docs/specifications/generation-matrix.md](generation-matrix.md)
+- [docs/specifications/multi-module-diagnostics.md](multi-module-diagnostics.md)
 - [docs/specifications/compatibility-rules.md](compatibility-rules.md)
 - [docs/specifications/project-configuration.md](project-configuration.md)
 - [docs/requirements.md](../requirements.md)

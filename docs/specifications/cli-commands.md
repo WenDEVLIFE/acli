@@ -125,6 +125,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 - **Still planned for this command:** output formatting options (such as machine-readable output); Version Catalog bundle expansion.
 - **Failure and exit behavior:** missing or non-directory target prints an error to stderr and exits `1`. Diagnostics reported by `inspect` do not fail the command (exit `0`); they are informational findings, not a validation gate (see [Exit codes](#exit-codes-agreed-acli-012)).
 - **Safety:** strictly read-only; does not execute project code or builds.
+- **Multi-module diagnostics (`ACLI-035`):** for multi-module projects, diagnostics include cross-module consistency checks (duplicate/missing module namespaces, differing `compileSdk`/`targetSdk`/`minSdk`/JDK targets, shared non-AGP/Kotlin plugin version mismatches) with module-scoped messages and build-file evidence; unknown facts from partial modules are ignored. See [multi-module-diagnostics.md](multi-module-diagnostics.md).
 
 ### `acli validate`
 
@@ -132,7 +133,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 - **Syntax:** `acli validate [path]` (path defaults to the current directory).
 - **Purpose:** Validate compatibility of declared Kotlin, JDK, Gradle, AGP, and Android SDK versions.
 - **Behavior:** Inspects the project read-only, loads `acli.yaml` if present (invalid config becomes a `config-invalid` ERROR finding; consistency mismatches become `config-mismatch` WARNING findings), collects declared versions from inspection with `acli.yaml` build-version fallback, and evaluates the versioned rule set `acli-compatibility-rules/1`.
-- **Outputs:** Findings with severity (`ERROR`/`WARNING`/`INFO`), rule ID, message, evidence (`file` and `value`), and suggested remediation. Unknown or uncovered versions are reported as informational, never guessed.
+- **Outputs:** Findings with severity (`ERROR`/`WARNING`/`INFO`), rule ID, message, evidence (`file` and `value`), and suggested remediation. Unknown or uncovered versions are reported as informational, never guessed. Per-module `sdk-level-order` findings include the module name, module build file, and declared min/target/compile values in multi-module projects (read-only).
 - **Exit codes:** `0` when no ERROR findings (WARNING/INFO allowed); `3` when at least one ERROR finding exists (report on stdout, short error summary on stderr); `1` for operational failures (missing/unreadable target); `2` for usage errors.
 - **Safety:** read-only; never executes target builds or project code and never rewrites versions or `acli.yaml`. Fixes, if offered later, are explicit separate modifications.
 
@@ -140,7 +141,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 - **Status:** **Read-only report (`ACLI-026`) and safe modification actions (`ACLI-027`) implemented.**
 - **Report syntax:** `acli deps [path]` (path defaults to the current directory).
-- **Implemented report outputs:** Version Catalog presence, versions, libraries, and plugins; per-module dependency list with configuration name, declaration, and resolved coordinate where statically known (literal, `platform(...)`, `project(...)`, `kotlin(...)`, catalog alias); unknown/dynamic notations show reasons. Findings: `duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog` (WARNING), `unresolved-dependency` (INFO), `duplicate-catalog-entry`, `invalid-catalog-entry` (WARNING), each with file/value evidence and remediation. The report exits `0` even with WARNING/INFO findings; missing/unreadable target exits `1`.
+- **Implemented report outputs:** Version Catalog presence, versions, libraries, and plugins; per-module dependency list with configuration name, declaration, and resolved coordinate where statically known (literal, `platform(...)`, `project(...)`, `kotlin(...)`, catalog alias); unknown/dynamic notations show reasons. Findings: `duplicate-dependency`, `conflicting-dependency-version`, `conflicting-module-dependency-version` (WARNING; same artifact with different resolved versions across modules), `missing-catalog-alias`, `missing-version-catalog` (WARNING), `unresolved-dependency` (INFO), `duplicate-catalog-entry`, `invalid-catalog-entry` (WARNING), each with file/value evidence and remediation. The report exits `0` even with WARNING/INFO findings; missing/unreadable target exits `1`.
 - **Modification syntax (implemented):**
   - `acli deps add <group:artifact:version> [--module <module>] [--configuration <name>] [--path <dir>] [--dry-run] [--validate]`
   - `acli deps remove <group:artifact:version> [--module <module>] [--configuration <name>] [--path <dir>] [--dry-run] [--validate]`
@@ -185,6 +186,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 - **Behavior:** inspects the project once and merges: inspection diagnostics (`no-gradle-project`, missing settings/wrapper/manifest/module files, versionless/conflicting plugins, conflicting module configuration), `acli.yaml` findings (`config-invalid` ERROR, `config-mismatch` WARNING), compatibility findings (`acli-compatibility-rules/1`), and dependency findings (`duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog`, `unresolved-dependency`, `duplicate-catalog-entry`, `invalid-catalog-entry`). Findings are prioritized by severity (`ERROR` → `WARNING` → `INFO`) with file/value evidence and remediation.
 - **Exit codes:** `0` when no `ERROR` findings (warnings/info allowed); `3` when one or more `ERROR` findings exist (report on stdout, short stderr summary); `1` for operational failures (missing/unreadable target or target not recognized as a native Android project); `2` for usage errors.
 - **Safety:** read-only; never executes target builds or project code and never modifies files or `acli.yaml`. Local JDK/SDK installation is not probed; only declared project facts are diagnosed. Suggestions are not applied automatically.
+- **Multi-module diagnostics (`ACLI-035`):** `doctor` also reports cross-module consistency findings (duplicate/missing namespaces, SDK/JDK/plugin version mismatches, and `conflicting-module-dependency-version` from the dependency report) with severity, evidence, and remediation; `acli doctor` exits `3` when any ERROR finding exists. See [multi-module-diagnostics.md](multi-module-diagnostics.md).
 
 ## Planned examples (not runnable)
 
@@ -258,5 +260,6 @@ These expectations apply to every command and are **Proposed** until implemented
 - [docs/specifications/project-configuration.md](project-configuration.md)
 - [docs/specifications/android-support.md](android-support.md)
 - [docs/specifications/generation-matrix.md](generation-matrix.md)
+- [docs/specifications/multi-module-diagnostics.md](multi-module-diagnostics.md)
 - [docs/architecture.md](../architecture.md)
 - [TASK.md](../../TASK.md) — operational tasks
