@@ -3,9 +3,11 @@ package org.example.acli.cli
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
+import com.github.ajalt.clikt.core.subcommands
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.default
 import org.example.acli.core.application.DependenciesReportService
+import org.example.acli.core.application.DependencyEditService
 import org.example.acli.core.domain.Confidence
 import org.example.acli.core.domain.DependencyCatalogReport
 import org.example.acli.core.domain.DependencyDeclaration
@@ -17,17 +19,35 @@ import org.example.acli.engines.project.ProjectInspectionException
 import java.nio.file.Paths
 
 /** `acli deps` — read-only dependency and Version Catalog report. */
-class DepsCommand(private val service: DependenciesReportService) : CliktCommand(name = "deps") {
+class DepsCommand(
+    private val service: DependenciesReportService,
+    editService: DependencyEditService,
+) : CliktCommand(name = "deps") {
+
+    init {
+        subcommands(
+            AddDependencyCommand(editService),
+            RemoveDependencyCommand(editService),
+            UpdateDependencyCommand(editService),
+            CatalogCommand(editService),
+        )
+    }
+
+    override val invokeWithoutSubcommand: Boolean
+        get() = true
 
     override fun help(context: Context): String =
-        "Inspect declared dependencies and Gradle Version Catalog entries (read-only)."
+        "Inspect or safely modify declared dependencies and Version Catalog entries."
 
     private val path: String by argument(
         name = "path",
-        help = "Project directory to inspect (defaults to the current directory)",
+        help = "Project directory for the read-only report (defaults to the current directory)",
     ).default(".")
 
     override fun run() {
+        if (currentContext.invokedSubcommand != null) {
+            return
+        }
         val target = Paths.get(path)
         val report = try {
             service.report(target)

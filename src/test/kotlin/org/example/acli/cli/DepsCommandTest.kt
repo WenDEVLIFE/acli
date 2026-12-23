@@ -98,8 +98,10 @@ class DepsCommandTest {
         val result = AcliCommand().test("deps --help")
 
         assertEquals(0, result.statusCode)
-        assertContains(result.stdout, "Inspect declared dependencies and Gradle Version Catalog entries")
+        assertContains(result.stdout, "Inspect or safely modify declared dependencies and Version Catalog entries")
         assertContains(result.stdout, "path")
+        assertContains(result.stdout, "add")
+        assertContains(result.stdout, "catalog")
     }
 
     private fun Path.toCliPath(): String = toString().replace('\\', '/')

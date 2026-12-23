@@ -16,10 +16,13 @@ import org.example.acli.cli.InspectCommand
 import org.example.acli.cli.ValidateCommand
 import org.example.acli.core.application.CreateProjectService
 import org.example.acli.core.application.DependenciesReportService
+import org.example.acli.core.application.DependencyEditService
 import org.example.acli.core.application.InitProjectService
 import org.example.acli.core.application.InspectProjectService
 import org.example.acli.core.application.ValidateProjectService
+import org.example.acli.core.common.ProjectFileEditor
 import org.example.acli.core.common.ProjectFileWriter
+import org.example.acli.engines.dependency.DependencyEditPlanner
 import org.example.acli.engines.dependency.DependencyReportBuilder
 import org.example.acli.engines.generator.ProjectGenerator
 import org.example.acli.engines.generator.WrapperBuildValidator
@@ -43,7 +46,15 @@ class AcliCommand : CliktCommand(name = "acli") {
             CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), WrapperBuildValidator())),
             InitCommand(InitProjectService(ProjectInspector(), ProjectFileWriter())),
             ValidateCommand(ValidateProjectService(ProjectInspector())),
-            DepsCommand(DependenciesReportService(ProjectInspector(), DependencyReportBuilder())),
+            DepsCommand(
+                DependenciesReportService(ProjectInspector(), DependencyReportBuilder()),
+                DependencyEditService(
+                    ProjectInspector(),
+                    DependencyEditPlanner(),
+                    ProjectFileEditor(),
+                    WrapperBuildValidator(),
+                ),
+            ),
         )
     }
 
