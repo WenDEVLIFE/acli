@@ -9,6 +9,7 @@
   - `com.github.spullara.mustache.java:compiler:0.9.14` — Apache-2.0; verified on Maven Central 2026-12-23; no runtime dependencies declared.
 - **Configuration input parsing is not part of this decision.** `acli.yaml` schema version 1 is parsed by the dependency-free loader recorded in [ADR-004](ADR-004-configuration-parsing.md). kotlinx.serialization and a YAML library are not approved by this ADR.
 - **No dependency is added by this decision task.** `ACLI-031`/`ACLI-032` add the approved libraries through the Version Catalog when generation code needs them, with build/test verification. No generation code or templates exist yet.
+- **Implementation note (2026-12-23):** `ACLI-031` initial `screen` templates use deterministic Kotlin string builders (no new dependencies); KotlinPoet/Mustache remain approved for later structured generation (`ACLI-032`) and are not yet added.
 
 ## Context
 

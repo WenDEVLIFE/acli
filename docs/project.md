@@ -101,7 +101,7 @@ Status labels: **Implemented** (present and verified), **Planned** (future direc
 | --- | --- | --- |
 | Kotlin/JVM | Implementation language and runtime (Kotlin JVM plugin `2.4.10`, JVM toolchain 21) | **Implemented** |
 | Gradle Kotlin DSL + Gradle Wrapper `9.3.0` | Build and wrapper | **Implemented** |
-| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (129 tests across CLI, inspection, generation, initialization, configuration, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
+| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (143 tests across CLI, inspection, generation, initialization, configuration, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
 | Clikt | Command-line parsing and subcommands ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | Mordant | Terminal output and styling ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | KotlinPoet `2.5.0` | Structured Kotlin source generation ([ADR-003](decisions/ADR-003-code-generation.md), Accepted) | **Planned** — approved, not yet added |
