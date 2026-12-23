@@ -424,7 +424,8 @@ class ProjectGenerator {
 object TemplateVersions {
     const val GRADLE = "9.6.0"
     const val AGP = "9.5.3"
-    const val KOTLIN = "2.5.0"
+    // Kotlin 2.4.10 keeps generated projects compatible with Hilt 2.61 (metadata <= 2.4.0) and KSP 2.3.16.
+    const val KOTLIN = "2.4.10"
     const val CORE_KTX = "1.16.0"
     const val APPCOMPAT = "1.7.1"
     const val MATERIAL = "1.12.0"

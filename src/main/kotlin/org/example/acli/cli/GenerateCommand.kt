@@ -9,6 +9,7 @@ import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import org.example.acli.core.application.GenerateFeatureService
+import org.example.acli.core.application.GenerateResult
 import org.example.acli.core.application.InvalidProjectRequestException
 import org.example.acli.core.application.UnsupportedProjectException
 import org.example.acli.core.domain.BuildValidationStatus
@@ -21,7 +22,7 @@ import java.nio.file.Paths
 class GenerateCommand(private val service: GenerateFeatureService) : CliktCommand(name = "generate") {
 
     init {
-        subcommands(ScreenCommand(service))
+        subcommands(ScreenCommand(service), IntegrationCommand(service))
     }
 
     override fun help(context: Context): String =
@@ -31,7 +32,7 @@ class GenerateCommand(private val service: GenerateFeatureService) : CliktComman
         if (currentContext.invokedSubcommand != null) {
             return
         }
-        throw CliktError("Specify a generator: screen.", statusCode = 2)
+        throw CliktError("Specify a generator: screen or integration.", statusCode = 2)
     }
 }
 
@@ -48,43 +49,74 @@ class ScreenCommand(private val service: GenerateFeatureService) : CliktCommand(
     private val validate by option("--validate", help = "Build and test the project with its own Gradle wrapper").flag()
 
     override fun run() {
-        val result = try {
+        val result = executeGenerate {
             service.generateScreen(Paths.get(path), name, packageName, dryRun, validate)
-        } catch (error: InvalidGenerationInputException) {
-            throw CliktError(error.message ?: "Invalid generation input", statusCode = 2)
-        } catch (error: InvalidProjectRequestException) {
-            throw CliktError(error.message ?: "Invalid project request", statusCode = 2)
-        } catch (error: GenerationConflictException) {
-            throw CliktError(error.message ?: "Generation conflict", statusCode = 1)
-        } catch (error: UnsupportedProjectException) {
-            throw CliktError(error.message ?: "Unsupported project", statusCode = 1)
-        } catch (error: ProjectInspectionException) {
-            throw CliktError(error.message ?: "Unable to inspect target project", statusCode = 1)
         }
+        reportGenerateResult(result)
+    }
+}
 
-        if (result.dryRun) {
-            echo("Dry run: ${result.plan.changes.size} planned change(s):")
-        } else if (result.rolledBack) {
-            echo("Rolled back ${result.plan.changes.size} change(s) after failed validation:")
-        } else {
-            echo("Applied ${result.plan.changes.size} change(s):")
-        }
-        result.plan.preview().forEach { line -> echo("  $line") }
+/** `acli generate integration <name>` — add library dependencies, catalog entries, and source. */
+class IntegrationCommand(private val service: GenerateFeatureService) : CliktCommand(name = "integration") {
 
-        val validation = result.buildValidation ?: return
-        val statusLabel = when (validation.status) {
-            BuildValidationStatus.PASSED -> "PASSED"
-            BuildValidationStatus.FAILED -> "FAILED"
-            BuildValidationStatus.NOT_RUN -> "NOT RUN"
+    override fun help(context: Context): String =
+        "Add an integration (room, datastore, retrofit, ktor, hilt, koin) with dependencies and source."
+
+    private val integration by argument(
+        "integration",
+        help = "Integration name: room, datastore, retrofit, ktor, hilt, koin",
+    )
+    private val path by option("--path", help = "Project directory").default(".")
+    private val packageName by option("--package", help = "Override base package/namespace")
+    private val dryRun by option("--dry-run", help = "Show planned changes without writing").flag()
+    private val validate by option("--validate", help = "Build and test the project with its own Gradle wrapper").flag()
+
+    override fun run() {
+        val result = executeGenerate {
+            service.generateIntegration(Paths.get(path), integration, packageName, dryRun, validate)
         }
-        echo("Build validation: $statusLabel")
-        if (validation.command.isNotEmpty()) {
-            echo("  Command: ${validation.command.joinToString(" ")}")
-        }
-        validation.exitCode?.let { echo("  Exit code: $it") }
-        validation.reason?.let { echo("  Reason: $it") }
-        if (validation.status == BuildValidationStatus.FAILED) {
-            throw CliktError("Build validation failed for generated feature.", statusCode = 1)
-        }
+        reportGenerateResult(result)
+    }
+}
+
+private fun CliktCommand.executeGenerate(block: () -> GenerateResult): GenerateResult =
+    try {
+        block()
+    } catch (error: InvalidGenerationInputException) {
+        throw CliktError(error.message ?: "Invalid generation input", statusCode = 2)
+    } catch (error: InvalidProjectRequestException) {
+        throw CliktError(error.message ?: "Invalid project request", statusCode = 2)
+    } catch (error: GenerationConflictException) {
+        throw CliktError(error.message ?: "Generation conflict", statusCode = 1)
+    } catch (error: UnsupportedProjectException) {
+        throw CliktError(error.message ?: "Unsupported project", statusCode = 1)
+    } catch (error: ProjectInspectionException) {
+        throw CliktError(error.message ?: "Unable to inspect target project", statusCode = 1)
+    }
+
+private fun CliktCommand.reportGenerateResult(result: GenerateResult) {
+    if (result.dryRun) {
+        echo("Dry run: ${result.plan.changes.size} planned change(s):")
+    } else if (result.rolledBack) {
+        echo("Rolled back ${result.plan.changes.size} change(s) after failed validation:")
+    } else {
+        echo("Applied ${result.plan.changes.size} change(s):")
+    }
+    result.plan.preview().forEach { line -> echo("  $line") }
+
+    val validation = result.buildValidation ?: return
+    val statusLabel = when (validation.status) {
+        BuildValidationStatus.PASSED -> "PASSED"
+        BuildValidationStatus.FAILED -> "FAILED"
+        BuildValidationStatus.NOT_RUN -> "NOT RUN"
+    }
+    echo("Build validation: $statusLabel")
+    if (validation.command.isNotEmpty()) {
+        echo("  Command: ${validation.command.joinToString(" ")}")
+    }
+    validation.exitCode?.let { echo("  Exit code: $it") }
+    validation.reason?.let { echo("  Reason: $it") }
+    if (validation.status == BuildValidationStatus.FAILED) {
+        throw CliktError("Build validation failed for generated feature.", statusCode = 1)
     }
 }

@@ -52,93 +52,112 @@ sealed interface GenerationOperation {
 /**
  * Builds deterministic, conflict-checked generation plans from declarative operations.
  *
- * Existing files are never overwritten by create operations; text edits require a unique anchor
- * and fail on missing/ambiguous anchors or unreadable target files.
+ * Multiple text-edit operations on the same existing file are composed sequentially into one
+ * update. Existing files are never overwritten by create operations; text edits require a unique
+ * anchor and fail on missing/ambiguous anchors or unreadable target files.
  */
 class GenerationPlanBuilder {
 
     fun build(projectRoot: Path, operations: List<GenerationOperation>): GenerationChangePlan {
         val root = projectRoot.toAbsolutePath().normalize()
-        val seenPaths = mutableSetOf<String>()
-        val changes = mutableListOf<GenerationChange>()
+        val order = linkedSetOf<String>()
+        val creates = linkedMapOf<String, GenerationCreate>()
+        val deletes = linkedMapOf<String, GenerationDelete>()
+        val originals = linkedMapOf<String, String>()
+        val current = linkedMapOf<String, String>()
+        val descriptions = linkedMapOf<String, MutableList<String>>()
 
         for (operation in operations) {
             val relative = normalizeRelativePath(operation.relativePath)
-            if (!seenPaths.add(relative)) {
-                throw GenerationConflictException("Multiple operations target the same file: $relative")
-            }
             val target = resolveInside(root, relative)
-            changes.add(
-                when (operation) {
-                    is GenerationOperation.CreateFile -> buildCreate(relative, target, operation)
-                    is GenerationOperation.ReplaceText -> buildReplace(relative, target, operation)
-                    is GenerationOperation.InsertBefore -> buildInsert(relative, target, operation, before = true)
-                    is GenerationOperation.InsertAfter -> buildInsert(relative, target, operation, before = false)
-                    is GenerationOperation.DeleteFile -> buildDelete(relative, target, operation)
-                },
-            )
+            when (operation) {
+                is GenerationOperation.CreateFile -> {
+                    if (relative in order) {
+                        throw GenerationConflictException("Multiple operations target the same file: $relative")
+                    }
+                    if (Files.exists(target)) {
+                        throw GenerationConflictException("File already exists: $relative")
+                    }
+                    order.add(relative)
+                    creates[relative] = GenerationCreate(
+                        relative,
+                        operation.content.toByteArray(Charsets.UTF_8),
+                        operation.description,
+                    )
+                }
+
+                is GenerationOperation.DeleteFile -> {
+                    if (relative in order) {
+                        throw GenerationConflictException("Multiple operations target the same file: $relative")
+                    }
+                    val original = readExistingText(relative, target)
+                    order.add(relative)
+                    deletes[relative] = GenerationDelete(relative, original, operation.description)
+                }
+
+                is GenerationOperation.ReplaceText,
+                is GenerationOperation.InsertBefore,
+                is GenerationOperation.InsertAfter,
+                -> {
+                    if (relative in creates || relative in deletes) {
+                        throw GenerationConflictException("Multiple operations target the same file: $relative")
+                    }
+                    val text = current.getOrPut(relative) {
+                        val original = readExistingText(relative, target)
+                        order.add(relative)
+                        originals[relative] = original
+                        original
+                    }
+                    val updated = applyTextOperation(relative, text, operation)
+                    current[relative] = updated
+                    descriptions.getOrPut(relative) { mutableListOf() }.add(operation.description)
+                }
+            }
+        }
+
+        val changes: List<GenerationChange> = order.mapNotNull { relative ->
+            creates[relative]?.let { return@mapNotNull it }
+            deletes[relative]?.let { return@mapNotNull it }
+            val original = originals.getValue(relative)
+            val updated = current.getValue(relative)
+            when {
+                updated == original -> null
+                else -> GenerationUpdate(
+                    relativePath = relative,
+                    originalContent = original,
+                    newContent = updated,
+                    description = descriptions[relative].orEmpty().joinToString("; ").ifEmpty { "Update $relative" },
+                )
+            }
         }
         return GenerationChangePlan(changes)
     }
 
-    private fun buildCreate(
-        relative: String,
-        target: Path,
-        operation: GenerationOperation.CreateFile,
-    ): GenerationChange {
-        if (Files.exists(target)) {
-            throw GenerationConflictException("File already exists: $relative")
+    private fun applyTextOperation(relative: String, text: String, operation: GenerationOperation): String =
+        when (operation) {
+            is GenerationOperation.ReplaceText -> {
+                requireUniqueAnchor(relative, text, operation.anchor)
+                if (operation.replacement == operation.anchor) {
+                    throw GenerationConflictException("Replacement is identical to the anchor in $relative.")
+                }
+                text.replaceFirst(operation.anchor, operation.replacement)
+            }
+            is GenerationOperation.InsertBefore -> {
+                requireUniqueAnchor(relative, text, operation.anchor)
+                if (operation.text.isEmpty()) {
+                    throw GenerationConflictException("Inserted text must not be empty for $relative.")
+                }
+                text.replaceFirst(operation.anchor, operation.text + operation.anchor)
+            }
+            is GenerationOperation.InsertAfter -> {
+                requireUniqueAnchor(relative, text, operation.anchor)
+                if (operation.text.isEmpty()) {
+                    throw GenerationConflictException("Inserted text must not be empty for $relative.")
+                }
+                text.replaceFirst(operation.anchor, operation.anchor + operation.text)
+            }
+            else -> error("Unexpected non-text operation: ${operation::class.simpleName}")
         }
-        return GenerationCreate(relative, operation.content.toByteArray(Charsets.UTF_8), operation.description)
-    }
-
-    private fun buildReplace(
-        relative: String,
-        target: Path,
-        operation: GenerationOperation.ReplaceText,
-    ): GenerationChange {
-        val original = readExistingText(relative, target)
-        requireUniqueAnchor(relative, original, operation.anchor)
-        if (operation.replacement == operation.anchor) {
-            throw GenerationConflictException("Replacement is identical to the anchor in $relative.")
-        }
-        val updated = original.replaceFirst(operation.anchor, operation.replacement)
-        return GenerationUpdate(relative, original, updated, operation.description)
-    }
-
-    private fun buildInsert(
-        relative: String,
-        target: Path,
-        operation: GenerationOperation,
-        before: Boolean,
-    ): GenerationChange {
-        val original = readExistingText(relative, target)
-        val anchor = when (operation) {
-            is GenerationOperation.InsertBefore -> operation.anchor
-            is GenerationOperation.InsertAfter -> operation.anchor
-            else -> error("unreachable")
-        }
-        val text = when (operation) {
-            is GenerationOperation.InsertBefore -> operation.text
-            is GenerationOperation.InsertAfter -> operation.text
-        }
-        requireUniqueAnchor(relative, original, anchor)
-        if (text.isEmpty()) {
-            throw GenerationConflictException("Inserted text must not be empty for $relative.")
-        }
-        val replacement = if (before) text + anchor else anchor + text
-        val updated = original.replaceFirst(anchor, replacement)
-        return GenerationUpdate(relative, original, updated, operation.description)
-    }
-
-    private fun buildDelete(
-        relative: String,
-        target: Path,
-        operation: GenerationOperation.DeleteFile,
-    ): GenerationChange {
-        val original = readExistingText(relative, target)
-        return GenerationDelete(relative, original, operation.description)
-    }
 
     private fun readExistingText(relative: String, target: Path): String {
         if (!Files.exists(target)) {

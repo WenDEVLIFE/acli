@@ -17,6 +17,8 @@ import org.example.acli.core.domain.ProjectSnapshot
 import org.example.acli.core.domain.UiToolkit
 import org.example.acli.engines.generator.GenerationOperation
 import org.example.acli.engines.generator.GenerationPlanBuilder
+import org.example.acli.engines.generator.Integration
+import org.example.acli.engines.generator.IntegrationPlanner
 import org.example.acli.engines.project.ProjectInspector
 import java.io.IOException
 import java.nio.file.Path
@@ -30,8 +32,8 @@ data class GenerateResult(
 )
 
 /**
- * Generates core Android feature templates into an existing project using the ACLI-030
- * change-plan and safe-apply boundary.
+ * Generates core Android feature and integration templates into an existing project using the
+ * ACLI-030 change-plan and safe-apply boundary.
  */
 class GenerateFeatureService(
     private val inspector: ProjectInspector,
@@ -39,6 +41,7 @@ class GenerateFeatureService(
     private val applier: GenerationPlanApplier,
     private val buildValidator: BuildValidator,
     private val configLoader: AcliConfigLoader = AcliConfigLoader(),
+    private val integrationPlanner: IntegrationPlanner = IntegrationPlanner(),
 ) {
 
     fun generateScreen(
@@ -51,16 +54,7 @@ class GenerateFeatureService(
         val name = normalizeScreenName(rawName)
         val root = target.toAbsolutePath().normalize()
         val snapshot = inspector.inspect(root)
-
-        val android = snapshot.androidProject
-        if (android !is Fact.Detected || !android.value) {
-            val reason = when (android) {
-                is Fact.Detected -> "no Android Gradle Plugin declaration was found"
-                is Fact.Unknown -> android.reason
-                is Fact.Inferred -> "Android project detection is inferred only"
-            }
-            throw UnsupportedProjectException("Target is not a recognized native Android project: $reason")
-        }
+        requireAndroidProject(snapshot)
 
         val configuration = loadConfiguration(root)
         val module = primaryModule(snapshot)
@@ -115,6 +109,49 @@ class GenerateFeatureService(
         }
 
         val plan = planBuilder.build(root, operations)
+        return executePlan(root, plan, dryRun, validate)
+    }
+
+    fun generateIntegration(
+        target: Path,
+        rawIntegration: String,
+        packageOverride: String?,
+        dryRun: Boolean,
+        validate: Boolean,
+    ): GenerateResult {
+        val integration = Integration.parse(rawIntegration)
+        val root = target.toAbsolutePath().normalize()
+        val snapshot = inspector.inspect(root)
+        requireAndroidProject(snapshot)
+
+        val configuration = loadConfiguration(root)
+        val module = primaryModule(snapshot)
+            ?: throw GenerationConflictException("No module was detected in the target project.")
+        val language = resolveLanguage(snapshot, configuration)
+        if (language != ProjectLanguage.KOTLIN) {
+            throw InvalidGenerationInputException(
+                "Integration '${integration.id}' requires a Kotlin project; Java projects are not supported.",
+            )
+        }
+        val ui = resolveUiOrNull(snapshot, configuration)
+        val packageName = resolvePackage(module, configuration, packageOverride)
+        val operations = integrationPlanner.plan(
+            root = root,
+            modulePrefix = modulePrefix(module),
+            packageName = packageName,
+            ui = ui,
+            integration = integration,
+        )
+        val plan = planBuilder.build(root, operations)
+        return executePlan(root, plan, dryRun, validate)
+    }
+
+    private fun executePlan(
+        root: Path,
+        plan: GenerationChangePlan,
+        dryRun: Boolean,
+        validate: Boolean,
+    ): GenerateResult {
         if (dryRun) {
             return GenerateResult(plan = plan, dryRun = true, applied = false, rolledBack = false)
         }
@@ -152,6 +189,18 @@ class GenerateFeatureService(
         )
     }
 
+    private fun requireAndroidProject(snapshot: ProjectSnapshot) {
+        val android = snapshot.androidProject
+        if (android !is Fact.Detected || !android.value) {
+            val reason = when (android) {
+                is Fact.Detected -> "no Android Gradle Plugin declaration was found"
+                is Fact.Unknown -> android.reason
+                is Fact.Inferred -> "Android project detection is inferred only"
+            }
+            throw UnsupportedProjectException("Target is not a recognized native Android project: $reason")
+        }
+    }
+
     private fun loadConfiguration(root: Path): AcliConfiguration? =
         when (val loaded = configLoader.loadFile(root.resolve("acli.yaml"))) {
             is ConfigLoadResult.Missing -> null
@@ -177,7 +226,11 @@ class GenerateFeatureService(
             ?: throw GenerationConflictException("Could not determine project language from sources; pass a supported project.")
     }
 
-    private fun resolveUi(snapshot: ProjectSnapshot, configuration: AcliConfiguration?): UiToolkit {
+    private fun resolveUi(snapshot: ProjectSnapshot, configuration: AcliConfiguration?): UiToolkit =
+        resolveUiOrNull(snapshot, configuration)
+            ?: throw GenerationConflictException("Could not determine UI toolkit from Compose or XML layout signals.")
+
+    private fun resolveUiOrNull(snapshot: ProjectSnapshot, configuration: AcliConfiguration?): UiToolkit? {
         if (snapshot.modules.any { it.ui.compose is Fact.Detected && it.ui.compose.value }) {
             return UiToolkit.COMPOSE
         }
@@ -188,7 +241,6 @@ class GenerateFeatureService(
             return UiToolkit.XML
         }
         return configuration?.project?.ui
-            ?: throw GenerationConflictException("Could not determine UI toolkit from Compose or XML layout signals.")
     }
 
     private fun resolvePackage(

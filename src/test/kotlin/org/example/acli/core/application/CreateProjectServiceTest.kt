@@ -51,7 +51,7 @@ class CreateProjectServiceTest {
         assertEquals(true, (snapshot.androidProject as Fact.Detected).value)
         assertEquals(TemplateVersions.GRADLE, (snapshot.gradleWrapperVersion as Fact.Detected).value)
         assertEquals(TemplateVersions.AGP, (snapshot.agpVersion as Fact.Detected).value)
-        assertEquals("2.5.0", (snapshot.kotlinPluginVersion as Fact.Detected).value)
+        assertEquals("2.4.10", (snapshot.kotlinPluginVersion as Fact.Detected).value)
         val module = snapshot.modules.single()
         assertEquals("com.example.demo", (module.applicationId as Fact.Detected).value)
         assertEquals("com.example.demo", (module.namespace as Fact.Detected).value)
