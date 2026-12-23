@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Partial.** **Inspection, project creation, ACLI configuration init, and compatibility validation are implemented; broader Android support is not.** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), and validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)). It cannot yet manage dependencies, generate features, or migrate projects.
+> **Status: Partial — most Phase 1–5 capabilities are implemented; the full support matrix and validation record remain pending (`ACLI-033`).** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)), diagnose projects (`acli doctor`), report and edit dependencies and Version Catalog entries (`acli deps`), and generate screens (`acli generate screen`) and integrations (`acli generate integration`: Room, DataStore, Retrofit, Ktor, Hilt, Koin for Kotlin projects) through the change-plan boundary. Migrations and the complete generation validation matrix are not implemented yet.
 
 ## Fundamental boundary: ACLI is not an Android app
 
@@ -39,11 +39,11 @@ All of this is **Proposed / Planned**. No version numbers, minimum AGP versions,
 | Kotlin / Gradle / JDK / SDK validation | Validate declared toolchain and SDK versions against explicit rules; report findings, never blindly rewrite | Phase 4 | **Planned** |
 | Single-module projects | Full planned lifecycle support | Phase 2–5 | **Planned** |
 | Multi-module projects | Inspection and diagnostics first; dependency and generation support refined later | Phase 2+ | **Planned** |
-| Dependencies | Inspect, add, remove, and update dependencies through reviewed change plans | Phase 4 | **Planned** |
+| Dependencies | Inspect, add, remove, and update dependencies through reviewed change plans | Phase 4 | **Implemented** (report + literal and inline catalog edits; `ACLI-026`/`ACLI-027`) |
 | Tests | Generate tests with features where supported; validate generated/modified projects with real builds/tests where feasible | Phase 3 / Phase 5 | **Planned** |
 | Project templates | New project generation for Kotlin/Java × Compose/XML on Gradle Kotlin DSL with Version Catalogs | Phase 3 | **Planned** |
-| Feature templates & generation | Architecture/feature templates for supported language and UI combinations | Phase 5 | **Planned** |
-| Android library integrations | `compose`, `xml`, `room`, `datastore`, `retrofit`, `ktor`, `hilt`, `koin` knowledge and templates (see [architecture.md](../architecture.md)) | Phase 5+ | **Proposed** |
+| Feature templates & generation | Architecture/feature templates for supported language and UI combinations | Phase 5 | **Partially implemented** (`acli generate screen`: Kotlin Compose, Kotlin/Java XML; `ACLI-031`) |
+| Android library integrations | `compose`, `xml`, `room`, `datastore`, `retrofit`, `ktor`, `hilt`, `koin` knowledge and templates (see [architecture.md](../architecture.md)) | Phase 5+ | **Partially implemented** (`acli generate integration`: room, datastore, retrofit, ktor, hilt, koin for Kotlin projects; `ACLI-032`) |
 | Migrations | Versioned, previewable, validated project migrations | Phase 6 | **Planned** |
 
 ### Not targeted initially (proposed)

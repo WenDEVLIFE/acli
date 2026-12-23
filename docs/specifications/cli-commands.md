@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create`, `init`, and `generate screen` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`) with safe `add`/`remove`/`update` and `catalog add`/`update`/`remove` edits (`ACLI-027`). **`acli doctor [path]`** is implemented (`ACLI-028`) consolidating inspection/config/compatibility/dependency diagnostics. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. **`acli generate screen`** is implemented (`ACLI-031`) for Compose/XML screens. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create`, `init`, `generate screen`, and `generate integration` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`) with safe `add`/`remove`/`update` and `catalog add`/`update`/`remove` edits (`ACLI-027`). **`acli doctor [path]`** is implemented (`ACLI-028`) consolidating inspection/config/compatibility/dependency diagnostics. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. **`acli generate screen`** is implemented (`ACLI-031`) for Compose/XML screens, and **`acli generate integration`** is implemented (`ACLI-032`) for Room, DataStore, Retrofit, Ktor, Hilt, and Koin. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -78,14 +78,14 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]` (and `deps add/remove/update`, `deps catalog add/update/remove`), `acli doctor [path]`, `acli create ...`, `acli init [path]`, and `acli generate screen <Name>` exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]` (and `deps add/remove/update`, `deps catalog add/update/remove`), `acli doctor [path]`, `acli create ...`, `acli init [path]`, `acli generate screen <Name>`, and `acli generate integration <name>` exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
 - **Status:** **Implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`)** — generates deterministic Android projects; optional `--validate` runs build/test validation through the generated project's own wrapper.
 - **Syntax:** `acli create <directory> --name <name> --package <package> [--application-id <id>] --language <kotlin|java> --ui <compose|xml> [--dry-run] [--validate]`
 - **Supported combinations:** Kotlin + Compose, Kotlin + XML Views, Java + XML Views. Java + Compose is rejected with exit code `2` and a message pointing to the supported alternatives.
-- **Generated content:** Gradle Kotlin DSL build scripts, Gradle Version Catalog (`gradle/libs.versions.toml`), Gradle wrapper (jar, scripts, properties; Gradle `9.6.0`), `.gitignore`, `README`-free source layout with manifest/resources, `MainActivity`, unit test, and ProGuard rules file. Template versions: AGP `9.5.3`, Kotlin `2.5.0` (Compose compiler plugin for Compose; aligned KGP for Kotlin XML), compileSdk/targetSdk `36`, minSdk `24`.
+- **Generated content:** Gradle Kotlin DSL build scripts, Gradle Version Catalog (`gradle/libs.versions.toml`), Gradle wrapper (jar, scripts, properties; Gradle `9.6.0`), `.gitignore`, `README`-free source layout with manifest/resources, `MainActivity`, unit test, and ProGuard rules file. Template versions: AGP `9.5.3`, Kotlin `2.4.10` (lowered from `2.5.0` so generated projects stay compatible with Hilt `2.61`; Compose compiler plugin for Compose, aligned KGP for Kotlin XML), compileSdk/targetSdk `36`, minSdk `24`.
 - **Safety:** refuses to write into a non-empty target directory (exit `1`) and changes nothing; all conflicts checked before writing; files written through temp files and moved into place; `--dry-run` prints the planned file list without creating the target.
 - **Post-create validation (`--validate`):** opt-in; the default command does not run Gradle. When requested (and not `--dry-run`), ACLI runs the generated project's own Gradle wrapper (`gradlew.bat` via `cmd /c` on Windows, `gradlew` elsewhere) with `assembleDebug testDebugUnitTest --console=plain`, in the generated project directory, with a 600-second timeout. Output reports `Build validation: PASSED`, `FAILED`, or `NOT RUN` with the exact command, exit code, and/or reason. Missing wrapper, missing Android SDK (`ANDROID_HOME`/`ANDROID_SDK_ROOT`/`local.properties sdk.dir`), or wrapper start failure produce `NOT RUN`; Gradle failure or timeout produces `FAILED` and command exit `1`; `NOT RUN` exits `0` and never claims the project builds. `--dry-run --validate` reports `NOT RUN` (nothing written).
 - **Purpose (continued scope):** Create a new native Android project from maintained templates.
@@ -142,17 +142,27 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ### `acli generate`
 
-- **Status:** **Initial `screen` generator implemented (`ACLI-031`)**; integration templates and broader feature catalogue pending (`ACLI-032`, `ACLI-033`).
-- **Syntax (implemented):** `acli generate screen <Name> [--path <dir>] [--package <package>] [--dry-run] [--validate]`
+- **Status:** **`screen` generator implemented (`ACLI-031`) and integration generator implemented (`ACLI-032`)**; broader feature catalogue and the generated-project validation matrix pending (`ACLI-033`).
+- **Syntax (implemented):**
+  - `acli generate screen <Name> [--path <dir>] [--package <package>] [--dry-run] [--validate]`
+  - `acli generate integration <name> [--path <dir>] [--package <package>] [--dry-run] [--validate]`
 - **Purpose:** Generate features and source code into an existing managed project, adapting to its detected language, UI toolkit, package/namespace, and conventions.
 - **Implemented catalogue (`screen`):**
   - **Kotlin + Compose:** creates `src/main/kotlin/<package>/ui/<Name>Screen.kt` with a `@Composable <Name>Screen` using Material 3.
   - **Kotlin + XML Views:** creates `src/main/res/layout/<snake_name>.xml`, `src/main/kotlin/<package>/ui/<Name>Activity.kt`, and registers the Activity in `AndroidManifest.xml` before `</application>`.
   - **Java + XML Views:** creates the layout, `src/main/java/<package>/ui/<Name>Activity.java`, and the manifest registration.
   - **Java + Compose:** rejected with exit `2` and a clear message (unsupported combination).
-- **Behavior:** inspects the project read-only, loads valid `acli.yaml` as a fallback for package/language/UI (invalid `acli.yaml` blocks generation with exit `1`), builds a deterministic `GenerationChangePlan` (create/update/delete + preview), and applies it through the ACLI-030 safe-edit boundary. `--dry-run` prints the preview without writing. Conflicts (existing generated files, missing manifest, ambiguous/missing anchors, unreadable files) are refused with exit `1`; invalid names/packages/unsupported combinations exit `2`; missing/non-Android targets exit `1`.
+- **Implemented catalogue (`integration`, `<name>` is `room`, `datastore`, `retrofit`, `ktor`, `hilt`, or `koin`; Kotlin projects only, Java rejected with exit `2`):**
+  - **Room:** catalog `room-runtime`/`room-ktx`/`room-compiler` `2.8.5` + `ksp` plugin `2.3.16`; app plugin `ksp`; `implementation` runtime/ktx, `ksp` compiler; `data/local/AppDatabase.kt` with `@Entity ExampleItem`, `@Dao ExampleItemDao`, `@Database AppDatabase`.
+  - **DataStore:** catalog `androidx-datastore-preferences` `1.3.0`; `implementation` dependency; `data/local/UserPreferences.kt` with a `preferencesDataStore` delegate and dark-mode preference flow.
+  - **Retrofit:** catalog `retrofit` + `retrofit-converter-gson` `3.0.0`; `implementation` both; `data/remote/ApiClient.kt` with `ExampleApi` and `ApiClient` (`Retrofit.Builder` + `GsonConverterFactory`).
+  - **Ktor:** catalog `ktor-client-core`/`ktor-client-okhttp`/`ktor-client-content-negotiation`/`ktor-serialization-kotlinx-json` `3.5.4` (latest compatible with compileSdk `36`; 3.6.x pulls OkHttp 5.5.x requiring compileSdk 37); `implementation` all four; `data/remote/HttpClientFactory.kt` with `HttpClient(OkHttp)` + `ContentNegotiation` JSON.
+  - **Hilt:** catalog `hilt-android`/`hilt-compiler` `2.61` + `hilt` plugin `2.61` + shared `ksp` plugin `2.3.16`; app plugins `ksp`/`hilt`; `implementation` Hilt + `ksp` compiler; `AppApplication.kt` with `@HiltAndroidApp`; registers `android:name="<package>.AppApplication"` on `<application>` in `AndroidManifest.xml`.
+  - **Koin:** catalog `koin-android` `4.2.2` (plus `koin-androidx-compose` for Compose projects); `implementation` dependency(ies); `di/AppModule.kt` with `val appModule = module { ... }`.
+  - Version Catalog entries are appended to `[libraries]`/`[plugins]` with inline versions; app module build changes are inserted after the Android application plugin declaration and `dependencies {`.
+- **Behavior:** inspects the project read-only, loads valid `acli.yaml` as a fallback for package/language/UI (invalid `acli.yaml` blocks generation with exit `1`), resolves the app module, and builds a deterministic `GenerationChangePlan` (create/update/delete + preview) applied through the ACLI-030 safe-edit boundary. `--dry-run` prints the preview without writing. Conflicts (existing generated files, missing manifest, ambiguous/missing anchors, unreadable files, duplicate/conflicting catalog entries, plugin alias/id conflicts, existing build-file dependency references, an existing manifest `android:name`, missing catalog/build files) are refused with exit `1`; invalid names/packages/unsupported combinations exit `2`; missing/non-Android targets exit `1`. Multiple text edits to the same file (catalog, build file) are composed into one update; shared plugin requirements (for example KSP for Room and Hilt) are reused when already declared with the expected id.
 - **Validation and rollback:** `--validate` runs the project's own wrapper (`assembleDebug testDebugUnitTest`) after applying changes and reports `Build validation: PASSED|FAILED|NOT RUN` with command/exit code/reason. `FAILED` restores the pre-generation files and exits `1`; `NOT RUN` keeps changes and exits `0` without claiming the project builds.
-- **Safety:** change plan first; conflict detection for existing files; targeted edits; preview; validation through builds/tests where feasible; never silently overwrites. Initial templates use deterministic Kotlin string builders; KotlinPoet/Mustache remain approved by ADR-003 for later structured generation and are not yet added.
+- **Safety:** change plan first; conflict detection for existing files and catalog/build entries; targeted edits; preview; validation through builds/tests where feasible; never silently overwrites. Templates use deterministic Kotlin string builders; KotlinPoet/Mustache remain approved by ADR-003 for later structured generation and are not yet added.
 
 ### `acli doctor`
 
@@ -165,7 +175,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli doctor [path]`, `acli create ...`, `acli init [path]`, and `acli generate screen <Name>` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli doctor [path]`, `acli create ...`, `acli init [path]`, `acli generate screen <Name>`, and `acli generate integration <name>` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
 # Runnable today:
@@ -186,6 +196,8 @@ acli create my-app --name MyApp --package com.example.myapp --language java --ui
 acli init
 acli init path/to/project --language kotlin --ui compose
 acli generate screen Home --path path/to/project --dry-run
+acli generate integration room --path path/to/project --dry-run
+acli generate integration hilt --path path/to/project --validate
 
 # Planned examples - NOT runnable. These commands do not exist yet.
 acli create my-app --language kotlin --ui compose

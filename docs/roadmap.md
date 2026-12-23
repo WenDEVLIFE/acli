@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–4 are complete. Phase 5 is in progress: ADR-003 accepted (`ACLI-029`), generation change-plan boundary (`ACLI-030`), and `acli generate screen` (`ACLI-031`) implemented; integration templates and validation matrix remain.
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–4 are complete. Phase 5 is in progress: ADR-003 accepted (`ACLI-029`), generation change-plan boundary (`ACLI-030`), `acli generate screen` (`ACLI-031`), and `acli generate integration` (`ACLI-032`) implemented; the validation matrix (`ACLI-033`) remains.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -12,7 +12,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 2 | Project Inspection (complete; read-only `acli inspect` with facts, dependencies, diagnostics) | **Implemented** |
 | Phase 3 | Project Creation (complete; `acli create` with optional `--validate`, `acli init`) | **Implemented** |
 | Phase 4 | Engineering Features (complete; `acli.yaml` loader, `acli validate`, `acli deps` report + safe edits, `acli doctor`) | **Implemented** |
-| Phase 5 | Code Generation (in progress; ADR-003 accepted, change-plan boundary + `acli generate screen` implemented; integrations/validation matrix pending) | **Planned** |
+| Phase 5 | Code Generation (in progress; ADR-003 accepted, change-plan boundary + `acli generate screen` + `acli generate integration` implemented; validation matrix pending) | **Planned** |
 | Phase 6 | Advanced Engineering | **Planned** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
@@ -144,17 +144,18 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 5 — Code Generation
 
-**Status: In progress** — ADR-003 accepted (`ACLI-029`), generation change-plan boundary (`ACLI-030`), and `acli generate screen` (`ACLI-031`) implemented; integration templates and validation matrix pending (`ACLI-032`, `ACLI-033`).
+**Status: In progress** — ADR-003 accepted (`ACLI-029`), generation change-plan boundary (`ACLI-030`), `acli generate screen` (`ACLI-031`), and `acli generate integration` (`ACLI-032`) implemented; the validation matrix (`ACLI-033`) is pending.
 
 **Delivered so far:**
 
-- ADR-003 accepted for KotlinPoet `2.5.0` and Mustache compiler `0.9.14` (not yet added; configuration parsing per ADR-004).
-- Deterministic generation change plans (create/update/delete + preview), anchor-based text edits with conflict refusal, and safe apply/restore with preflight checks, atomic writes, and rollback (`ACLI-030`).
-- `acli generate screen <Name>` for Kotlin Compose screens and Kotlin/Java XML layout + Activity + manifest registration, with `--dry-run`, conflict refusal, optional wrapper validation/rollback, and real-build verification of generated features (`ACLI-031`); 143 automated tests total.
+- ADR-003 accepted for KotlinPoet `2.5.0` and Mustache compiler `0.9.14` (not yet added; current templates use deterministic string builders; configuration parsing per ADR-004).
+- Deterministic generation change plans (create/update/delete + preview), anchor-based text edits with conflict refusal (including sequential multi-edit composition per file), and safe apply/restore with preflight checks, atomic writes, and rollback (`ACLI-030`).
+- `acli generate screen <Name>` for Kotlin Compose screens and Kotlin/Java XML layout + Activity + manifest registration, with `--dry-run`, conflict refusal, optional wrapper validation/rollback, and real-build verification of generated features (`ACLI-031`).
+- `acli generate integration <name>` for Room, DataStore, Retrofit, Ktor, Hilt, and Koin (Kotlin projects), adding Version Catalog entries, app module plugins/dependencies, deterministic sources, and Hilt manifest registration through the same safe plan, with conflict refusal, shared KSP reuse, `--dry-run`, optional wrapper validation/rollback, and real-build verification of all six integrations (`ACLI-032`); 161 automated tests total.
 
 **Remaining:**
 
-- Integration templates (`ACLI-032`), validation matrix/docs (`ACLI-033`).
+- Generated-project validation matrix and documentation (`ACLI-033`).
 
 **Outcome:** ACLI can generate Android features and source code into existing projects while respecting each project's language, UI toolkit, and conventions.
 
