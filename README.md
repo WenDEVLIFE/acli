@@ -5,8 +5,8 @@ _Create. Configure. Engineer. Maintain._
 
 ACLI is a command-line tool for creating, configuring, inspecting, validating, generating, and maintaining native Android projects. Its long-term vision is to be a comprehensive Android project engineering tool that supports projects across the Android project lifecycle.
 
-> **Project status: Phase 3 (Project Creation) complete; Phase 4 (Engineering Features) is next.**
-> ACLI has `--help`, `-h`, `--version`, read-only **`acli inspect [path]`** (facts, dependencies, diagnostics), **`acli create`** for new Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) using Gradle Kotlin DSL, Version Catalog, and the Gradle wrapper, including optional **`--validate`** (builds/tests the generated project with its own wrapper and reports PASSED/FAILED/NOT RUN), and **`acli init [path]`** to generate `acli.yaml` for an existing Android project from detected facts. `doctor` is still a placeholder; `validate`, `deps`, and `generate` are not implemented. CI builds and tests every push; there are no releases or `LICENSE`.
+> **Project status: Phase 4 (Engineering Features) in progress; Phases 1–3 complete.**
+> ACLI has `--help`, `-h`, `--version`, read-only **`acli inspect [path]`** (facts, dependencies, diagnostics), **`acli create`** for new Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) using Gradle Kotlin DSL, Version Catalog, and the Gradle wrapper, including optional **`--validate`** (builds/tests the generated project with its own wrapper and reports PASSED/FAILED/NOT RUN), and **`acli init [path]`** to generate `acli.yaml` for an existing Android project from detected facts. The `acli.yaml` schema-v1 loader/validator is implemented (`ACLI-024`) but no CLI command surfaces it yet. `doctor` is still a placeholder; `validate`, `deps`, and `generate` are not implemented. CI builds and tests every push; there are no releases or `LICENSE`.
 
 ## Vision
 
@@ -50,7 +50,7 @@ All capabilities below are **Planned** unless marked otherwise. `acli inspect` (
 | Configuration format | YAML ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Kotlin code generation | KotlinPoet ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
 | Template-driven generation | Mustache ([ADR-003](docs/decisions/ADR-003-code-generation.md)) | **Proposed** |
-| Testing | JUnit 5 / Kotlin Test (`kotlin-test` from the Version Catalog; 53 automated tests across CLI, inspection, generation, initialization, and validation reporting) | **Implemented** |
+| Testing | JUnit 5 / Kotlin Test (`kotlin-test` from the Version Catalog; 65 automated tests across CLI, inspection, generation, initialization, configuration, and validation reporting) | **Implemented** |
 
 ## Current project status
 
@@ -65,9 +65,10 @@ ACLI is at the very beginning of **Phase 1 — Foundation**. The verified state 
 | Project inspection (`acli inspect`) | **Implemented** | Read-only inspection engine (`org.example.acli.engines.project.ProjectInspector`) and CLI command report modules, plugins, wrapper, Version Catalog, languages, Compose/XML signals, manifest, SDK levels, declared dependencies (literal/catalog/platform/project/kotlin shorthand), and basic diagnostics with evidence and remediation (`ACLI-015`–`ACLI-018`) |
 | Project creation (`acli create`) | **Implemented** | Generates deterministic Android projects for Kotlin+Compose, Kotlin+XML, and Java+XML (Gradle Kotlin DSL, Version Catalog, wrapper, manifest, resources, source, unit test) with safe conflict detection and `--dry-run` (`ACLI-019`–`ACLI-021`). Optional `--validate` runs the generated project's own wrapper (`assembleDebug testDebugUnitTest`) with a timeout and reports PASSED/FAILED/NOT RUN honestly (`ACLI-023`). Java+Compose is rejected with exit `2`. Generated projects were verified with real `assembleDebug`/`testDebugUnitTest` builds |
 | Project initialization (`acli init`) | **Implemented** | Derives `acli.yaml` (schema version 1) from inspection facts (`rootProject.name`, package/namespace, applicationId, language, UI, Gradle/AGP/Kotlin versions, SDK levels), with `--name/--package/--application-id/--language/--ui` overrides. Refuses non-Android targets and existing `acli.yaml` unless `--force`; writes only `acli.yaml` (`ACLI-022`) |
+| Configuration loader (`acli.yaml`) | **Implemented (loader/validator)** | Read-only strict dependency-free schema-v1 parser/validator (`AcliConfigLoader`) with field-path errors and consistency comparison against detected facts (`ACLI-024`, [ADR-004](docs/decisions/ADR-004-configuration-parsing.md)); no CLI command surfaces configuration values yet |
 | Gradle build | **Implemented** | `gradlew.bat build --console=plain` succeeds; `test` executes the test suite |
 | Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` versions (`ACLI-010`) |
-| Automated tests | **Implemented** | 53 tests: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3); `gradlew.bat test --console=plain` passes |
+| Automated tests | **Implemented** | 65 tests: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3); `gradlew.bat test --console=plain` passes |
 | CLI dependencies and commands | **Implemented** (root only) | Gradle `application` plugin, Clikt `5.2.1`, and Mordant `3.1.1` are configured (`ACLI-003`). Feature subcommands are **Planned** |
 | Engineering documentation | **Implemented** | This documentation baseline (see [Documentation](#documentation)) |
 | CI and releases | **Implemented** (CI) / **Planned** (releases) | GitHub Actions CI builds and tests on Java 21 (first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347); no releases; no `LICENSE` file exists yet (see [License](#license)) |
@@ -108,7 +109,7 @@ Important current limitations:
 - Feature subcommands beyond `inspect`, `create`, and `init` (`validate`, `deps`, `generate`) do not exist yet; `doctor` only prints a placeholder message. `inspect` is read-only and reports diagnostics without failing the command (exit `0`); it does not expand Version Catalog bundles.
 - Inspection is static text parsing: custom catalog file names, certain Groovy DSL forms, and dynamically computed values are reported as unknown rather than evaluated.
 - `acli create` supports Kotlin+Compose, Kotlin+XML, and Java+XML. Java+Compose is not supported and is rejected. By default `acli create` does not run Gradle; `--validate` is opt-in, requires a configured Android SDK/JDK (otherwise it reports `NOT RUN` with a reason), and exits `1` when validation fails. Generated projects target compileSdk `36`, AGP `9.5.3`, Gradle `9.6.0`, Kotlin `2.5.0`.
-- `acli init` writes `acli.yaml` but nothing parses or validates `acli.yaml` yet; schema remains Proposed.
+- `acli init` writes `acli.yaml`; the schema-v1 loader/validator (`ACLI-024`, [ADR-004](docs/decisions/ADR-004-configuration-parsing.md)) loads it read-only, but no CLI command surfaces configuration values yet.
 - The generated Windows distribution launcher (`build\install\acli\bin\acli.bat`) requires a **Java 21** runtime because the application is compiled for Java 21. Running it with Java 17 fails; see [docs/development/setup.md](docs/development/setup.md) for selecting Java 21.
 - The first wrapper run and dependency resolution require network access.
 
@@ -135,6 +136,7 @@ In short: keep changes focused, add tests for behavior, run the wrapper build be
 | [docs/decisions/ADR-001-cli-technology.md](docs/decisions/ADR-001-cli-technology.md) | Accepted CLI technology: Kotlin/JVM + Clikt `5.2.1` + Mordant `3.1.1` |
 | [docs/decisions/ADR-002-project-architecture.md](docs/decisions/ADR-002-project-architecture.md) | Proposed project architecture and dependency direction |
 | [docs/decisions/ADR-003-code-generation.md](docs/decisions/ADR-003-code-generation.md) | Proposed code and template generation approach |
+| [docs/decisions/ADR-004-configuration-parsing.md](docs/decisions/ADR-004-configuration-parsing.md) | Accepted configuration parsing approach for `acli.yaml` (dependency-free strict subset parser) |
 | [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md) | Proposed CLI command surface and behavior |
 | [docs/specifications/project-configuration.md](docs/specifications/project-configuration.md) | Proposed `acli.yaml` project configuration |
 | [docs/specifications/android-support.md](docs/specifications/android-support.md) | Proposed Android technology support |

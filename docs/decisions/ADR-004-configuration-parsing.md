@@ -1,0 +1,40 @@
+# ADR-004: Configuration Parsing for `acli.yaml`
+
+## Status
+
+**Accepted — 2026-12-23.** `acli.yaml` schema version 1 is loaded and validated by a dependency-free strict subset parser in `src/main/kotlin/org/example/acli/core/configuration/` (`ACLI-024`). No YAML library is added to the build. [ADR-003](ADR-003-code-generation.md) remains **Proposed**; this decision does not approve its generation dependencies.
+
+## Context
+
+`acli init` writes `acli.yaml` (schema version 1) and later commands (`validate`, `deps`, `doctor`, migrations) need to read it. The proposed project configuration format ([project-configuration.md](../specifications/project-configuration.md)) uses a deliberately small YAML shape: a top-level mapping with a `version` scalar, nested `project`, `build`, `android`, `templates`, and `generation` mappings, and scalar values (strings, integers, booleans, comments).
+
+Requirements for parsing:
+
+- Malformed YAML, duplicate keys, unknown fields, unsupported schema versions, invalid enums, invalid identifiers, and invalid version/API-level syntax must produce field-path errors and must never modify the file.
+- Parsing must be deterministic and free of secret exposure.
+- The project has not approved a YAML/kotlinx.serialization dependency; [ADR-003](ADR-003-code-generation.md) (which proposes YAML + kotlinx.serialization for generation) is still Proposed and no dependency may be added speculatively.
+
+## Decision
+
+Use a **dependency-free, strict subset parser** for `acli.yaml` schema version 1:
+
+- Supported syntax: nesting by spaces, mappings (`key: value`), double/single-quoted strings with basic escapes, plain strings, integers, booleans, and comments (`#` outside quotes). Tabs for indentation are rejected.
+- Rejected syntax: lists, inline collections, null values, unknown keys, duplicate keys, malformed mapping lines, unexpected indentation, unterminated/malformed quoted strings, and unsupported schema versions.
+- `AcliConfigLoader` returns a sealed `ConfigLoadResult` (`Valid`, `Invalid` with field-path errors, `Missing`) and is strictly read-only.
+- Typed configuration models live in `core/domain/AcliConfiguration.kt`; schema validation is separate from syntax parsing; a `ConfigConsistencyChecker` compares loaded values with detected project facts without rewriting either side.
+- If future schema versions need lists, anchors/aliases, multiline scalars, or full YAML features, this decision must be revisited (with a new or updated ADR) before extending the parser or adding a YAML library.
+
+## Alternatives considered
+
+| Alternative | Why considered | Why rejected for schema version 1 |
+| --- | --- | --- |
+| **Add a YAML library (for example Kaml/SnakeYAML) with kotlinx.serialization** | Mature parsing of general YAML | Adds unapproved dependencies before ADR-003 is decided; the schema needs only mappings and scalars, so the dependency cost is not justified yet. Revisit if `acli.yaml` grows beyond this subset. |
+| **Regex/line-based extraction without a parser structure** | Minimal code | Fragile for nested mappings, comments, and duplicate detection; does not produce reliable indentation/duplicate errors. Rejected. |
+| **Dependency-free subset parser (chosen)** | No new dependencies; strict validation tailored to schema v1; deterministic field-path errors | Must be maintained alongside schema changes and cannot parse arbitrary YAML; accepted as the narrow, honest scope for the current draft schema. |
+
+## Consequences
+
+- No build or runtime dependency is added; ADR-003 remains open for Phase 5 generation libraries.
+- `acli.yaml` files using unsupported YAML features are rejected with clear errors rather than partially parsed.
+- The loader and consistency checker provide the read-only foundation for `acli validate`, `acli deps`, `acli doctor`, and future migrations.
+- Schema changes that require richer YAML must revisit this ADR explicitly.

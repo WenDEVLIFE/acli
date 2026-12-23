@@ -1,6 +1,6 @@
 # ACLI Project Configuration (`acli.yaml`)
 
-> **Status: Draft schema — written by `acli init`, not yet parsed.** `acli init` creates `acli.yaml` from detected project facts (`ACLI-022`); no loader or validator parses the file yet. No `acli.yaml` file exists in this repository, and no command other than `init` reads or writes one.
+> **Status: Draft schema — written by `acli init` and loaded/validated read-only by the schema-v1 loader (`ACLI-024`); no CLI command surfaces it yet.** The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
 
 ## Purpose and scope
 
@@ -17,9 +17,9 @@
 | File name | `acli.yaml` |
 | Location | Project root of the managed Android project (single file per repository; multi-module details are an open question) |
 | Encoding | UTF-8 |
-| Format | YAML (decoded by a YAML library, not yet selected, into kotlinx.serialization models — proposed, see [ADR-003](../decisions/ADR-003-code-generation.md)) |
+| Format | YAML subset parsed by the dependency-free loader (`ACLI-024`, [ADR-004](../decisions/ADR-004-configuration-parsing.md)); no YAML library is added |
 
-`acli init` now writes this file; no code loads or validates it yet ([cli-commands.md](cli-commands.md)). `acli create` does not yet write `acli.yaml`.
+`acli init` writes this file and `AcliConfigLoader` validates schema version 1 read-only (`ACLI-024`); no CLI command consumes configuration yet ([cli-commands.md](cli-commands.md)). `acli create` does not yet write `acli.yaml`.
 
 ## Draft file format
 
@@ -116,7 +116,7 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 | `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. |
 | `acli deps` / `acli generate` | Read configuration for defaults and target conventions; do not modify `acli.yaml` unless an explicit option requests it. |
 
-`acli init` is implemented and writes the file; no command reads or validates `acli.yaml` yet ([cli-commands.md](cli-commands.md)).
+`acli init` is implemented and writes the file; the schema-v1 loader (`ACLI-024`) validates it read-only, but no command exposes or consumes those values yet ([cli-commands.md](cli-commands.md)).
 
 ## Open questions
 
