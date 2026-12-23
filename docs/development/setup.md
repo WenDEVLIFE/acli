@@ -87,7 +87,7 @@ gradlew.bat test --console=plain
 ./gradlew test --console=plain
 ```
 
-`testImplementation(libs.kotlin.test)` (from `gradle/libs.versions.toml`) and `tasks.test { useJUnitPlatform() }` are configured. The initial suite in `src/test/kotlin/AcliHelpTest.kt` covers root help, short help (`-h`), `doctor --help`, and `--version`; see [testing.md](testing.md) and task `ACLI-006` in [TASK.md](../../TASK.md).
+`testImplementation(libs.kotlin.test)` (from `gradle/libs.versions.toml`) and `tasks.test { useJUnitPlatform() }` are configured. The initial suite in `src/test/kotlin/wendev/acli/AcliHelpTest.kt` covers root help, short help (`-h`), `doctor --help`, and `--version`; see [testing.md](testing.md) and task `ACLI-006` in [TASK.md](../../TASK.md).
 
 ## Running the CLI
 
@@ -130,7 +130,7 @@ What does not work yet:
 2. Use the Gradle Wrapper (`gradle-wrapper.properties`) rather than a local Gradle distribution.
 3. Ensure the project SDK/toolchain resolves to JVM 21 (or allow the Foojay resolver to provide it).
 4. Do not commit IDE local state. `.idea/` mostly contains ignored files; keep local configuration out of commits.
-5. Run configurations can use the Gradle `run` task (main class `org.example.MainKt`).
+5. Run configurations can use the Gradle `run` task (main class `wendev.acli.MainKt`).
 
 ## AI agent setup (OpenCode)
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted — 2026-12-23.** `acli.yaml` schema version 1 is loaded and validated by a dependency-free strict subset parser in `src/main/kotlin/org/example/acli/core/configuration/` (`ACLI-024`). No YAML library is added to the build. [ADR-003](ADR-003-code-generation.md) was still **Proposed** when this decision was made; it was later accepted (2026-12-23) for KotlinPoet/Mustache only, not for YAML parsing.
+**Accepted — 2026-12-23.** `acli.yaml` schema version 1 is loaded and validated by a dependency-free strict subset parser in `src/main/kotlin/wendev/acli/core/configuration/` (`ACLI-024`). No YAML library is added to the build. [ADR-003](ADR-003-code-generation.md) was still **Proposed** when this decision was made; it was later accepted (2026-12-23) for KotlinPoet/Mustache only, not for YAML parsing.
 
 ## Context
 

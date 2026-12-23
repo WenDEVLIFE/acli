@@ -12,7 +12,7 @@
 | Error handling | Structured errors mapped at the CLI boundary (validation/doctor findings, conflict exceptions, Clikt errors with documented exit codes) | Continue mapping expected failures to concise messages and documented exit codes (`ACLI-012`) |
 | Dependency injection | None used | Constructor injection; composition root at CLI entry |
 | Logging / terminal output | Root command prints via a Mordant `Terminal`; `DoctorCommand` uses Clikt `echo` | Mordant-based terminal output (implemented, ADR-001); conventions below (`ACLI-009`) |
-| Code organization | Single root module, `src/main/kotlin/` (`Main.kt`, `AcliVersion.kt`) | Boundaries from [architecture.md](../architecture.md) (proposed) |
+| Code organization | Single root module, `src/main/kotlin/wendev/acli/` (`Main.kt`, `AcliVersion.kt`, subpackages) | Boundaries from [architecture.md](../architecture.md) (proposed) |
 | Documentation | README/docs baseline | KDoc for public API; ADRs and specs updated with changes |
 
 ## Kotlin conventions (ACLI codebase)
@@ -44,7 +44,7 @@ ACLI itself is Kotlin. Java conventions apply to Java source code **generated fo
 
 | Element | Convention | Example (proposed) |
 | --- | --- | --- |
-| Packages | lowercase, reverse-DNS or project namespace | `org.example.acli.cli` (no longer the template `org.example` package) |
+| Packages | lowercase, reverse-DNS or project namespace | `wendev.acli.cli` (project namespace `wendev.acli`) |
 | Classes / interfaces / objects | `UpperCamelCase`, noun phrases | `ProjectInspector`, `ChangePlan` |
 | Functions / properties | `lowerCamelCase`, verb phrases for functions | `inspectProject()`, `resolveTemplate()` |
 | Constants / enum entries | `UPPER_SNAKE_CASE` (enum entries may use Kotlin style) | `MAX_RETRIES` |
@@ -90,7 +90,7 @@ These conventions are **agreed** (`ACLI-009`). The CLI runtime exists (`AcliComm
 ## Code organization
 
 - Follow the proposed boundaries in [architecture.md](../architecture.md) and [ADR-002](../decisions/ADR-002-project-architecture.md): CLI command handling stays thin, application services orchestrate, engines perform inspection/generation/validation, and integrations contribute Android-library-specific knowledge.
-- **Current reality:** a single root Gradle module with `src/main/kotlin/Main.kt` and `src/main/kotlin/AcliVersion.kt`, plus `src/test/kotlin/AcliHelpTest.kt`. Do not create modules or packages ahead of real code.
+- **Current reality:** a single root Gradle module with `src/main/kotlin/wendev/acli/Main.kt` and `src/main/kotlin/wendev/acli/AcliVersion.kt`, plus `src/test/kotlin/wendev/acli/AcliHelpTest.kt`. Do not create modules or packages ahead of real code.
 - Commands must not write project files directly; mutating operations go through the application service and safe-write/validation boundary.
 - Keep generated Android project concerns out of the ACLI runtime; never apply AGP to ACLI.
 - Tests mirror the production package structure under `src/test/kotlin/`.

@@ -5,7 +5,7 @@ plugins {
     application
 }
 
-group = "org.example"
+group = "wendev.acli"
 
 val releaseVersion = providers.gradleProperty("releaseVersion")
 if (releaseVersion.isPresent) {
@@ -28,7 +28,7 @@ dependencies {
 }
 
 application {
-    mainClass.set("org.example.MainKt")
+    mainClass.set("wendev.acli.MainKt")
 }
 
 distributions {

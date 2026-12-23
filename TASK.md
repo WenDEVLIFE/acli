@@ -40,7 +40,8 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | Generated project template | Kotlin baseline `2.4.10` (lowered from `2.5.0` in `ACLI-032` so Hilt `2.61` can read generated Kotlin metadata; KSP `2.3.16`, Room `2.8.5`, Hilt `2.61`, Ktor `3.5.4` validated together) |
 | Generation validation matrix | **Implemented (`ACLI-033`)**: `GenerationMatrixTest` covers deterministic screens/integrations/combined projects, duplicates, unsupported combinations, and clean generated projects; real-build matrix (3 screen + 12 integration combinations) recorded in [generation-matrix.md](docs/specifications/generation-matrix.md) with limitations/not-validated notes |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
-| CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
+| Project coordinates | Renamed from `org.example` to `wendev.acli` (2026-12-24): `group = "wendev.acli"`, root package `wendev.acli` under `src/main/kotlin/wendev/acli/`, `mainClass = "wendev.acli.MainKt"`, tests under `src/test/kotlin/wendev/acli/` |
+| CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `wendev.acli.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
 | CI | **Implemented** (`ACLI-011`, `ACLI-036`, `ACLI-037`): `.github/workflows/ci.yml` builds, tests, runs CLI automation smoke, and runs a Linux release-artifact smoke (checksums, zip extraction, POSIX launcher, LICENSE/NOTICE); `.github/workflows/release.yml` publishes tag-driven releases; first green CI run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 |
 | License | **Apache License 2.0** — `LICENSE` and `NOTICE` added, included in distribution archives (`ACLI-037`) |
@@ -88,7 +89,7 @@ Phase 5 progress (complete):
 - Tests: 165 total (`IntegrationPlannerTest` 2, `GenerateIntegrationServiceTest` 11, `GenerateIntegrationCommandTest` 5, `GenerationMatrixTest` 4 added).
 - Phase 5 is complete. Phase 6 is complete: `ACLI-034`, `ACLI-035`, `ACLI-036`, and `ACLI-037` complete.
 
-Phase 4 progress (`src/main/kotlin/org/example/acli/`):
+Phase 4 progress (`src/main/kotlin/wendev/acli/`):
 
 - `core/domain/AcliConfiguration.kt`: typed schema-v1 configuration models (`AcliConfiguration`, `AcliProjectConfig`, `AcliBuildConfig`, `AcliAndroidConfig`, `AcliTemplatesConfig`, `AcliGenerationConfig`).
 - `core/configuration/AcliConfigLoader.kt`: read-only strict YAML-subset parser + schema validator returning `Valid`/`Invalid` (field-path errors) / `Missing`; rejects malformed syntax, duplicate keys, unknown fields, unsupported versions, invalid enums/identifiers/versions/API levels, tabs/lists/inline collections; documented in [ADR-004](docs/decisions/ADR-004-configuration-parsing.md).
@@ -106,7 +107,7 @@ Phase 1 foundation (complete): Kotlin/JVM Gradle scaffold with Version Catalog, 
 
 Phase 2 inspection (complete): read-only `acli inspect [path]` with facts, declared dependencies, and diagnostics, plus automated fixture tests.
 
-Phase 3 creation progress (`src/main/kotlin/org/example/acli/`):
+Phase 3 creation progress (`src/main/kotlin/wendev/acli/`):
 
 - `core/domain/ProjectCreation.kt`: `ProjectLanguage`, `UiToolkit`, `ProjectSpec`, `PlannedFile`, `ChangePlan`.
 - `core/common/ProjectFileWriter.kt`: conflict-checked, temp-file/atomic-move safe writer; refuses existing paths and marks `gradlew` executable on POSIX.
@@ -157,7 +158,7 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Real-build validation results are recorded per combination where the environment supports them (Android SDK/JDK/network), with explicit "not validated" notes otherwise.
     - Documentation (cli-commands, android-support, README) reflects the implemented generation catalogue and limitations.
   - **Evidence:**
-    - `src/test/kotlin/org/example/acli/core/application/GenerationMatrixTest.kt` (4 tests): (1) screen matrix for Kotlin+Compose, Kotlin+XML, Java+XML — dry-run writes nothing, deterministic preview/content across two fresh projects, clean generated project (inspector + `DependencyReportBuilder` no findings + `ValidateProjectService` no `ERROR`), duplicate refusal; (2) integration matrix for all 6 integrations × {Kotlin+Compose, Kotlin+XML} — dry-run writes nothing, deterministic preview/content, Koin Compose vs XML dependency difference, Hilt manifest registration, clean generated project, duplicate refusal; (3) combined all-six integration project per UI — deterministic output across two fresh projects, single `ksp` entry/alias (shared Room/Hilt), Hilt plugin/manifest, duplicates refused; (4) unsupported/failure matrix — all integrations rejected on Java XML and Java+Compose fixtures, Java+Compose screen rejected, Java XML screen still works, invalid integration/screen names, non-Android targets, missing targets.
+    - `src/test/kotlin/wendev/acli/core/application/GenerationMatrixTest.kt` (4 tests): (1) screen matrix for Kotlin+Compose, Kotlin+XML, Java+XML — dry-run writes nothing, deterministic preview/content across two fresh projects, clean generated project (inspector + `DependencyReportBuilder` no findings + `ValidateProjectService` no `ERROR`), duplicate refusal; (2) integration matrix for all 6 integrations × {Kotlin+Compose, Kotlin+XML} — dry-run writes nothing, deterministic preview/content, Koin Compose vs XML dependency difference, Hilt manifest registration, clean generated project, duplicate refusal; (3) combined all-six integration project per UI — deterministic output across two fresh projects, single `ksp` entry/alias (shared Room/Hilt), Hilt plugin/manifest, duplicates refused; (4) unsupported/failure matrix — all integrations rejected on Java XML and Java+Compose fixtures, Java+Compose screen rejected, Java XML screen still works, invalid integration/screen names, non-Android targets, missing targets.
     - Full suite on 2026-12-23: `gradlew.bat test --rerun-tasks --console=plain` -> 165 tests, 0 failures; `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; documentation link check -> `LINKS_OK`.
     - Real-build matrix (JDK 21 `%USERPROFILE%\.jdks\temurin-21`, `ANDROID_HOME=E:\Android`, Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.4.10`, compileSdk/targetSdk `36`, Windows, 2026-12-23; fresh `acli create` projects then `acli generate ...` then `gradlew.bat assembleDebug testDebugUnitTest --console=plain`): screens — Kotlin Compose `Home` (1 change), Kotlin XML `Settings` (3), Java XML `Profile` (3) -> all `BUILD SUCCESSFUL`; integrations on both Kotlin Compose and Kotlin XML projects — Room, DataStore, Retrofit, Ktor, Hilt (4 changes each Hilt case), Koin -> all 12 `BUILD SUCCESSFUL`; Java integration attempts rejected (exit `2`).
     - Documentation: added `docs/specifications/generation-matrix.md` (catalogue, versions, automated matrix, real-build per-combination results, environment, explicit not-validated notes: macOS/Linux real builds, device/runtime tests, Groovy DSL, custom catalogs, multi-module generation, newer dependency versions); updated `docs/specifications/android-support.md` support matrix and profile status, `docs/specifications/cli-commands.md` generate status/matrix link, `README.md` status/rows/tests/docs table/limitations, plus `docs/roadmap.md`, `docs/architecture.md`, `docs/development/testing.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/project.md`, `docs/requirements.md`, `AGENTS.md`, `CONTRIBUTING.md`, `TASK.md`.
@@ -246,7 +247,7 @@ None.
 ## Completed Tasks
 
 - [x] **ACLI-001 — Initialize the Kotlin/JVM Gradle project**
-  - **Evidence:** `build.gradle.kts` (Kotlin JVM plugin `2.4.10`, `group = "org.example"`, `version = "1.0-SNAPSHOT"`, Maven Central, `testImplementation(kotlin("test"))`, `kotlin { jvmToolchain(21) }`, `tasks.test { useJUnitPlatform() }`), `settings.gradle.kts` (Foojay resolver convention `1.0.0`, `rootProject.name = "acli"`), `gradle.properties` (`kotlin.code.style=official`), `src/main/kotlin/Main.kt` (default Kotlin template).
+  - **Evidence:** `build.gradle.kts` (Kotlin JVM plugin `2.4.10`, `group = "wendev.acli"`, `version = "1.0-SNAPSHOT"`, Maven Central, `testImplementation(kotlin("test"))`, `kotlin { jvmToolchain(21) }`, `tasks.test { useJUnitPlatform() }`), `settings.gradle.kts` (Foojay resolver convention `1.0.0`, `rootProject.name = "acli"`), `gradle.properties` (`kotlin.code.style=official`), `src/main/kotlin/wendev/acli/Main.kt` (default Kotlin template).
   - **Note:** No `application` plugin and no CLI dependencies were added. Verified build on 2026-12-21: `gradlew.bat build --console=plain` succeeded with `:test NO-SOURCE`.
 
 - [x] **ACLI-002 — Configure Gradle Wrapper**
@@ -275,7 +276,7 @@ None.
 
 - [x] **ACLI-006 — Establish initial testing infrastructure**
   - Kotlin Test and JUnit Platform configured.
-  - Added automated CLI tests under `src/test/kotlin/org/example/`.
+  - Added automated CLI tests under `src/test/kotlin/wendev/acli/`.
   - Tests cover root help, short help, doctor help, and version output.
   - Tests are deterministic and require no network access.
   - Verified through Gradle Wrapper.
@@ -295,7 +296,7 @@ None.
 
 - [x] **ACLI-003 — Bootstrap CLI runtime and entry point**
   - **Evidence:**
-    - `build.gradle.kts` applies the Gradle `application` plugin with `mainClass.set("org.example.MainKt")` and declares `implementation("com.github.ajalt.clikt:clikt:5.2.1")` and `implementation("com.github.ajalt.mordant:mordant:3.1.1")`.
+    - `build.gradle.kts` applies the Gradle `application` plugin with `mainClass.set("wendev.acli.MainKt")` and declares `implementation("com.github.ajalt.clikt:clikt:5.2.1")` and `implementation("com.github.ajalt.mordant:mordant:3.1.1")`.
     - Dependency resolution note: `kotlin-stdlib` is declared at `2.4.10` through the Kotlin Gradle plugin, and Gradle resolves `kotlin-stdlib` to `2.4.21` via conflict resolution.
     - `AcliCommand` is implemented with Clikt and a Mordant `Terminal`; template greeting and loop removed; placeholder root command output and `--help` work.
     - Verified commands and outcomes:
@@ -323,7 +324,7 @@ None.
     - Added `gradle/libs.versions.toml` with `[versions]` (`kotlin = "2.4.10"`, `clikt = "5.2.1"`, `mordant = "3.1.1"`), `[libraries]` (`clikt`, `mordant`, `kotlin-test`), and `[plugins]` (`kotlin-jvm`).
     - `build.gradle.kts` now uses `alias(libs.plugins.kotlin.jvm)`, `implementation(libs.clikt)`, `implementation(libs.mordant)`, and `testImplementation(libs.kotlin.test)`; no versions are repeated inline.
     - `settings.gradle.kts` keeps `id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"` inline: `alias(libs.plugins...)` in the settings `plugins {}` block fails with `Unresolved reference 'libs'` because Gradle resolves settings plugins before the catalog is available. The Foojay version is removed from the catalog, so it is not duplicated.
-    - Verified on 2026-12-22: `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; `gradlew.bat test --rerun-tasks --console=plain` -> `BUILD SUCCESSFUL`, `org.example.AcliHelpTest` 4 tests, 0 failures; `gradlew.bat dependencies --configuration runtimeClasspath` still resolves `kotlin-stdlib:2.4.10 -> 2.4.21` with Clikt `5.2.1` and Mordant `3.1.1`.
+    - Verified on 2026-12-22: `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; `gradlew.bat test --rerun-tasks --console=plain` -> `BUILD SUCCESSFUL`, `wendev.acli.AcliHelpTest` 4 tests, 0 failures; `gradlew.bat dependencies --configuration runtimeClasspath` still resolves `kotlin-stdlib:2.4.10 -> 2.4.21` with Clikt `5.2.1` and Mordant `3.1.1`.
     - [docs/development/build-system.md](docs/development/build-system.md) updated from "planned" to implemented (status table, build configuration, plugin/dependency declaration, catalog conventions, tasks, reproducibility).
   - **Note:** The Foojay settings plugin is the documented inline exception.
 
@@ -349,9 +350,9 @@ None.
 
 - [x] **ACLI-015 — Define inspection domain model and read-only Gradle project detection**
   - **Evidence:**
-    - Added `src/main/kotlin/org/example/acli/core/domain/InspectionFacts.kt`: `Fact` (Detected/Inferred/Unknown with `FactSource` and `Confidence`), `ProjectSnapshot`, `ModuleSnapshot`, `CatalogSnapshot`, `LanguageFacts`, `UiFacts`, `AndroidSdkFacts`.
-    - Added `src/main/kotlin/org/example/acli/engines/project/GradleFileParser.kt` (comment stripping, module `include` parsing, `plugins {}` parsing with catalog alias resolution, minimal TOML catalog parser) and `ProjectInspector.kt` detecting Android project presence, modules, wrapper version, AGP/Kotlin plugin versions, and Version Catalog presence/entries. Conflicts, versionless plugins, missing wrapper/catalog, and unreadable files are reported as `Unknown` with reasons.
-    - Added `src/test/kotlin/org/example/acli/engines/project/ProjectInspectorTest.kt` covering single-module, multi-module + catalog, partial (versionless/no wrapper), non-Android, missing target, and read-only (tree unchanged) cases.
+    - Added `src/main/kotlin/wendev/acli/core/domain/InspectionFacts.kt`: `Fact` (Detected/Inferred/Unknown with `FactSource` and `Confidence`), `ProjectSnapshot`, `ModuleSnapshot`, `CatalogSnapshot`, `LanguageFacts`, `UiFacts`, `AndroidSdkFacts`.
+    - Added `src/main/kotlin/wendev/acli/engines/project/GradleFileParser.kt` (comment stripping, module `include` parsing, `plugins {}` parsing with catalog alias resolution, minimal TOML catalog parser) and `ProjectInspector.kt` detecting Android project presence, modules, wrapper version, AGP/Kotlin plugin versions, and Version Catalog presence/entries. Conflicts, versionless plugins, missing wrapper/catalog, and unreadable files are reported as `Unknown` with reasons.
+    - Added `src/test/kotlin/wendev/acli/engines/project/ProjectInspectorTest.kt` covering single-module, multi-module + catalog, partial (versionless/no wrapper), non-Android, missing target, and read-only (tree unchanged) cases.
   - **Note:** Parsing is static text inspection only; no target code or Gradle build is executed. Custom catalog names, Groovy edge cases, and dynamically computed values are reported as unknown/not handled.
 
 - [x] **ACLI-016 — Detect source languages, UI signals, manifests, IDs, and SDK levels**
@@ -361,10 +362,10 @@ None.
 
 - [x] **ACLI-017 — Implement the read-only `acli inspect` command**
   - **Evidence:**
-    - Added `src/main/kotlin/org/example/acli/core/application/InspectProjectService.kt` and `src/main/kotlin/org/example/acli/cli/InspectCommand.kt`; wired `inspect` into `AcliCommand` in `src/main/kotlin/Main.kt`.
+    - Added `src/main/kotlin/wendev/acli/core/application/InspectProjectService.kt` and `src/main/kotlin/wendev/acli/cli/InspectCommand.kt`; wired `inspect` into `AcliCommand` in `src/main/kotlin/wendev/acli/Main.kt`.
     - `acli inspect [path]` (default: current directory) prints detected facts with sources; unknown facts show the reason; missing/invalid target prints an error to stderr and exits `1` (`CliktError(statusCode = 1)`).
     - Root placeholder output no longer prints before subcommand output (`AcliCommand.run()` returns when a subcommand was invoked).
-    - Added `src/test/kotlin/org/example/acli/cli/InspectCommandTest.kt` (detected facts output, missing directory exit code `1`).
+    - Added `src/test/kotlin/wendev/acli/cli/InspectCommandTest.kt` (detected facts output, missing directory exit code `1`).
     - Verified on 2026-12-22: `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; `gradlew.bat test --console=plain` -> 12 tests, 0 failures (`AcliHelpTest` 4, `ProjectInspectorTest` 6, `InspectCommandTest` 2); `gradlew.bat run --args="inspect ." --console=plain` printed the inspection report for the ACLI repository.
   - **Note:** Dependency listing and basic diagnostics are tracked separately in `ACLI-018`.
 
@@ -378,14 +379,14 @@ None.
 
 - [x] **ACLI-019 — Define project creation model, safe-write boundary, and `acli create` application service**
   - **Evidence:**
-    - `src/main/kotlin/org/example/acli/core/domain/ProjectCreation.kt`: `ProjectLanguage`, `UiToolkit`, `ProjectSpec`, `PlannedFile`, `ChangePlan`.
-    - `src/main/kotlin/org/example/acli/core/common/ProjectFileWriter.kt`: validates planned paths stay inside the target root, checks all conflicts before writing, writes via temp file + atomic move, and marks `gradlew` executable on POSIX.
-    - `src/main/kotlin/org/example/acli/core/application/CreateProjectService.kt`: validates project name/package/applicationId, rejects Java+Compose with a clear message, refuses non-empty targets (listing existing entries), supports dry-run without writing, and delegates to the generator/writer.
+    - `src/main/kotlin/wendev/acli/core/domain/ProjectCreation.kt`: `ProjectLanguage`, `UiToolkit`, `ProjectSpec`, `PlannedFile`, `ChangePlan`.
+    - `src/main/kotlin/wendev/acli/core/common/ProjectFileWriter.kt`: validates planned paths stay inside the target root, checks all conflicts before writing, writes via temp file + atomic move, and marks `gradlew` executable on POSIX.
+    - `src/main/kotlin/wendev/acli/core/application/CreateProjectService.kt`: validates project name/package/applicationId, rejects Java+Compose with a clear message, refuses non-empty targets (listing existing entries), supports dry-run without writing, and delegates to the generator/writer.
     - Tests: `CreateProjectServiceTest` (6) covering creation + inspector round-trip, empty existing directory, non-empty target conflict without changes, dry-run, invalid inputs, and Java+Compose rejection.
 
 - [x] **ACLI-020 — Maintained Android project templates (Gradle Kotlin DSL + Version Catalog)**
   - **Evidence:**
-    - `src/main/kotlin/org/example/acli/engines/generator/ProjectGenerator.kt` emits deterministic file sets for Kotlin+Compose, Kotlin+XML, and Java+XML: Gradle wrapper (jar, scripts, properties), `settings.gradle.kts`, root/app `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `.gitignore`, `proguard-rules.pro`, manifest, strings/resources/layout/themes as applicable, `MainActivity`, and a JUnit4 unit test. Java+Compose is not supported and rejected by validation.
+    - `src/main/kotlin/wendev/acli/engines/generator/ProjectGenerator.kt` emits deterministic file sets for Kotlin+Compose, Kotlin+XML, and Java+XML: Gradle wrapper (jar, scripts, properties), `settings.gradle.kts`, root/app `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml`, `.gitignore`, `proguard-rules.pro`, manifest, strings/resources/layout/themes as applicable, `MainActivity`, and a JUnit4 unit test. Java+Compose is not supported and rejected by validation.
     - Template versions: Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, compileSdk `36`, minSdk `24`, targetSdk `36`; Kotlin Compose uses AGP 9 built-in Kotlin plus the Compose compiler plugin; Kotlin XML aligns KGP via `kotlin-jvm apply false`; Java XML has no Kotlin entries. Dependency versions pinned to compileSdk-36-compatible stable releases (core-ktx `1.16.0`, appcompat `1.7.1`, material `1.12.0`, activity-compose `1.10.1`, Compose BOM `2025.06.01`, JUnit `4.13.2`).
     - Wrapper template resources copied into `src/main/resources/templates/wrapper/` (Gradle wrapper jar and scripts).
     - Tests: `ProjectGeneratorTest` (4) covering determinism, each combination, XML escaping, and catalog/plugin content. `ProjectInspector` updated to fall back to `org.jetbrains.kotlin.*` plugin declarations when no platform Kotlin plugin is declared (Compose plugin with AGP 9 built-in Kotlin).
@@ -393,7 +394,7 @@ None.
 
 - [x] **ACLI-021 — Implement `acli create` CLI command and verify generated projects with real builds**
   - **Evidence:**
-    - `src/main/kotlin/org/example/acli/cli/CreateCommand.kt` wired into `AcliCommand`: `acli create <directory> --name <name> --package <pkg> [--application-id <id>] --language <kotlin|java> --ui <compose|xml> [--dry-run]`; prints written files or dry-run plan; invalid input exits `2`, target conflict exits `1`.
+    - `src/main/kotlin/wendev/acli/cli/CreateCommand.kt` wired into `AcliCommand`: `acli create <directory> --name <name> --package <pkg> [--application-id <id>] --language <kotlin|java> --ui <compose|xml> [--dry-run]`; prints written files or dry-run plan; invalid input exits `2`, target conflict exits `1`.
     - Tests: `CreateCommandTest` (5) covering creation, dry-run, conflict exit code and untouched files, unsupported combination exit code, and help output. Full suite: `gradlew.bat test --console=plain` -> 32 tests, 0 failures.
     - Real build validation of generated projects (JDK 21 at `%USERPROFILE%\.jdks\temurin-21`, `ANDROID_HOME=E:\Android`):
       - Kotlin+Compose: `gradlew.bat assembleDebug testDebugUnitTest --console=plain` -> `BUILD SUCCESSFUL`.

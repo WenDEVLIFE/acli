@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted — 2026-12-22.** The repository remains a single root Gradle module (`acli`) with the bootstrapped root CLI entry point in `src/main/kotlin/Main.kt`. No `apps/`, `core/`, `engines/`, `integrations/`, `templates/`, `tests/`, or `examples/` Gradle modules exist. No speculative Gradle modules should be created; modules will be introduced progressively when real implementation needs justify them.
+**Accepted — 2026-12-22.** The repository remains a single root Gradle module (`acli`) with the bootstrapped root CLI entry point in `src/main/kotlin/wendev/acli/Main.kt`. No `apps/`, `core/`, `engines/`, `integrations/`, `templates/`, `tests/`, or `examples/` Gradle modules exist. No speculative Gradle modules should be created; modules will be introduced progressively when real implementation needs justify them.
 
 ## Context
 

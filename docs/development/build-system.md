@@ -12,7 +12,7 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }` |
 | Test task | **Implemented** | `kotlin-test` and JUnit Platform configured; 194 tests execute and pass (CLI, automation contract, inspection, multi-module diagnostics, generator, init, validation, configuration/migration, compatibility, dependency, edit, doctor, generation-plan, generate/integration, and generation-matrix suites) |
 | Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, and `kotlin-test` versions (`ACLI-010`). The Foojay settings plugin stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases |
-| `application` plugin / CLI runtime | **Implemented** | `mainClass.set("org.example.MainKt")`; `run`, `installDist`, `distZip`, and `distTar` tasks available (`ACLI-003`) |
+| `application` plugin / CLI runtime | **Implemented** | `mainClass.set("wendev.acli.MainKt")`; `run`, `installDist`, `distZip`, and `distTar` tasks available (`ACLI-003`) |
 | Release engineering | **Implemented** | Apache-2.0 `LICENSE`/`NOTICE` included in distributions; SemVer release version via `-PreleaseVersion`; reproducible archive settings; `releaseArtifacts`/`releaseChecksums` tasks; tag-driven `.github/workflows/release.yml`; **v1.0.0 published** at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0; see [release.md](release.md) and [ADR-005](../decisions/ADR-005-release-licensing.md) (`ACLI-037`) |
 | Multi-module build | **Proposed** | One root module today; module layout proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
 | CI | **Implemented** | `.github/workflows/ci.yml` runs tests, build, CLI automation smoke, and Linux release-artifact smoke on Java 21; first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 (`ACLI-011`, `ACLI-036`, `ACLI-037`) |
@@ -38,10 +38,10 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 ### `build.gradle.kts`
 
 - Applies `alias(libs.plugins.kotlin.jvm)` and `application`.
-- `group = "org.example"`; `version` defaults to `1.0-SNAPSHOT` and can be set for releases with `-PreleaseVersion=<semantic-version>` (validated against SemVer before use; see [release.md](release.md)).
+- `group = "wendev.acli"`; `version` defaults to `1.0-SNAPSHOT` and can be set for releases with `-PreleaseVersion=<semantic-version>` (validated against SemVer before use; see [release.md](release.md)).
 - Repositories: `mavenCentral()`.
 - Dependencies: `implementation(libs.clikt)`, `implementation(libs.mordant)`, and `testImplementation(libs.kotlin.test)`.
-- `application { mainClass.set("org.example.MainKt") }`.
+- `application { mainClass.set("wendev.acli.MainKt") }`.
 - `distributions.main.contents` includes `LICENSE` and `NOTICE` in addition to `bin/` and `lib/`.
 - `kotlin { jvmToolchain(21) }`.
 - `tasks.test { useJUnitPlatform() }`.
@@ -109,7 +109,7 @@ Gradle's base/Kotlin JVM lifecycle tasks are available, including `build`, `asse
 | --- | --- |
 | `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) | Compiles, assembles, and runs `check`, including `test`. Verified with the catalog on 2026-12-22: `BUILD SUCCESSFUL`. |
 | `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. Verified on 2026-12-23: 194 tests, 0 failures (`build/test-results/test/`). |
-| `gradlew.bat run --console=plain` (or `./gradlew run --console=plain`) | Compiles and runs `org.example.MainKt` (`AcliCommand`). Verified: succeeded. |
+| `gradlew.bat run --console=plain` (or `./gradlew run --console=plain`) | Compiles and runs `wendev.acli.MainKt` (`AcliCommand`). Verified: succeeded. |
 | `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/` (includes `LICENSE`/`NOTICE`). Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
 | `gradlew.bat releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain` (or `./gradlew releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain`) | Builds `acli-1.0.0.zip`, `acli-1.0.0.tar`, and `SHA256SUMS` under `build/distributions/`. Use `clean releaseArtifacts` for a clean release build; omit `-PreleaseVersion` for development snapshot artifacts. Verified on 2026-12-24: reproducible across two clean builds (identical `SHA256SUMS`); invalid versions fail configuration clearly. |
 
