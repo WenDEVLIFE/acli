@@ -47,3 +47,5 @@ data class GenerationChangePlan(val changes: List<GenerationChange>) {
 }
 
 class GenerationConflictException(message: String) : RuntimeException(message)
+
+class InvalidGenerationInputException(message: String) : RuntimeException(message)

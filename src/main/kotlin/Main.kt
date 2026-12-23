@@ -12,6 +12,7 @@ import com.github.ajalt.clikt.parameters.options.versionOption
 import org.example.acli.cli.CreateCommand
 import org.example.acli.cli.DepsCommand
 import org.example.acli.cli.DoctorCommand
+import org.example.acli.cli.GenerateCommand
 import org.example.acli.cli.InitCommand
 import org.example.acli.cli.InspectCommand
 import org.example.acli.cli.ValidateCommand
@@ -19,13 +20,16 @@ import org.example.acli.core.application.CreateProjectService
 import org.example.acli.core.application.DependenciesReportService
 import org.example.acli.core.application.DependencyEditService
 import org.example.acli.core.application.DoctorService
+import org.example.acli.core.application.GenerateFeatureService
 import org.example.acli.core.application.InitProjectService
 import org.example.acli.core.application.InspectProjectService
 import org.example.acli.core.application.ValidateProjectService
+import org.example.acli.core.common.GenerationPlanApplier
 import org.example.acli.core.common.ProjectFileEditor
 import org.example.acli.core.common.ProjectFileWriter
 import org.example.acli.engines.dependency.DependencyEditPlanner
 import org.example.acli.engines.dependency.DependencyReportBuilder
+import org.example.acli.engines.generator.GenerationPlanBuilder
 import org.example.acli.engines.generator.ProjectGenerator
 import org.example.acli.engines.generator.WrapperBuildValidator
 import org.example.acli.engines.project.ProjectInspector
@@ -54,6 +58,14 @@ class AcliCommand : CliktCommand(name = "acli") {
                     ProjectInspector(),
                     DependencyEditPlanner(),
                     ProjectFileEditor(),
+                    WrapperBuildValidator(),
+                ),
+            ),
+            GenerateCommand(
+                GenerateFeatureService(
+                    ProjectInspector(),
+                    GenerationPlanBuilder(),
+                    GenerationPlanApplier(),
                     WrapperBuildValidator(),
                 ),
             ),
