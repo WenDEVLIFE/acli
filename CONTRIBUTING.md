@@ -2,7 +2,7 @@
 
 ACLI is an Android Project Engineering CLI. Contributions are welcome: code, tests, documentation, specifications, and review.
 
-ACLI has completed Phases 1–6 of the roadmap; no public release or tag has been published yet. Read [README.md](README.md) for the verified project status, [docs/project.md](docs/project.md) for the product direction, [docs/development/release.md](docs/development/release.md) for the release process, and [LICENSE](LICENSE) for the license before picking up work.
+ACLI has completed Phases 1–6 of the roadmap and published **v1.0.0** (https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0). Read [README.md](README.md) for the verified project status, [docs/project.md](docs/project.md) for the product direction, [docs/development/release.md](docs/development/release.md) for the release process, and [LICENSE](LICENSE) for the license before picking up work.
 
 ## Before you start
 

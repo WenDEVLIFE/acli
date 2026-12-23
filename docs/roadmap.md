@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). No public release or tag has been published yet.
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). **v1.0.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -187,7 +187,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Non-interactive CLI automation contract: `--json` on every command/subcommand (compact deterministic schema-version-1 output on stdout, errors on stderr, human output unchanged without the flag), normalized exit codes (Clikt usage errors `2`, unexpected exceptions `4`), stream separation, and a CI automation smoke step; documented in [cli-automation.md](specifications/cli-automation.md) (`ACLI-036`).
 - Release engineering: Apache-2.0 `LICENSE`/`NOTICE` included in distributions, SemVer/tag governance (`-PreleaseVersion`, immutable `v*` tags), reproducible `zip`/`tar` archives with `SHA256SUMS` via `releaseArtifacts`, tag-driven `.github/workflows/release.yml` with least-privilege publishing, Linux CI release smoke, local Windows launcher/checksum verification, and rollback/security guidance in [release.md](development/release.md) and [ADR-005](decisions/ADR-005-release-licensing.md) (`ACLI-037`).
 
-**Remaining:** none for Phase 6. No public release/tag has been published yet; the first release requires pushing a `v<semantic-version>` tag.
+**Remaining:** none for Phase 6. `v1.0.0` is published (2026-12-23 UTC); future releases use new immutable `v<semantic-version>` tags.
 
 **Outcome:** ACLI supports long-term project evolution and team workflows: migrations, deeper diagnostics, CI usage, and distribution.
 

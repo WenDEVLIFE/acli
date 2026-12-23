@@ -1,6 +1,6 @@
 # Release Process
 
-> **Status: Implemented (`ACLI-037`).** ACLI is licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). Releases use Semantic Versioning, immutable `v<version>` tags, Gradle Wrapper builds, reproducible `zip`/`tar` archives, and SHA-256 checksums. **No public release or tag has been published yet**; the process below is ready for the first `v1.0.0` tag.
+> **Status: Implemented (`ACLI-037`).** ACLI is licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). Releases use Semantic Versioning, immutable `v<version>` tags, Gradle Wrapper builds, reproducible `zip`/`tar` archives, and SHA-256 checksums. **Current release: v1.0.0**, published 2026-12-23 UTC at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0.
 
 Governance decisions are recorded in [ADR-005](../decisions/ADR-005-release-licensing.md). Local build instructions are in [build-system.md](build-system.md) and [setup.md](setup.md).
 
@@ -79,12 +79,17 @@ cp build/distributions/SHA256SUMS /tmp/acli-sums-1
 diff -u /tmp/acli-sums-1 build/distributions/SHA256SUMS
 ```
 
-Archive tasks set `preserveFileTimestamps = false` and `reproducibleFileOrder = true`, so identical inputs produce identical `SHA256SUMS`. Recorded verification on 2026-12-24 (Windows, JDK 21, Gradle wrapper `9.3.0`): two clean builds of release `1.0.0` produced identical hashes:
+Archive tasks set `preserveFileTimestamps = false` and `reproducibleFileOrder = true`, so identical inputs produce identical `SHA256SUMS` within the same environment. Recorded verification on 2026-12-24 (Windows, JDK 21, Gradle wrapper `9.3.0`): two clean builds of release `1.0.0` produced identical hashes:
 
 - `acli-1.0.0.tar`: `2ed0992d9d1b84a2f93dbd9aadf832bf8b12f818c51f23a10dbaa83e4f70fac6`
 - `acli-1.0.0.zip`: `9a0489d4687e836b5bdcea13dc10bdb9704e0a7e1e8760774db1910d20b10378`
 
-(Hashes are environment/commit-specific examples; always rebuild and verify from the tagged commit.)
+The published `v1.0.0` artifacts were built on Linux CI and have different archive hashes, recorded in the release `SHA256SUMS`:
+
+- `acli-1.0.0.tar`: `77cb4219991479eb85c16424f808d47bdc0657f188ad055a3d452d49a591f1cb`
+- `acli-1.0.0.zip`: `a562a987f3bb3d99ec8e582b5f4d615222f03ceb881a2d67e8b3540517da2c9b`
+
+Cross-OS byte-identical archives are not guaranteed (platform archive metadata differs); verify reproducibility in the same environment and always verify downloaded artifacts against the release `SHA256SUMS`.
 
 Rejecting invalid versions:
 
@@ -92,6 +97,14 @@ Rejecting invalid versions:
 ./gradlew "-PreleaseVersion=not-semver" help --console=plain
 # fails with: releaseVersion must be a semantic version (for example 1.0.0); got 'not-semver'
 ```
+
+## Published releases
+
+| Release | Published (UTC) | Tag commit | Workflow run | Assets verified |
+| --- | --- | --- | --- | --- |
+| `v1.0.0` | 2026-12-23 16:23 | `1439265` | [51380523762](https://github.com/WenDEVLIFE/acli/actions/runs/51380523762) | `SHA256SUMS` verified on downloaded assets; zip extracted; `LICENSE`/`NOTICE` present; Windows `bin\acli.bat --version` reported `acli version 1.0.0` |
+
+Note: the first `v1.0.0` tag run failed **before publication** because `AcliHelpTest` hardcoded the `1.0-SNAPSHOT` version while the release build embeds `1.0.0`; the test now asserts the embedded `AcliVersion.current`. The unreleased tag was recreated once on the fix commit (`1439265`) and published; no release/assets existed for the failed attempt.
 
 ## Publishing a release (tag-driven)
 

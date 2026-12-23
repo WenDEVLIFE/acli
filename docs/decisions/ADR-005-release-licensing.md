@@ -36,7 +36,7 @@ ACLI is preparing for public distribution. Before this decision:
 ## Consequences
 
 - `LICENSE` (Apache-2.0) and `NOTICE` are added, included in distribution archives, and referenced from README/CONTRIBUTING.
-- Default local builds remain `1.0-SNAPSHOT`; no public release or tag has been published yet. The first release requires pushing a `vX.Y.Z` tag and letting the release workflow verify and publish.
+- Default local builds remain `1.0-SNAPSHOT`; the first release **v1.0.0** was published on 2026-12-23 UTC through the tag-driven workflow (https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0). Future releases require a new immutable `vX.Y.Z` tag and let the workflow verify and publish.
 - Reproducible archive and checksum behavior is enforced by build configuration and verified by local double clean builds (Windows/JDK 21) and the Linux CI release smoke. The POSIX launcher is tested in Linux CI; the Windows batch launcher is tested locally; macOS uses the same POSIX launcher but was not separately executed in this environment.
 - No new runtime, build, or release dependencies are introduced; build logic uses only Gradle core APIs and the existing wrapper.
 - Release outputs contain no secrets by design; release workflow uses least privilege and immutable tags/releases.
