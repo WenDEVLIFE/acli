@@ -77,3 +77,19 @@ jobs:
           fi
           grep -q "Error:" "$WORK/usage.err"
           echo "CLI automation smoke passed (JSON output and exit codes)."
+
+      - name: Release artifact smoke (Linux)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew clean releaseArtifacts "-PreleaseVersion=0.0.0-ci" --console=plain
+          cd build/distributions
+          sha256sum -c SHA256SUMS
+          WORK="$(mktemp -d)"
+          unzip -q "acli-0.0.0-ci.zip" -d "$WORK"
+          EXTRACTED="$WORK/acli-0.0.0-ci"
+          "$EXTRACTED/bin/acli" --version | grep -Fx "acli version 0.0.0-ci"
+          "$EXTRACTED/bin/acli" --help > /dev/null
+          test -f "$EXTRACTED/LICENSE"
+          test -f "$EXTRACTED/NOTICE"
+          echo "Release artifact smoke passed (checksum, LICENSE/NOTICE, POSIX launcher)."

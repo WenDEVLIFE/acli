@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release (Java 21)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve and validate release version from tag
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} must be v<semantic-version> (for example v1.0.0)."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: $VERSION"
+
+      - name: Build, test, and package release artifacts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./gradlew clean build releaseArtifacts "-PreleaseVersion=${VERSION}" --console=plain
+
+      - name: Verify archives and POSIX launcher
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd build/distributions
+          sha256sum -c SHA256SUMS
+          WORK="$(mktemp -d)"
+          unzip -q "acli-${VERSION}.zip" -d "$WORK"
+          EXTRACTED="$WORK/acli-${VERSION}"
+          "$EXTRACTED/bin/acli" --version | grep -Fx "acli version ${VERSION}"
+          "$EXTRACTED/bin/acli" --help > /dev/null
+          test -f "$EXTRACTED/LICENSE"
+          test -f "$EXTRACTED/NOTICE"
+          echo "Release artifacts verified (checksums, LICENSE/NOTICE, POSIX launcher)."
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "::error::Release ${GITHUB_REF_NAME} already exists; tags and releases are immutable."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            "build/distributions/acli-${VERSION}.zip" \
+            "build/distributions/acli-${VERSION}.tar" \
+            "build/distributions/SHA256SUMS" \
+            --title "ACLI ${VERSION}" \
+            --notes "Reproducible ACLI release ${VERSION} built from tag ${GITHUB_REF_NAME} with the Gradle Wrapper. Verify downloaded artifacts against SHA256SUMS."
