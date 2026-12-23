@@ -38,6 +38,6 @@ class AcliHelpTest {
         val result = AcliCommand().test("--version")
 
         assertEquals(0, result.statusCode)
-        assertContains(result.stdout, "acli version 1.0-SNAPSHOT")
+        assertContains(result.stdout, "acli version ${AcliVersion.current}")
     }
 }

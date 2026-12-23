@@ -118,7 +118,7 @@ The CI workflow (`.github/workflows/ci.yml`) also runs a Linux release-artifact 
 ## Rollback and recovery
 
 - **Published tags/releases are immutable.** Do not move, delete, or reuse a published version tag.
-- If verification fails before publication, the release workflow stops and publishes nothing; fix the issue on a branch and re-run with a new tag/version. Recreate a tag only if it has never been published and no consumer could have observed it.
+- If verification fails before publication (no GitHub release or assets were published), the release workflow stops and publishes nothing; fix the issue, merge to `master`, then either publish the next version or—only for a never-released tag—delete and recreate that tag once after the fix. Never move a tag after a release has been published.
 - If a published release is defective: mark the GitHub release as a pre-release or remove it if it has not been adopted, fix forward, and publish the next patch version (`X.Y.Z+1`) from a fixed commit. Consumers pin versions and verify `SHA256SUMS`; they can roll back by downloading the previous release artifact.
 - Release rollback does not mutate users' Android projects. Existing project-modifying commands use preview/conflict-check/rollback boundaries; see [cli-automation.md](../specifications/cli-automation.md) and the CLI command specifications.
 
