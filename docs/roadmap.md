@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–3 are complete. Phase 4 is in progress: the `acli.yaml` schema-v1 loader/validator is implemented (`ACLI-024`); `acli validate`, `acli deps`, and `acli doctor` diagnostics remain.
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–3 are complete. Phase 4 is in progress: `acli.yaml` loader/validator (`ACLI-024`) and `acli validate` compatibility rules (`ACLI-025`) are implemented; `acli deps` and `acli doctor` diagnostics remain.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -11,7 +11,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 1 | Foundation (complete; CLI runtime, help/version, tests, Version Catalog, conventions, CI) | **Implemented** |
 | Phase 2 | Project Inspection (complete; read-only `acli inspect` with facts, dependencies, diagnostics) | **Implemented** |
 | Phase 3 | Project Creation (complete; `acli create` with optional `--validate`, `acli init`) | **Implemented** |
-| Phase 4 | Engineering Features (in progress; `acli.yaml` loader/validator implemented; `validate`/`deps`/`doctor` pending) | **Planned** |
+| Phase 4 | Engineering Features (in progress; `acli.yaml` loader + `acli validate` implemented; `deps`/`doctor` pending) | **Planned** |
 | Phase 5 | Code Generation | **Planned** |
 | Phase 6 | Advanced Engineering | **Planned** |
 
@@ -113,15 +113,16 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 4 — Engineering Features
 
-**Status: In progress** — `acli.yaml` loader/validator implemented (`ACLI-024`); `acli validate`, `acli deps`, and `acli doctor` diagnostics pending (`ACLI-025`–`ACLI-028`).
+**Status: In progress** — `acli.yaml` loader/validator (`ACLI-024`) and `acli validate` compatibility rules (`ACLI-025`) implemented; `acli deps` and `acli doctor` diagnostics pending (`ACLI-026`–`ACLI-028`).
 
 **Delivered so far:**
 
-- `acli.yaml` schema-v1 read-only loader/validator with field-path errors and strict dependency-free parsing (`ACLI-024`, [ADR-004](decisions/ADR-004-configuration-parsing.md)); consistency comparison against detected project facts; 65 automated tests total.
+- `acli.yaml` schema-v1 read-only loader/validator with field-path errors and strict dependency-free parsing (`ACLI-024`, [ADR-004](decisions/ADR-004-configuration-parsing.md)); consistency comparison against detected project facts.
+- `acli validate [path]` with the versioned declarative catalogue `acli-compatibility-rules/1` ([compatibility-rules.md](specifications/compatibility-rules.md)), JDK target detection, `acli.yaml` config-invalid/mismatch findings, informational unknown/uncovered findings, and exit code `3` for blocking findings; 81 automated tests total.
 
 **Remaining:**
 
-- `acli validate` compatibility rules engine, `acli deps` report and safe modifications, consolidated `acli doctor` diagnostics.
+- `acli deps` report and safe modifications, consolidated `acli doctor` diagnostics.
 
 **Outcome:** ACLI becomes useful for ongoing engineering of existing projects: managing dependencies and Version Catalogs, validating compatibility, and diagnosing project health.
 

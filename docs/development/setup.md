@@ -73,7 +73,7 @@ gradlew.bat build --console=plain
 ./gradlew build --console=plain
 ```
 
-The build was verified on 2026-12-23 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 65 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
+The build was verified on 2026-12-23 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 81 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
 
 ## Test
 
@@ -106,9 +106,9 @@ gradlew.bat installDist --console=plain
 The generated Windows launcher is at `build\install\acli\bin\acli.bat` and requires a **Java 21** runtime (see [JDK and toolchain notes](#jdk-and-toolchain-notes)).
 
 What does not work yet:
-- Only `inspect` (read-only project facts, dependencies, diagnostics), `create` (new projects for Kotlin+Compose, Kotlin+XML, Java+XML), and `init` (`acli.yaml` from detected facts) are implemented among feature commands; `validate`, `deps`, and `generate` are not implemented, and `doctor` is still a placeholder.
+- Only `inspect` (read-only project facts, dependencies, diagnostics), `validate` (compatibility rules), `create` (new projects for Kotlin+Compose, Kotlin+XML, Java+XML), and `init` (`acli.yaml` from detected facts) are implemented among feature commands; `deps` and `generate` are not implemented, and `doctor` is still a placeholder.
 - `inspect` reports diagnostics without failing the command and does not expand Version Catalog bundles.
-- `acli.yaml` is written by `init` and validated read-only by `AcliConfigLoader` (`ACLI-024`), but no CLI command exposes configuration values yet (`validate`/`doctor` pending).
+- `acli.yaml` is written by `init`; `acli validate` reports invalid configuration and config mismatches, but no command uses configuration values as defaults yet (apart from build-version fallback during compatibility checks).
 - `acli create --validate` requires a configured Android SDK/JDK (and network on first build); otherwise it reports `NOT RUN` with a reason. Without `--validate`, `create` never runs Gradle. Real-build validation was verified manually and through `--validate` on Windows with JDK 21 and `ANDROID_HOME` set.
 - CI is configured (`.github/workflows/ci.yml`) and has a green run; there are no releases yet.
 

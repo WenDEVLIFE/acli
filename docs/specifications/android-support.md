@@ -1,6 +1,6 @@
 # Android Technology Support
 
-> **Status: Partial.** **Inspection, project creation, and ACLI configuration init are implemented; broader Android support is not.** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), and write `acli.yaml` for existing Android projects (`acli init`). It cannot yet validate compatibility, manage dependencies, generate features, or migrate projects.
+> **Status: Partial.** **Inspection, project creation, ACLI configuration init, and compatibility validation are implemented; broader Android support is not.** ACLI can inspect native Android projects read-only (`acli inspect`), create new projects for Kotlin+Compose, Kotlin+XML, and Java+XML (`acli create`), write `acli.yaml` for existing Android projects (`acli init`), and validate declared toolchain compatibility against versioned rules (`acli validate`, [compatibility-rules.md](compatibility-rules.md)). It cannot yet manage dependencies, generate features, or migrate projects.
 
 ## Fundamental boundary: ACLI is not an Android app
 
@@ -113,6 +113,7 @@ All phases are **Planned**; see [docs/roadmap.md](../roadmap.md).
 - [docs/roadmap.md](../roadmap.md)
 - [docs/architecture.md](../architecture.md)
 - [docs/specifications/cli-commands.md](cli-commands.md)
+- [docs/specifications/compatibility-rules.md](compatibility-rules.md)
 - [docs/specifications/project-configuration.md](project-configuration.md)
 - [docs/requirements.md](../requirements.md)
 - [docs/decisions/ADR-002-project-architecture.md](../decisions/ADR-002-project-architecture.md)

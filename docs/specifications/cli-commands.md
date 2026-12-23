@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI, read-only `inspect`, `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes and `--dry-run`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -78,7 +78,7 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli create ...`, `acli init [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli create ...`, `acli init [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
@@ -116,10 +116,13 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli creat
 
 ### `acli validate`
 
+- **Status:** **Implemented (`ACLI-025`)** — read-only compatibility validation. Rule catalogue: [compatibility-rules.md](compatibility-rules.md).
+- **Syntax:** `acli validate [path]` (path defaults to the current directory).
 - **Purpose:** Validate compatibility of declared Kotlin, JDK, Gradle, AGP, and Android SDK versions.
-- **High-level inputs:** project path (default: current directory); optional scope/format options (to be defined).
-- **High-level outputs:** findings with severity, evidence (file and value), and suggested remediation; exit code reflects whether blocking issues were found (exact rule to be defined).
-- **Safety:** read-only; never blindly rewrites versions. Fixes, if offered later, are explicit separate modifications.
+- **Behavior:** Inspects the project read-only, loads `acli.yaml` if present (invalid config becomes a `config-invalid` ERROR finding; consistency mismatches become `config-mismatch` WARNING findings), collects declared versions from inspection with `acli.yaml` build-version fallback, and evaluates the versioned rule set `acli-compatibility-rules/1`.
+- **Outputs:** Findings with severity (`ERROR`/`WARNING`/`INFO`), rule ID, message, evidence (`file` and `value`), and suggested remediation. Unknown or uncovered versions are reported as informational, never guessed.
+- **Exit codes:** `0` when no ERROR findings (WARNING/INFO allowed); `3` when at least one ERROR finding exists (report on stdout, short error summary on stderr); `1` for operational failures (missing/unreadable target); `2` for usage errors.
+- **Safety:** read-only; never executes target builds or project code and never rewrites versions or `acli.yaml`. Fixes, if offered later, are explicit separate modifications.
 
 ### `acli deps`
 
@@ -145,7 +148,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli creat
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli create ...`, and `acli init [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli create ...`, and `acli init [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
 # Runnable today:
@@ -153,6 +156,8 @@ acli --help
 acli --version
 acli inspect
 acli inspect path/to/project
+acli validate
+acli validate path/to/project
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose --validate
 acli create my-app --name MyApp --package com.example.myapp --language java --ui xml --dry-run

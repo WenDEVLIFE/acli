@@ -19,13 +19,14 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 4 — Engineering Features (in progress; `ACLI-024` complete; `ACLI-025`–`ACLI-028` pending) |
-| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `create` (with optional `--validate`), `init` (`acli.yaml` generation), and placeholder `doctor`; `validate`/`deps`/`generate` do not exist |
-| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 65 tests pass) |
-| Tests | **65 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3); deterministic, temp directories, no network |
+| Phase | Phase 4 — Engineering Features (in progress; `ACLI-024`, `ACLI-025` complete; `ACLI-026`–`ACLI-028` pending) |
+| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `create` (with optional `--validate`), `init` (`acli.yaml` generation), and placeholder `doctor`; `deps`/`generate` do not exist |
+| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 81 tests pass) |
+| Tests | **81 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5); deterministic, temp directories, no network |
 | Project inspection | **Implemented**: read-only `acli inspect [path]` reports project/module/plugin/wrapper/catalog/language/UI/manifest/SDK facts, declared dependencies with resolved coordinates where statically known, and basic diagnostics (errors/warnings with evidence and remediation) |
 | Project creation | **Implemented**: `acli create` generates deterministic Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) with conflict-safe writes, dry-run, and optional `--validate` through the generated project's own Gradle wrapper with honest PASSED/FAILED/NOT RUN reporting; `acli init [path]` derives `acli.yaml` from inspection facts with overrides and refuses existing config unless `--force` |
-| Configuration (`acli.yaml`) | **Implemented (loader/validator, `ACLI-024`)**: strict dependency-free subset parser + schema-v1 validation with field-path errors, missing/invalid distinction, and read-only consistency comparison against detected facts ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)); no CLI command surfaces configuration yet |
+| Configuration (`acli.yaml`) | **Implemented (loader/validator, `ACLI-024`)**: strict dependency-free subset parser + schema-v1 validation with field-path errors, missing/invalid distinction, and read-only consistency comparison against detected facts ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)); used read-only by `acli validate` |
+| Compatibility validation | **Implemented (`ACLI-025`)**: `acli validate [path]` evaluates declarative rule set `acli-compatibility-rules/1` (AGP/Gradle/JDK/Kotlin/SDK ordering) with evidence/remediation, unknown/uncovered INFO findings, `acli.yaml` `config-invalid`/`config-mismatch` findings, and blocking exit code `3` ([compatibility-rules.md](docs/specifications/compatibility-rules.md)) |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
@@ -42,9 +43,11 @@ Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 - `core/domain/AcliConfiguration.kt`: typed schema-v1 configuration models (`AcliConfiguration`, `AcliProjectConfig`, `AcliBuildConfig`, `AcliAndroidConfig`, `AcliTemplatesConfig`, `AcliGenerationConfig`).
 - `core/configuration/AcliConfigLoader.kt`: read-only strict YAML-subset parser + schema validator returning `Valid`/`Invalid` (field-path errors) / `Missing`; rejects malformed syntax, duplicate keys, unknown fields, unsupported versions, invalid enums/identifiers/versions/API levels, tabs/lists/inline collections; documented in [ADR-004](docs/decisions/ADR-004-configuration-parsing.md).
 - `core/configuration/ConfigConsistencyChecker.kt`: compares configured values with detected project facts (name, package, applicationId, language, UI, build versions, SDK levels) and reports mismatches without rewriting either side; unknown detected facts are ignored.
-- Tests: 65 total (`AcliConfigLoaderTest` 9, `ConfigConsistencyCheckerTest` 3 added).
+- `core/domain/ValidationFinding.kt` + `engines/compatibility/CompatibilityRules.kt` + `CompatibilityValidator.kt`: declarative versioned rule set `acli-compatibility-rules/1` (AGP 9.5→Gradle 9.6, AGP 9.3–9.4→Gradle 9.5, AGP 9.0→Gradle 9.1, AGP 9→JDK 17, AGP 9+Kotlin→KGP 2.2.10, SDK level ordering), informational unknown/uncovered findings, config value fallback; `ProjectInspector` now detects JDK target version.
+- `core/application/ValidateProjectService.kt` + `cli/ValidateCommand.kt`: `acli validate [path]` combines inspector facts, `acli.yaml` config-invalid/mismatch findings, and compatibility findings with evidence/remediation; exits `0`/`3`/`1`.
+- Tests: 81 total (`CompatibilityValidatorTest` 7, `ValidateProjectServiceTest` 4, `ValidateCommandTest` 5 added).
 
-Remaining Phase 4 work: `ACLI-025` (`acli validate`), `ACLI-026` (`acli deps` report), `ACLI-027` (safe dependency/catalog modifications), `ACLI-028` (consolidated `acli doctor`). Phase 5–6 tasks (`ACLI-029`–`ACLI-037`) remain planned.
+Remaining Phase 4 work: `ACLI-026` (`acli deps` report), `ACLI-027` (safe dependency/catalog modifications), `ACLI-028` (consolidated `acli doctor`). Phase 5–6 tasks (`ACLI-029`–`ACLI-037`) remain planned.
 
 Phase 1 foundation (complete): Kotlin/JVM Gradle scaffold with Version Catalog, Gradle Wrapper `9.3.0`, JVM toolchain 21, Gradle `application` plugin, Clikt `5.2.1` + Mordant `3.1.1`, root `AcliCommand` (`--help`, `-h`, `--version`), engineering documentation baseline, logging/exit-code conventions, detection catalogue, and CI.
 
@@ -63,21 +66,11 @@ Phase 3 creation progress (`src/main/kotlin/org/example/acli/`):
 - Tests: 53 total (`WrapperBuildValidatorTest` 3 added; create service/command validation tests added).
 - Real-build verification: generated Kotlin+Compose, Kotlin+XML, and Java+XML projects each succeeded with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` (Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, compileSdk `36`, JDK 21, Android SDK `E:\Android`). End-to-end `acli create ... --validate` through the installed distribution reported `Build validation: PASSED` (exit `0`).
 
-What is **not** present yet: `validate`/`deps`/`generate` commands, CLI use of `acli.yaml`, architecture Gradle modules, or a license.
+What is **not** present yet: `deps`/`generate` commands, CLI use of `acli.yaml` beyond validation, architecture Gradle modules, or a license.
 
-All Phase 3 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 4 is in progress (`ACLI-024` complete). Remaining work is defined below: Phase 4 tasks (`ACLI-025`–`ACLI-028`), Phase 5 tasks (`ACLI-029`–`ACLI-033`), and Phase 6 tasks (`ACLI-034`–`ACLI-037`).
+All Phase 3 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 4 is in progress (`ACLI-024` and `ACLI-025` complete). Remaining work is defined below: Phase 4 tasks (`ACLI-026`–`ACLI-028`), Phase 5 tasks (`ACLI-029`–`ACLI-033`), and Phase 6 tasks (`ACLI-034`–`ACLI-037`).
 
 ## Phase 4 — Engineering Features Tasks
-
-- [ ] **ACLI-025 — Implement `acli validate` compatibility rules engine**
-  - **Goal:** Validate Kotlin, JDK, Gradle, AGP, and Android SDK compatibility against explicit, versioned rules.
-  - **Depends on:** ACLI-015–ACLI-018 (inspection facts), ACLI-024 (configuration loader).
-  - **Scope hints:** Rules are data, not scattered hardcoded checks; no specific compatibility claims are invented without a documented rule source. Read-only and no AGP on the ACLI runtime.
-  - **Acceptance criteria:**
-    - `acli validate [path]` collects declared versions from inspection/configuration, evaluates versioned compatibility rules, and reports findings with severity, evidence (file and value), and suggested remediation.
-    - Unknown/undeclared versions are reported as unknown or informational, never guessed; fixes are not applied automatically.
-    - Exit codes follow [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md): `0` when no blocking findings, `3` when blocking findings exist, `1` for operational failures, `2` for usage errors.
-    - Automated tests cover compatible, incompatible, unknown, and multi-module fixtures; rule catalogue and command behavior documented.
 
 - [ ] **ACLI-026 — Implement read-only `acli deps` dependency report**
   - **Goal:** Inspect declared dependencies and Gradle Version Catalog entries for a managed project without modifying anything.
@@ -386,6 +379,16 @@ None.
     - Tests: `AcliConfigLoaderTest` (9) covering complete/minimal configs, comments/escapes, missing vs invalid, `acli init` round-trip, duplicate/unknown/missing/version/type/enum/identifier/version/API-level/syntax error categories; `ConfigConsistencyCheckerTest` (3) covering matching, mismatched, and unknown-fact cases. Full suite on 2026-12-23: `gradlew.bat test --console=plain` -> 65 tests, 0 failures.
   - **Note:** No CLI command surfaces configuration values yet; loader/consistency checker are ready for `acli validate`, `acli deps`, and `acli doctor`. Schema version remains 1; richer YAML features require revisiting ADR-004.
 
+- [x] **ACLI-025 — Implement `acli validate` compatibility rules engine**
+  - **Evidence:**
+    - `core/domain/ValidationFinding.kt`: finding model with ruleId, severity (ERROR/WARNING/INFO), message, file/value evidence, remediation.
+    - `engines/compatibility/CompatibilityRules.kt`: declarative versioned rule set `acli-compatibility-rules/1` with `ToolVersion`, `VersionRange`, `MinimumVersionRule`, `SdkOrderingRule`. Rules: AGP 9.5+→Gradle 9.6.0; AGP 9.3–9.4→Gradle 9.5.0; AGP 9.0.x→Gradle 9.1.0; AGP 9.x→JDK 17; AGP 9.x + Kotlin declared→KGP 2.2.10 (absent Kotlin skipped); per-module `minSdk <= targetSdk <= compileSdk`. Sources documented in [docs/specifications/compatibility-rules.md](docs/specifications/compatibility-rules.md).
+    - `engines/compatibility/CompatibilityValidator.kt`: read-only evaluation; uses inspection facts with `acli.yaml` build-version fallback when inspection is unknown; emits INFO findings `agp-unknown`, `agp-no-rule`, and `<rule>-unknown-<component>` instead of guessing; config `config-invalid` ERROR / `config-mismatch` WARNING findings in `ValidateProjectService`.
+    - `ProjectInspector` now detects JDK target version from `targetCompatibility`/`sourceCompatibility`/`jvmTarget`/`jvmToolchain`; conflicts reported unknown.
+    - `core/application/ValidateProjectService.kt` + `cli/ValidateCommand.kt` wired into `AcliCommand`: `acli validate [path]` prints findings with evidence/remediation; `0`/`3`/`1` exit codes; blocking findings print short stderr summary.
+    - Tests: `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5); full suite on 2026-12-23: `gradlew.bat test --console=plain` -> 81 tests, 0 failures.
+  - **Note:** Rules cover tested AGP 9.x ranges; AGP 8.x/uncovered versions are informational. Numeric dotted versions only; no network lookups. No files or `acli.yaml` are modified.
+
 ## Blocked Tasks
 
 None.
@@ -398,7 +401,7 @@ Known dependencies between tasks:
 - ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 completed in parallel where they did not require the CLI runtime (all complete).
 - ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (all complete). Phase 2 is complete.
 - ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
-- Phase 4 tasks: ACLI-024 is complete (`acli.yaml` loader/validator). Pending: ACLI-025 depends on ACLI-015–ACLI-018 and ACLI-024; ACLI-026 depends on ACLI-015–ACLI-018 and ACLI-024; ACLI-027 depends on ACLI-026, ACLI-019, and ACLI-023; ACLI-028 depends on ACLI-024, ACLI-025, and ACLI-026.
+- Phase 4 tasks: ACLI-024 (`acli.yaml` loader/validator) and ACLI-025 (`acli validate` rules engine) are complete. Pending: ACLI-026 depends on ACLI-015–ACLI-018 and ACLI-024 (complete); ACLI-027 depends on ACLI-026, ACLI-019, and ACLI-023; ACLI-028 depends on ACLI-024, ACLI-025, and ACLI-026.
 - Phase 5 tasks are pending: ACLI-029 is a decision task (no dependencies); ACLI-030 depends on ACLI-019, ACLI-027, and ACLI-029; ACLI-031 depends on ACLI-024, ACLI-029, and ACLI-030; ACLI-032 depends on ACLI-031, ACLI-025, and ACLI-027; ACLI-033 depends on ACLI-031 and ACLI-032.
 - Phase 6 tasks are pending: ACLI-034 depends on ACLI-024, ACLI-027, and ACLI-030; ACLI-035 depends on ACLI-028, ACLI-025, and ACLI-026; ACLI-036 depends on ACLI-025, ACLI-026, and ACLI-028; ACLI-037 depends on ACLI-024–ACLI-036 for release readiness (licensing/process work may start earlier).
 
@@ -412,7 +415,7 @@ Known dependencies between tasks:
 6. **Phase 2 exit** — ACLI-018 complete; dependencies and diagnostics reported, representative fixtures verified. (Reached.)
 7. **First project creation** — ACLI-019–ACLI-021 complete; `acli create` generates realistic Android projects for supported combinations. (Reached; templates verified by real builds.)
 8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
-9. **Phase 4 — Engineering Features** — in progress: ACLI-024 complete (`acli.yaml` loader/validator); remaining ACLI-025–ACLI-028 (`acli validate`, `acli deps`, `acli doctor`).
+9. **Phase 4 — Engineering Features** — in progress: ACLI-024 and ACLI-025 complete (`acli.yaml` loader/validator, `acli validate`); remaining ACLI-026–ACLI-028 (`acli deps`, `acli doctor`).
 10. **Phase 5 — Code Generation** — ACLI-029–ACLI-033 complete: code-generation technology decision, safe generation change plans, `acli generate` core templates, integration templates, and validation matrix/docs.
 11. **Phase 6 — Advanced Engineering** — ACLI-034–ACLI-037 complete: migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with license/distribution.
 
