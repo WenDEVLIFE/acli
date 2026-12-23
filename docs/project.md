@@ -77,7 +77,7 @@ ACLI aims to make these engineering tasks explicit, repeatable, and safe from th
 
 ## Core capabilities
 
-All capabilities are **Planned**; none is implemented. Detailed requirements are tracked in [docs/requirements.md](requirements.md), and command behavior is specified in draft form in [docs/specifications/cli-commands.md](specifications/cli-commands.md).
+Core Phase 1–4 capabilities are **Implemented**: `acli inspect`, `acli validate`, `acli deps` (report and safe edits), `acli doctor`, `acli create`, and `acli init`; code generation and later-phase capabilities remain **Planned/Proposed**. Detailed requirements are tracked in [docs/requirements.md](requirements.md), and command behavior is specified in [docs/specifications/cli-commands.md](specifications/cli-commands.md).
 
 | Capability | Description | Phase (see [roadmap](roadmap.md)) |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Status labels: **Implemented** (present and verified), **Planned** (future direc
 | --- | --- | --- |
 | Kotlin/JVM | Implementation language and runtime (Kotlin JVM plugin `2.4.10`, JVM toolchain 21) | **Implemented** |
 | Gradle Kotlin DSL + Gradle Wrapper `9.3.0` | Build and wrapper | **Implemented** |
-| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (109 tests across CLI, inspection, generation, initialization, configuration, compatibility, dependency reporting/editing, validation reporting) | **Implemented** |
+| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (120 tests across CLI, inspection, generation, initialization, configuration, compatibility, dependency reporting/editing, diagnostics, validation reporting) | **Implemented** |
 | Clikt | Command-line parsing and subcommands ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | Mordant | Terminal output and styling ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | kotlinx.serialization | Serialization for project configuration ([ADR-003](decisions/ADR-003-code-generation.md), Proposed) | **Proposed** |

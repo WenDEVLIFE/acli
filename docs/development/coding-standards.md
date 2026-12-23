@@ -9,7 +9,7 @@
 | Kotlin style | Official Kotlin code style enabled in Gradle properties | Consistent with official style; conventions below |
 | Java | No Java sources in ACLI | Conventions for generated Java Android code (planned) |
 | Linters / formatters | None configured | Not planned in the current baseline; add only through an approved task |
-| Error handling | Minimal (`AcliCommand` and `DoctorCommand` placeholders) | Structured errors mapped at the CLI boundary; exit codes defined in `ACLI-012` |
+| Error handling | Structured errors mapped at the CLI boundary (validation/doctor findings, conflict exceptions, Clikt errors with documented exit codes) | Continue mapping expected failures to concise messages and documented exit codes (`ACLI-012`) |
 | Dependency injection | None used | Constructor injection; composition root at CLI entry |
 | Logging / terminal output | Root command prints via a Mordant `Terminal`; `DoctorCommand` uses Clikt `echo` | Mordant-based terminal output (implemented, ADR-001); conventions below (`ACLI-009`) |
 | Code organization | Single root module, `src/main/kotlin/` (`Main.kt`, `AcliVersion.kt`) | Boundaries from [architecture.md](../architecture.md) (proposed) |

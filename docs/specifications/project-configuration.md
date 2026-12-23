@@ -23,11 +23,10 @@
 
 ## Draft file format
 
-The following is an illustrative **draft only**; field names, structure, and placeholders may change before implementation.
+The following is the illustrative schema version 1 format; fields may evolve through explicit schema changes.
 
 ```yaml
-# ACLI project configuration - DRAFT (Proposed).
-# No parser or loader is implemented. Version placeholders are illustrative.
+# ACLI project configuration (schema version 1).
 version: 1
 
 project:

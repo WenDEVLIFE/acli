@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps` (report + safe edits), `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`) with safe `add`/`remove`/`update` and `catalog add`/`update`/`remove` edits (`ACLI-027`). **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`) with safe `add`/`remove`/`update` and `catalog add`/`update`/`remove` edits (`ACLI-027`). **`acli doctor [path]`** is implemented (`ACLI-028`) consolidating inspection/config/compatibility/dependency diagnostics. **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -78,7 +78,7 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]` (and `deps add/remove/update`, `deps catalog add/update/remove`), `acli create ...`, `acli init [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]` (and `deps add/remove/update`, `deps catalog add/update/remove`), `acli doctor [path]`, `acli create ...`, and `acli init [path]` exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
@@ -149,14 +149,16 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ### `acli doctor`
 
-- **Purpose:** Diagnose project and build configuration problems and report actionable findings.
-- **High-level inputs:** project path (default: current directory); optional scope/format options (to be defined).
-- **High-level outputs:** prioritized findings (configuration problems, missing files, suspicious settings, compatibility issues) with severity, evidence, and suggested remediation; exit code reflects whether problems were found (exact rule to be defined).
-- **Safety:** read-only; suggests fixes but does not apply them automatically.
+- **Status:** **Implemented (`ACLI-028`)** — consolidated read-only project diagnostics replacing the earlier placeholder.
+- **Syntax:** `acli doctor [path]` (path defaults to the current directory).
+- **Purpose:** Diagnose project configuration, compatibility, and dependency issues and report actionable findings.
+- **Behavior:** inspects the project once and merges: inspection diagnostics (`no-gradle-project`, missing settings/wrapper/manifest/module files, versionless/conflicting plugins, conflicting module configuration), `acli.yaml` findings (`config-invalid` ERROR, `config-mismatch` WARNING), compatibility findings (`acli-compatibility-rules/1`), and dependency findings (`duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog`, `unresolved-dependency`, `duplicate-catalog-entry`, `invalid-catalog-entry`). Findings are prioritized by severity (`ERROR` → `WARNING` → `INFO`) with file/value evidence and remediation.
+- **Exit codes:** `0` when no `ERROR` findings (warnings/info allowed); `3` when one or more `ERROR` findings exist (report on stdout, short stderr summary); `1` for operational failures (missing/unreadable target or target not recognized as a native Android project); `2` for usage errors.
+- **Safety:** read-only; never executes target builds or project code and never modifies files or `acli.yaml`. Local JDK/SDK installation is not probed; only declared project facts are diagnosed. Suggestions are not applied automatically.
 
 ## Planned examples (not runnable)
 
-The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli create ...`, and `acli init [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
+The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli doctor [path]`, `acli create ...`, and `acli init [path]` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.
 
 ```bash
 # Runnable today:
@@ -168,6 +170,8 @@ acli validate
 acli validate path/to/project
 acli deps
 acli deps path/to/project
+acli doctor
+acli doctor path/to/project
 acli deps add com.example:lib:1.0 --path path/to/project --dry-run
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose --validate

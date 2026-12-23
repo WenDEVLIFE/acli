@@ -19,15 +19,16 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 4 — Engineering Features (in progress; `ACLI-024`–`ACLI-027` complete; `ACLI-028` pending) |
-| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `create` (with optional `--validate`), `init` (`acli.yaml` generation), and placeholder `doctor`; `generate` does not exist |
-| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 109 tests pass) |
-| Tests | **109 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (5), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6); deterministic, temp directories, no network |
+| Phase | Phase 4 — Engineering Features (complete; next: Phase 5 — Code Generation) |
+| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), and `init` (`acli.yaml` generation); `generate` does not exist |
+| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 120 tests pass) |
+| Tests | **120 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (5), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6); deterministic, temp directories, no network |
 | Project inspection | **Implemented**: read-only `acli inspect [path]` reports project/module/plugin/wrapper/catalog/language/UI/manifest/SDK facts, declared dependencies with resolved coordinates where statically known, and basic diagnostics (errors/warnings with evidence and remediation) |
 | Project creation | **Implemented**: `acli create` generates deterministic Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) with conflict-safe writes, dry-run, and optional `--validate` through the generated project's own Gradle wrapper with honest PASSED/FAILED/NOT RUN reporting; `acli init [path]` derives `acli.yaml` from inspection facts with overrides and refuses existing config unless `--force` |
 | Configuration (`acli.yaml`) | **Implemented (loader/validator, `ACLI-024`)**: strict dependency-free subset parser + schema-v1 validation with field-path errors, missing/invalid distinction, and read-only consistency comparison against detected facts ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)); used read-only by `acli validate` |
 | Compatibility validation | **Implemented (`ACLI-025`)**: `acli validate [path]` evaluates declarative rule set `acli-compatibility-rules/1` (AGP/Gradle/JDK/Kotlin/SDK ordering) with evidence/remediation, unknown/uncovered INFO findings, `acli.yaml` `config-invalid`/`config-mismatch` findings, and blocking exit code `3` ([compatibility-rules.md](docs/specifications/compatibility-rules.md)) |
 | Dependency management (`acli deps`) | **Implemented**: read-only report (`ACLI-026`) lists Version Catalog entries and per-module dependencies with resolved coordinates where statically known; findings for `duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog`, `unresolved-dependency`, `duplicate-catalog-entry`, `invalid-catalog-entry` with evidence/remediation. Safe `add`/`remove`/`update` literal edits and `catalog add/update/remove` Version Catalog edits (`ACLI-027`) with plan/`--dry-run` preview, conflict/duplicate refusal, atomic replacement, optional wrapper validation, and rollback on failed validation |
+| Project diagnostics (`acli doctor`) | **Implemented (`ACLI-028`)**: read-only consolidated diagnostics merging inspection diagnostics, `acli.yaml` config-invalid/mismatch findings, compatibility rules, and dependency findings into severity-prioritized output with evidence/remediation; exit `3` for blocking findings, `1` for missing/non-Android targets |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
@@ -37,7 +38,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 ## Current Development Phase
 
-**Phase 4 — Engineering Features (in progress). Phases 1–3 are complete.**
+**Phase 4 — Engineering Features (complete). Phases 1–3 are complete. Next: Phase 5 — Code Generation.**
 
 Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 
@@ -48,9 +49,10 @@ Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 - `core/application/ValidateProjectService.kt` + `cli/ValidateCommand.kt`: `acli validate [path]` combines inspector facts, `acli.yaml` config-invalid/mismatch findings, and compatibility findings with evidence/remediation; exits `0`/`3`/`1`.
 - `core/domain/DependencyReport.kt` + `engines/dependency/DependencyReportBuilder.kt` + `core/application/DependenciesReportService.kt` + `cli/DepsCommand.kt`: read-only `acli deps [path]` report for Version Catalog entries and per-module declared dependencies with findings for duplicates, conflicting versions, missing catalog aliases/catalog, unresolved/dynamic notations, duplicate/invalid catalog entries; `GradleFileParser` no longer deduplicates scanned dependency calls so duplicate declarations are visible.
 - `core/domain/DependencyChanges.kt` + `core/common/ProjectFileEditor.kt` + `engines/dependency/DependencyEditPlanner.kt` + `core/application/DependencyEditService.kt` + `cli/DepsEditCommands.kt`: safe dependency edits (`acli deps add/remove/update`, `acli deps catalog add/update/remove`) with deterministic edit plans, `--dry-run` preview, conflict/duplicate/malformed-syntax refusal, atomic file replacement, conflict check against original content, optional wrapper validation via `BuildValidator`, and rollback when validation fails.
-- Tests: 109 total (`ProjectFileEditorTest` 3, `DependencyEditServiceTest` 8, `DepsEditCommandTest` 6 added).
+- `core/application/DoctorService.kt` + `cli/DoctorCommand.kt`: `acli doctor [path]` combines inspection diagnostics (mapped to findings), validation findings (`config-invalid`, `config-mismatch`, compatibility rules), and dependency findings with severity prioritization, evidence/remediation, and exit codes `0`/`3`/`1`; validates the target is a recognized Android project; read-only and does not probe local JDK/SDK installs.
+- Tests: 120 total (`DoctorServiceTest` 5, `DoctorCommandTest` 6 added).
 
-Remaining Phase 4 work: `ACLI-028` (consolidated `acli doctor`). Phase 5–6 tasks (`ACLI-029`–`ACLI-037`) remain planned.
+All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 5–6 tasks (`ACLI-029`–`ACLI-037`) are defined below and remain planned.
 
 Phase 1 foundation (complete): Kotlin/JVM Gradle scaffold with Version Catalog, Gradle Wrapper `9.3.0`, JVM toolchain 21, Gradle `application` plugin, Clikt `5.2.1` + Mordant `3.1.1`, root `AcliCommand` (`--help`, `-h`, `--version`), engineering documentation baseline, logging/exit-code conventions, detection catalogue, and CI.
 
@@ -69,20 +71,13 @@ Phase 3 creation progress (`src/main/kotlin/org/example/acli/`):
 - Tests: 53 total (`WrapperBuildValidatorTest` 3 added; create service/command validation tests added).
 - Real-build verification: generated Kotlin+Compose, Kotlin+XML, and Java+XML projects each succeeded with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` (Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, compileSdk `36`, JDK 21, Android SDK `E:\Android`). End-to-end `acli create ... --validate` through the installed distribution reported `Build validation: PASSED` (exit `0`).
 
-What is **not** present yet: `generate` command, CLI use of `acli.yaml` beyond validation, architecture Gradle modules, or a license.
+What is **not** present yet: `generate` command, CLI use of `acli.yaml` beyond validation/doctor, architecture Gradle modules, or a license.
 
-All Phase 3 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 4 is in progress (`ACLI-024`–`ACLI-027` complete). Remaining work is defined below: Phase 4 task (`ACLI-028`), Phase 5 tasks (`ACLI-029`–`ACLI-033`), and Phase 6 tasks (`ACLI-034`–`ACLI-037`).
+All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Remaining work is defined below: Phase 5 tasks (`ACLI-029`–`ACLI-033`) and Phase 6 tasks (`ACLI-034`–`ACLI-037`).
 
 ## Phase 4 — Engineering Features Tasks
 
-- [ ] **ACLI-028 — Replace `doctor` placeholder with consolidated project diagnostics**
-  - **Goal:** Provide a useful `acli doctor [path]` that consolidates configuration, compatibility, and dependency findings with actionable remediation.
-  - **Depends on:** ACLI-024, ACLI-025, ACLI-026.
-  - **Scope hints:** Combine existing inspection diagnostics with configuration validation, compatibility findings, and dependency issues; read-only. Keep environment diagnostics (JDK/SDK presence) optional and honest about what cannot be checked locally.
-  - **Acceptance criteria:**
-    - `acli doctor [path]` replaces the placeholder output and reports prioritized findings (error/warning/info) with evidence and suggested remediation; exits `0` when no blocking findings and `3` when blocking findings exist.
-    - Works on non-Android/unreadable targets with clear operational errors and documented exit codes; never modifies the target project.
-    - Automated tests cover clean, warning-only, blocking, and invalid-target cases; help text and docs updated.
+All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
 
 ## Phase 5 — Code Generation Tasks
 
@@ -390,6 +385,15 @@ None.
     - Tests: `ProjectFileEditorTest` (3: apply/restore, changed-file conflict, rollback on partial write failure), `DependencyEditServiceTest` (8: literal add/update/remove, dry-run, duplicates/invalid inputs/missing module, new dependencies block + multi-module selector, catalog add/update/remove incl. `version.ref`, catalog duplicate/malformed/versionless refusals, validation failure rollback, PASSED/NOT RUN keep), `DepsEditCommandTest` (6: CLI literal/catalog flows, dry-run, conflict/usage exits, validation PASSED/FAILED rollback, help). Full suite on 2026-12-23: `gradlew.bat test --console=plain` -> 109 tests, 0 failures.
   - **Note:** Supports single-line literal declarations and inline catalog entries (`version` or `version.ref`); unsupported forms are refused rather than rewritten. Catalog remove does not remove dependency usages referencing a removed alias. Validation is opt-in via `--validate`.
 
+- [x] **ACLI-028 — Replace `doctor` placeholder with consolidated project diagnostics**
+  - **Evidence:**
+    - Removed placeholder `DoctorCommand` from `Main.kt`; added `core/application/DoctorService.kt` and `cli/DoctorCommand.kt`, wired into `AcliCommand`.
+    - `DoctorService.diagnose` inspects once, rejects non-Android targets with `UnsupportedProjectException`, maps inspection diagnostics to `ValidationFinding`, includes `ValidateProjectService.validateSnapshot` findings (`config-invalid`, `config-mismatch`, compatibility rules), includes `DependencyReportBuilder` findings, deduplicates, and sorts by severity/ruleId/file/message. Read-only; local JDK/SDK installation is not probed.
+    - `ValidateProjectService` refactored to expose internal `validateSnapshot(root, snapshot)` shared by validate/doctor.
+    - `acli doctor [path]` prints summary counts and prioritized findings with evidence/remediation; exits `0` with no errors, `3` with blocking findings (stderr summary), `1` for missing/non-Android targets; help updated.
+    - Tests: `DoctorServiceTest` (5: clean project, warning-only missing manifest, blocking compatibility error, consolidated inspection/config/dependency findings ordered by severity, non-Android/missing targets), `DoctorCommandTest` (6: clean exit `0`, warning exit `0`, blocking exit `3`, non-Android exit `1`, missing exit `1`, help). Full suite on 2026-12-23: `gradlew.bat test --console=plain` -> 120 tests, 0 failures.
+  - **Note:** No files are modified; diagnostics cover declared project facts only.
+
 ## Blocked Tasks
 
 None.
@@ -402,7 +406,7 @@ Known dependencies between tasks:
 - ACLI-006, ACLI-007, ACLI-009, ACLI-012, and ACLI-013 completed in parallel where they did not require the CLI runtime (all complete).
 - ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (all complete). Phase 2 is complete.
 - ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
-- Phase 4 tasks: ACLI-024 (`acli.yaml` loader/validator), ACLI-025 (`acli validate` rules engine), ACLI-026 (`acli deps` report), and ACLI-027 (safe dependency/catalog edits) are complete. Pending: ACLI-028 depends on ACLI-024, ACLI-025, and ACLI-026.
+- Phase 4 tasks: ACLI-024–ACLI-028 are complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). Phase 4 is complete.
 - Phase 5 tasks are pending: ACLI-029 is a decision task (no dependencies); ACLI-030 depends on ACLI-019, ACLI-027, and ACLI-029; ACLI-031 depends on ACLI-024, ACLI-029, and ACLI-030; ACLI-032 depends on ACLI-031, ACLI-025, and ACLI-027; ACLI-033 depends on ACLI-031 and ACLI-032.
 - Phase 6 tasks are pending: ACLI-034 depends on ACLI-024, ACLI-027, and ACLI-030; ACLI-035 depends on ACLI-028, ACLI-025, and ACLI-026; ACLI-036 depends on ACLI-025, ACLI-026, and ACLI-028; ACLI-037 depends on ACLI-024–ACLI-036 for release readiness (licensing/process work may start earlier).
 
@@ -416,7 +420,7 @@ Known dependencies between tasks:
 6. **Phase 2 exit** — ACLI-018 complete; dependencies and diagnostics reported, representative fixtures verified. (Reached.)
 7. **First project creation** — ACLI-019–ACLI-021 complete; `acli create` generates realistic Android projects for supported combinations. (Reached; templates verified by real builds.)
 8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
-9. **Phase 4 — Engineering Features** — in progress: ACLI-024–ACLI-027 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits); remaining ACLI-028 (`acli doctor`).
+9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
 10. **Phase 5 — Code Generation** — ACLI-029–ACLI-033 complete: code-generation technology decision, safe generation change plans, `acli generate` core templates, integration templates, and validation matrix/docs.
 11. **Phase 6 — Advanced Engineering** — ACLI-034–ACLI-037 complete: migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with license/distribution.
 
