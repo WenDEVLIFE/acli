@@ -58,6 +58,7 @@ class CreateProjectServiceTest {
         assertEquals(true, (module.languages.kotlin as Fact.Detected).value)
         assertEquals(true, (module.ui.compose as Fact.Detected).value)
         assertEquals(36, (module.androidSdk.compileSdk as Fact.Detected).value)
+        assertEquals(17, (module.jdkVersion as Fact.Detected).value)
         assertTrue((snapshot.versionCatalog.present as Fact.Detected).value)
         assertTrue(module.dependencies.isNotEmpty())
     }

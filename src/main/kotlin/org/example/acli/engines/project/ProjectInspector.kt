@@ -125,6 +125,7 @@ class ProjectInspector {
                 ui = detectUi(strippedText, buildRelative, moduleDirectory, root, catalog, modulePluginIds),
                 androidSdk = detectAndroidSdk(strippedText, buildRelative),
                 manifest = detectManifest(moduleDirectory, root),
+                jdkVersion = detectJdkVersion(strippedText, buildRelative),
                 dependencies = resolveDependencies(strippedText, buildRelative, catalog, resolvedKotlinVersion),
             )
         }
@@ -667,6 +668,32 @@ class ProjectInspector {
             minSdk = extractIntFact(strippedBuildText, buildRelative, "minSdk", MIN_SDK_REGEX),
             targetSdk = extractIntFact(strippedBuildText, buildRelative, "targetSdk", TARGET_SDK_REGEX),
         )
+
+    private fun detectJdkVersion(strippedBuildText: String?, buildRelative: String?): Fact<Int> {
+        if (strippedBuildText == null || buildRelative == null) {
+            return Fact.Unknown("No build script could be read")
+        }
+        val values = mutableListOf<Int>()
+        listOf(
+            Regex("""\btargetCompatibility\s*=\s*JavaVersion\.VERSION_(\d+)"""),
+            Regex("""\bsourceCompatibility\s*=\s*JavaVersion\.VERSION_(\d+)"""),
+            Regex("""\bjvmTarget\s*(?:=\s*)?(?:["']|JvmTarget\.JVM_)(\d+)"""),
+            Regex("""\bjvmToolchain\s*\(\s*(\d+)\s*\)"""),
+        ).forEach { pattern ->
+            pattern.findAll(strippedBuildText).forEach { match ->
+                match.groupValues[1].toIntOrNull()?.let { values.add(it) }
+            }
+        }
+        val distinct = values.distinct()
+        return when {
+            distinct.isEmpty() ->
+                Fact.Unknown("No Java/JDK target version is declared in $buildRelative")
+            distinct.size > 1 ->
+                Fact.Unknown("Conflicting Java/JDK target declarations in $buildRelative: ${distinct.sorted().joinToString()}")
+            else ->
+                Fact.Detected(distinct.single(), FactSource(buildRelative, "Java/JDK target"), Confidence.HIGH)
+        }
+    }
 
     private fun extractStringFact(
         strippedBuildText: String?,

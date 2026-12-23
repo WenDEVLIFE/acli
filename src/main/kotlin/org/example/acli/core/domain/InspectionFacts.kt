@@ -66,6 +66,7 @@ data class ModuleSnapshot(
     val ui: UiFacts,
     val androidSdk: AndroidSdkFacts,
     val manifest: Fact<String>,
+    val jdkVersion: Fact<Int>,
     val dependencies: List<DependencyDeclaration>,
 )
 
