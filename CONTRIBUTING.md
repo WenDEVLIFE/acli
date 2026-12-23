@@ -2,7 +2,7 @@
 
 ACLI is an Android Project Engineering CLI. Contributions are welcome: code, tests, documentation, specifications, and review.
 
-ACLI is in early development (Phase 1 — Foundation). Read [README.md](README.md) for the verified project status and [docs/project.md](docs/project.md) for the product direction before picking up work.
+ACLI has completed Phases 1–6 of the roadmap; no public release or tag has been published yet. Read [README.md](README.md) for the verified project status, [docs/project.md](docs/project.md) for the product direction, [docs/development/release.md](docs/development/release.md) for the release process, and [LICENSE](LICENSE) for the license before picking up work.
 
 ## Before you start
 
@@ -102,8 +102,9 @@ Documentation is part of the change, not an afterthought. Update the following w
 | Configuration format or schema | [docs/specifications/project-configuration.md](docs/specifications/project-configuration.md), [ADR-003](docs/decisions/ADR-003-code-generation.md) if generation approach changes |
 | Architecture, module boundaries, or technology choice | [docs/architecture.md](docs/architecture.md), relevant ADR in [docs/decisions](docs/decisions/ADR-001-cli-technology.md), [docs/development/build-system.md](docs/development/build-system.md) |
 | Android support scope | [docs/specifications/android-support.md](docs/specifications/android-support.md) |
-| Development workflow, standards, testing, or build | Files under [docs/development](docs/development/setup.md) |
+| Development workflow, standards, testing, or build | Files under [docs/development](docs/development/setup.md), including [release.md](docs/development/release.md) for packaging/release changes |
 | Requirements or roadmap | [docs/requirements.md](docs/requirements.md), [docs/roadmap.md](docs/roadmap.md) |
+| License or release governance | [LICENSE](LICENSE), [NOTICE](NOTICE), [ADR-005](docs/decisions/ADR-005-release-licensing.md), [docs/development/release.md](docs/development/release.md) |
 | Any task progress | [TASK.md](TASK.md) — mark complete only with evidence |
 
 Documentation rules:
@@ -112,6 +113,13 @@ Documentation rules:
 - Architecture and specifications are **Proposed** unless explicitly marked **Implemented**. Do not present proposed designs as current behavior.
 - Use relative Markdown links and verify link targets exist.
 - Do not duplicate full content across documents; link instead.
+
+## License and release contributions
+
+- ACLI is licensed under the **Apache License, Version 2.0** (`LICENSE`, `NOTICE`). By contributing, you agree that your contributions are licensed under Apache-2.0 unless you explicitly state otherwise.
+- Do not add dependencies incompatible with Apache-2.0 or without license metadata; check license compatibility before proposing a dependency.
+- Releases are versioned with Semantic Versioning, built only from tagged commits with the Gradle Wrapper, packaged as reproducible `zip`/`tar` archives with `SHA256SUMS`, and published through the tag-driven release workflow. See [docs/development/release.md](docs/development/release.md) and [ADR-005](docs/decisions/ADR-005-release-licensing.md).
+- Never commit or embed secrets, credentials, keystores, `local.properties`, or environment dumps in source, tests, fixtures, docs, or release artifacts. Never move or reuse a published version tag.
 
 ## Keeping changes focused
 
@@ -129,4 +137,6 @@ Documentation rules:
 
 ## License
 
-No `LICENSE` file exists in this repository yet, and no license has been chosen. Until licensing is established, do not assume contribution terms beyond what the repository owner communicates directly. This section will be updated when a license is added.
+ACLI is licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+By contributing (for example through a pull request, patch, or issue attachment), you agree that your contributions are licensed under the Apache License, Version 2.0 unless you explicitly state otherwise. Do not contribute code or assets that you cannot license under these terms. Licensing and release governance are recorded in [ADR-005](docs/decisions/ADR-005-release-licensing.md); release process, checksum verification, rollback, and security guidance are in [docs/development/release.md](docs/development/release.md).

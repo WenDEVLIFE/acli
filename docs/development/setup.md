@@ -103,14 +103,26 @@ Build the local distribution:
 gradlew.bat installDist --console=plain
 ```
 
-The generated Windows launcher is at `build\install\acli\bin\acli.bat` and requires a **Java 21** runtime (see [JDK and toolchain notes](#jdk-and-toolchain-notes)).
+The generated Windows launcher is at `build\install\acli\bin\acli.bat` and requires a **Java 21** runtime (see [JDK and toolchain notes](#jdk-and-toolchain-notes)). On Linux/macOS the generated POSIX launcher is `build/install/acli/bin/acli`.
+
+Build release archives locally (reproducible `zip`/`tar` + `SHA256SUMS`; no release is published by this command):
+
+```bat
+gradlew.bat clean build releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain
+```
+
+```bash
+./gradlew clean build releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain
+```
+
+Verify checksums, extract the archive, and run `bin\acli.bat --version` / `bin/acli --version` as described in [release.md](release.md). Release artifacts include `LICENSE` and `NOTICE` (Apache-2.0).
 
 What does not work yet:
-- Only `inspect` (read-only project facts, dependencies, diagnostics), `validate` (compatibility rules), `deps` (report plus safe add/remove/update and catalog edits), `doctor` (consolidated read-only diagnostics), `create` (new projects for Kotlin+Compose, Kotlin+XML, Java+XML), `init` (`acli.yaml` schema v2 from detected facts), `migrate` (versioned `acli.yaml` migrations with backup/validation/rollback), `generate screen` (Compose/XML screens), and `generate integration` (Room, DataStore, Retrofit, Ktor, Hilt, Koin; Kotlin projects only) are implemented among feature commands. The generation catalogue and validation matrix are documented in [generation-matrix.md](../specifications/generation-matrix.md); `acli.yaml` schema/migrations in [project-configuration.md](../specifications/project-configuration.md). Generated project templates pin Kotlin `2.4.10` (lowered from `2.5.0` so Hilt `2.61` can read generated Kotlin metadata). Multi-module diagnostics are implemented read-only for `inspect`/`doctor`/`deps` ([multi-module-diagnostics.md](../specifications/multi-module-diagnostics.md)); `acli migrate` covers configuration files only. The automation contract (`--json` on every command, normalized exit codes, non-interactive behavior) is implemented ([cli-automation.md](../specifications/cli-automation.md)); remaining Phase 6 features (release engineering) are not implemented.
+- Only `inspect` (read-only project facts, dependencies, diagnostics), `validate` (compatibility rules), `deps` (report plus safe add/remove/update and catalog edits), `doctor` (consolidated read-only diagnostics), `create` (new projects for Kotlin+Compose, Kotlin+XML, Java+XML), `init` (`acli.yaml` schema v2 from detected facts), `migrate` (versioned `acli.yaml` migrations with backup/validation/rollback), `generate screen` (Compose/XML screens), and `generate integration` (Room, DataStore, Retrofit, Ktor, Hilt, Koin; Kotlin projects only) are implemented among feature commands. The generation catalogue and validation matrix are documented in [generation-matrix.md](../specifications/generation-matrix.md); `acli.yaml` schema/migrations in [project-configuration.md](../specifications/project-configuration.md). Generated project templates pin Kotlin `2.4.10` (lowered from `2.5.0` so Hilt `2.61` can read generated Kotlin metadata). Multi-module diagnostics are implemented read-only for `inspect`/`doctor`/`deps` ([multi-module-diagnostics.md](../specifications/multi-module-diagnostics.md)); `acli migrate` covers configuration files only. The automation contract (`--json` on every command, normalized exit codes, non-interactive behavior) is implemented ([cli-automation.md](../specifications/cli-automation.md)). Release engineering is implemented (Apache-2.0 `LICENSE`/`NOTICE`, SemVer tags, reproducible artifacts/checksums, release workflow; [release.md](release.md), [ADR-005](../decisions/ADR-005-release-licensing.md)); no public release/tag has been published yet.
 - `inspect`/`deps` report diagnostics/findings without failing the command and do not expand Version Catalog bundles; `deps` edits support single-line literal declarations and inline catalog entries, refusing unsupported forms. `doctor` diagnoses declared project facts only (no local JDK/SDK installation probing).
 - `acli.yaml` is written by `init`; `acli validate`/`doctor` report invalid configuration and config mismatches, but no command uses configuration values as defaults yet (apart from build-version fallback during compatibility checks and package/language/UI fallback during `generate`).
 - `acli create --validate` requires a configured Android SDK/JDK (and network on first build); otherwise it reports `NOT RUN` with a reason. Without `--validate`, `create` never runs Gradle. Real-build validation was verified manually and through `--validate` on Windows with JDK 21 and `ANDROID_HOME` set.
-- CI is configured (`.github/workflows/ci.yml`) and has a green run; there are no releases yet.
+- CI is configured (`.github/workflows/ci.yml`) and has green runs, including CLI automation and Linux release-artifact smoke checks; `.github/workflows/release.yml` publishes tag-driven releases, but no public release or tag has been published yet.
 
 ## IDE setup (IntelliJ IDEA, optional)
 

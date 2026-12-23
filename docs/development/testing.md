@@ -19,6 +19,8 @@ That `MultiModuleDiagnosticsTest` fixture and timing are documented in [multi-mo
 
 CI (`.github/workflows/ci.yml`) additionally runs a **CLI automation smoke** after `installDist`: `--version`, `--help`, JSON output for `create`/`init`/`inspect`/`deps`/`validate`/`doctor`/`migrate --list`, and a usage-error exit-code `2` assertion. It requires no Android SDK or network. See [cli-automation.md](../specifications/cli-automation.md).
 
+CI also runs a **Linux release-artifact smoke** (`ACLI-037`): `./gradlew clean releaseArtifacts "-PreleaseVersion=0.0.0-ci"`, `sha256sum -c SHA256SUMS`, zip extraction, POSIX launcher `bin/acli --version`/`--help`, and `LICENSE`/`NOTICE` presence. Local Windows verification additionally exercises `bin\acli.bat`, checksum verification, and reproducible double clean builds; see [release.md](release.md).
+
 `ACLI-006` established this initial test infrastructure. The build succeeding means the project compiles and assembles; it does **not** mean tests ran — check the test task output or `build/test-results/test/`. Add tests for every new command, engine behavior, or bug fix.
 
 ## TDD strategy

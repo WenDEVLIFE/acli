@@ -119,7 +119,7 @@ set -e
 [ "$USAGE_CODE" -eq 2 ]
 ```
 
-The smoke check requires no Android SDK or network; `validate`/`doctor` operate on declared facts of the newly created project.
+The smoke check requires no Android SDK or network; `validate`/`doctor` operate on declared facts of the newly created project. CI also runs a Linux **release-artifact smoke** (`clean releaseArtifacts "-PreleaseVersion=0.0.0-ci"`, `SHA256SUMS` verification, zip extraction, POSIX launcher `--version`/`--help`, `LICENSE`/`NOTICE` presence); see [release.md](../development/release.md).
 
 ## Limitations
 

@@ -12,9 +12,10 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }` |
 | Test task | **Implemented** | `kotlin-test` and JUnit Platform configured; 194 tests execute and pass (CLI, automation contract, inspection, multi-module diagnostics, generator, init, validation, configuration/migration, compatibility, dependency, edit, doctor, generation-plan, generate/integration, and generation-matrix suites) |
 | Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, and `kotlin-test` versions (`ACLI-010`). The Foojay settings plugin stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases |
-| `application` plugin / CLI runtime | **Implemented** | `mainClass.set("org.example.MainKt")`; `run` and `installDist` tasks available (`ACLI-003`) |
+| `application` plugin / CLI runtime | **Implemented** | `mainClass.set("org.example.MainKt")`; `run`, `installDist`, `distZip`, and `distTar` tasks available (`ACLI-003`) |
+| Release engineering | **Implemented** | Apache-2.0 `LICENSE`/`NOTICE` included in distributions; SemVer release version via `-PreleaseVersion`; reproducible archive settings; `releaseArtifacts`/`releaseChecksums` tasks; tag-driven `.github/workflows/release.yml`; see [release.md](release.md) and [ADR-005](../decisions/ADR-005-release-licensing.md) (`ACLI-037`) |
 | Multi-module build | **Proposed** | One root module today; module layout proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
-| CI | **Implemented** | `.github/workflows/ci.yml` runs tests and build on Java 21; first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 (`ACLI-011`) |
+| CI | **Implemented** | `.github/workflows/ci.yml` runs tests, build, CLI automation smoke, and Linux release-artifact smoke on Java 21; first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 (`ACLI-011`, `ACLI-036`, `ACLI-037`) |
 
 ## Gradle Wrapper (wrapper-first)
 
@@ -37,13 +38,16 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 ### `build.gradle.kts`
 
 - Applies `alias(libs.plugins.kotlin.jvm)` and `application`.
-- `group = "org.example"`, `version = "1.0-SNAPSHOT"`.
+- `group = "org.example"`; `version` defaults to `1.0-SNAPSHOT` and can be set for releases with `-PreleaseVersion=<semantic-version>` (validated against SemVer before use; see [release.md](release.md)).
 - Repositories: `mavenCentral()`.
 - Dependencies: `implementation(libs.clikt)`, `implementation(libs.mordant)`, and `testImplementation(libs.kotlin.test)`.
 - `application { mainClass.set("org.example.MainKt") }`.
+- `distributions.main.contents` includes `LICENSE` and `NOTICE` in addition to `bin/` and `lib/`.
 - `kotlin { jvmToolchain(21) }`.
 - `tasks.test { useJUnitPlatform() }`.
 - `tasks.processResources` expands the `version` placeholder in `src/main/resources/acli.properties`.
+- `tasks.withType<AbstractArchiveTask>` sets `preserveFileTimestamps = false` and `reproducibleFileOrder = true` for reproducible archives.
+- `releaseChecksums` writes `SHA256SUMS` for the current version's `.tar`/`.zip`; `releaseArtifacts` depends on `distZip`, `distTar`, and `releaseChecksums` (`ACLI-037`).
 
 ### `gradle/libs.versions.toml`
 
@@ -106,7 +110,8 @@ Gradle's base/Kotlin JVM lifecycle tasks are available, including `build`, `asse
 | `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) | Compiles, assembles, and runs `check`, including `test`. Verified with the catalog on 2026-12-22: `BUILD SUCCESSFUL`. |
 | `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. Verified on 2026-12-23: 194 tests, 0 failures (`build/test-results/test/`). |
 | `gradlew.bat run --console=plain` (or `./gradlew run --console=plain`) | Compiles and runs `org.example.MainKt` (`AcliCommand`). Verified: succeeded. |
-| `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/`. Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
+| `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/` (includes `LICENSE`/`NOTICE`). Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
+| `gradlew.bat releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain` (or `./gradlew releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain`) | Builds `acli-1.0.0.zip`, `acli-1.0.0.tar`, and `SHA256SUMS` under `build/distributions/`. Use `clean releaseArtifacts` for a clean release build; omit `-PreleaseVersion` for development snapshot artifacts. Verified on 2026-12-24: reproducible across two clean builds (identical `SHA256SUMS`); invalid versions fail configuration clearly. |
 
 The `build` task succeeding does not mean tests ran or passed; check the test task output and `build/test-results/test/`.
 
@@ -130,12 +135,14 @@ Implemented today:
 - Official Kotlin code style property (`kotlin.code.style=official`).
 - Single repository (Maven Central), no dynamic versions in the build.
 - Version Catalog centralizing all dependency/plugin versions (`ACLI-010`).
-- Build verified through the wrapper on Windows (2026-12-23): `BUILD SUCCESSFUL`; 194 tests passed.
-- CI running the wrapper build and tests on Java 21 (`ACLI-011`; first green run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347).
+- Reproducible release archives (`preserveFileTimestamps = false`, `reproducibleFileOrder = true`) plus `SHA256SUMS` via `releaseArtifacts`/`releaseChecksums`; two clean `1.0.0` builds produced identical hashes on Windows/JDK 21 (`ACLI-037`).
+- Licensed distributions (Apache-2.0 `LICENSE`/`NOTICE` included) and tag-driven `.github/workflows/release.yml` publishing verified artifacts.
+- Build verified through the wrapper on Windows (2026-12-23/24): `BUILD SUCCESSFUL`; 194 tests passed.
+- CI running the wrapper build, tests, CLI automation smoke, and Linux release-artifact smoke on Java 21 (`ACLI-011`, `ACLI-036`, `ACLI-037`; first green run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347).
 
 Planned:
 
-- Reproducible generation output (deterministic ordering, formatting, and line endings) once generation exists — see [ADR-003](../decisions/ADR-003-code-generation.md).
+- None for the current phase; future changes that require richer release automation or additional artifacts should update [release.md](release.md), [ADR-005](../decisions/ADR-005-release-licensing.md), and CI.
 
 ## Changing the build
 
@@ -147,6 +154,8 @@ Planned:
 ## Related documents
 
 - [setup.md](setup.md) — environment setup and wrapper verification
+- [release.md](release.md) — licensing, versioning, reproducible artifacts, publishing, rollback, and security
+- [ADR-005 — License, Packaging, and Release Governance](../decisions/ADR-005-release-licensing.md)
 - [testing.md](testing.md) — testing strategy
 - [coding-standards.md](coding-standards.md) — code conventions
 - [ADR-002 — Project Architecture](../decisions/ADR-002-project-architecture.md)

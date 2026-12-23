@@ -19,8 +19,8 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 5 complete (`ACLI-029`–`ACLI-033`); Phase 6 in progress (`ACLI-034`–`ACLI-036` complete; `ACLI-037` pending) |
-| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` schema v2 generation), `migrate` (`acli.yaml` versioned migrations), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin), with `--json` on all commands and normalized automation exit codes; broader feature catalogue and remaining Phase 6 commands (release engineering) do not exist |
+| Phase | Phases 1–6 complete (`ACLI-001`–`ACLI-037`); release engineering `ACLI-037` complete; no public release/tag published yet |
+| Usable as a CLI? | Implemented for the planned scope — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` schema v2 generation), `migrate` (`acli.yaml` versioned migrations), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin), with `--json` on all commands and normalized automation exit codes; reproducible `zip`/`tar` distributions with checksums and tag-driven release workflow; broader feature catalogue beyond TASK.md does not exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 194 tests pass) |
 | Tests | **194 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (10), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (7), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6), `GenerationPlanBuilderTest` (3), `GenerationPlanApplierTest` (6), `IntegrationPlannerTest` (2), `ConfigMigrationEngineTest` (5), `MultiModuleDiagnosticsTest` (5), `AutomationContractTest` (5), `GenerateFeatureServiceTest` (8), `GenerateCommandTest` (6), `GenerateIntegrationServiceTest` (11), `GenerateIntegrationCommandTest` (5), `GenerationMatrixTest` (4), `MigrateProjectServiceTest` (6), `MigrateCommandTest` (5); deterministic, temp directories, no network |
 | Project inspection | **Implemented**: read-only `acli inspect [path]` reports project/module/plugin/wrapper/catalog/language/UI/manifest/SDK facts, declared dependencies with resolved coordinates where statically known, and basic diagnostics (errors/warnings with evidence and remediation) |
@@ -32,6 +32,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | Project diagnostics (`acli doctor`) | **Implemented (`ACLI-028`)**: read-only consolidated diagnostics merging inspection diagnostics, `acli.yaml` config-invalid/mismatch findings, compatibility rules, and dependency findings into severity-prioritized output with evidence/remediation; exit `3` for blocking findings, `1` for missing/non-Android targets |
 | Multi-module diagnostics (`ACLI-035`) | **Implemented**: read-only cross-module checks (`duplicate-module-namespace` ERROR, `missing-module-namespace` WARNING, `cross-module-compile-sdk-mismatch`/`target-sdk` WARNING, `cross-module-min-sdk-difference` INFO, `cross-module-jdk-version-mismatch` WARNING, `cross-module-plugin-version-mismatch` ERROR, `conflicting-module-dependency-version` WARNING) surfaced by `inspect`/`doctor`/`deps`; per-module validation `sdk-level-order`; unknown facts skipped for partial fixtures; deterministic ordering; source-scan short-circuit; performance budget and representative tree recorded in [multi-module-diagnostics.md](docs/specifications/multi-module-diagnostics.md) |
 | Automation contract (`--json`, exit codes) | **Implemented (`ACLI-036`)**: non-interactive commands (no prompts/stdin), `--json` compact deterministic JSON (schema version 1) on stdout for every command/subcommand, human output unchanged without the flag; Clikt parse/usage errors normalized to exit code `2`; unexpected exceptions exit `4` with concise stderr; errors on stderr with stream separation; CI automation smoke step; contract in [cli-automation.md](docs/specifications/cli-automation.md) |
+| Release engineering (`ACLI-037`) | **Implemented**: Apache-2.0 `LICENSE`/`NOTICE` included in distributions; SemVer + immutable `v*` tag governance with validated `-PreleaseVersion`; reproducible `zip`/`tar` archives (`preserveFileTimestamps=false`, `reproducibleFileOrder=true`) and `SHA256SUMS` via `releaseArtifacts`; `.github/workflows/release.yml` builds/tests/verifies/publishes GitHub releases with least privilege; Linux CI release smoke; local Windows checksum/launcher verification; rollback/security guidance in [docs/development/release.md](docs/development/release.md) and [docs/decisions/ADR-005-release-licensing.md](docs/decisions/ADR-005-release-licensing.md) |
 | Code generation dependencies | **Approved, not yet added (`ACLI-029`)**: [ADR-003](docs/decisions/ADR-003-code-generation.md) Accepted 2026-12-23 for KotlinPoet `2.5.0` (`com.squareup:kotlinpoet:2.5.0`) and Mustache compiler `0.9.14` (`com.github.spullara.mustache.java:compiler:0.9.14`), both Apache-2.0; configuration parsing remains dependency-free per ADR-004 |
 | Generation change-plan boundary | **Implemented (`ACLI-030`)**: `GenerationChangePlan` (create/update/delete + preview), `GenerationPlanBuilder` (anchor-based text edits, conflict refusal for existing/missing/ambiguous/unreadable targets), `GenerationPlanApplier` (preflight checks, atomic writes, rollback/restore) |
 | Feature generation (`acli generate screen`) | **Implemented (`ACLI-031`)**: generates Kotlin Compose screens or Kotlin/Java XML layout + Activity + manifest registration adapting to detected language/UI/package; `--dry-run`, conflict refusal, optional wrapper validation with rollback; Java+Compose rejected |
@@ -41,13 +42,13 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
-| CI | **Implemented** (`ACLI-011`): `.github/workflows/ci.yml` builds and tests on Java 21; first successful run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 |
-| License | No `LICENSE` file exists yet |
+| CI | **Implemented** (`ACLI-011`, `ACLI-036`, `ACLI-037`): `.github/workflows/ci.yml` builds, tests, runs CLI automation smoke, and runs a Linux release-artifact smoke (checksums, zip extraction, POSIX launcher, LICENSE/NOTICE); `.github/workflows/release.yml` publishes tag-driven releases; first green CI run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 |
+| License | **Apache License 2.0** — `LICENSE` and `NOTICE` added, included in distribution archives (`ACLI-037`) |
 | Documentation baseline | Established (this documentation set) |
 
 ## Current Development Phase
 
-**Phase 6 — Advanced Engineering (in progress). Phases 1–5 are complete.**
+**Phase 6 — Advanced Engineering complete. Phases 1–6 are complete (all planned TASK.md phases). No public release or tag has been published yet.**
 
 Phase 6 progress:
 
@@ -65,7 +66,12 @@ Phase 6 progress:
 - Tests: `AutomationContractTest` (5: inspect JSON determinism/validity/missing-target stream separation; validate/doctor JSON summaries + exit 3 with stdout JSON/stderr summary; deps report + edit JSON + duplicate error stream separation; create/init/generate/migrate JSON flows and non-interactive refusals; `--json` help coverage + usage-error exit-code mapping + no ANSI styling). Full suite: 194 tests.
 - CI: `.github/workflows/ci.yml` adds a CLI automation smoke step (`installDist`, `--version`/`--help`, `create --json`, `init --json`, `inspect --json`, `deps --json`, `validate --json`, `doctor --json`, `migrate --list --json`, usage exit-code `2` check) requiring no Android SDK/network.
 - Installed-distribution verification: `create`/`init`/`inspect`/`deps`/`validate`/`doctor`/`generate`/`migrate --list` JSON parsed successfully with PowerShell `ConvertFrom-Json`; usage errors reported exit code `2` with empty stdout; broken-wrapper `validate --json` exited `3` with valid JSON findings on stdout and concise `Validation failed...` on stderr.
-- Remaining Phase 6 task: `ACLI-037` (release engineering).
+- `LICENSE` + `NOTICE`: Apache License 2.0 (`Copyright 2026 WenDEVLIFE`); README/AGENTS/CONTRIBUTING/ADR-005 reflect the license and contribution terms; `LICENSE`/`NOTICE` are packaged in every distribution.
+- `build.gradle.kts`: default version `1.0-SNAPSHOT`; validated `-PreleaseVersion=<semver>` sets project/archive/`acli.properties` version; `AbstractArchiveTask` configured with `preserveFileTimestamps=false` and `reproducibleFileOrder=true`; application distributions include `LICENSE` and `NOTICE`; `releaseChecksums` writes `SHA256SUMS` for the current version's `.tar`/`.zip`; `releaseArtifacts` builds `distZip`, `distTar`, and checksums.
+- `.github/workflows/release.yml`: tag-triggered (`v*`) release job validates semver tag, runs `clean build releaseArtifacts -PreleaseVersion=...`, verifies checksums/zip/POSIX launcher/LICENSE/NOTICE, refuses existing releases, and publishes `.zip`, `.tar`, `SHA256SUMS` via `gh release create` with `GITHUB_TOKEN` and least-privilege `contents: write`; `.github/workflows/ci.yml` adds a Linux release-artifact smoke on every push.
+- Verification (2026-12-24, Windows, JDK 21, Gradle wrapper `9.3.0`): two clean `releaseArtifacts -PreleaseVersion=1.0.0` builds produced identical `SHA256SUMS` (`acli-1.0.0.tar` `2ed0992d...fac6`, `acli-1.0.0.zip` `9a0489d4...0378`); checksums matched `Get-FileHash`; extracted zip contained `bin/acli`, `bin/acli.bat`, `lib/*.jar`, `LICENSE`, `NOTICE`; `bin\acli.bat --version` printed `acli version 1.0.0` (exit `0`); invalid `-PreleaseVersion=not-semver` failed with a clear semantic-version error.
+- Documentation: added `docs/decisions/ADR-005-release-licensing.md` and `docs/development/release.md` (local build/verification, reproducibility check, tag/publish procedure, rollback, security, licensing); updated `README.md` (status, distribution/installation, license section, limitations, docs table), `CONTRIBUTING.md` (current status, license/release contribution rules), `docs/roadmap.md` (Phase 6 complete), `docs/development/build-system.md`, `docs/development/setup.md`, `docs/development/testing.md`, `docs/project.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/specifications/android-support.md`, `AGENTS.md`, `TASK.md`.
+- Remaining Phase 6 tasks: none. All Phases 1–6 tasks (`ACLI-001`–`ACLI-037`) are complete. No public release/tag has been published; the first release requires pushing a `v<semantic-version>` tag.
 
 Phase 5 progress (complete):
 
@@ -78,7 +84,7 @@ Phase 5 progress (complete):
 - Real-build verification of integrations (JDK 21, `ANDROID_HOME=E:\Android`): Room (`--validate` PASSED), DataStore, Retrofit, Ktor, Hilt, Koin Compose, and Koin Kotlin XML projects each built with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` -> `BUILD SUCCESSFUL`; a combined project with all six integrations also built successfully.
 - Generation validation matrix and catalogue (`ACLI-033`): `GenerationMatrixTest` (4) covers deterministic screen/integration/combined output across supported combinations, duplicate/unsupported/failure cases, and clean generated projects; real-build matrix verified 3 screen combinations and 12 integration combinations (6 integrations × Kotlin Compose/XML) on Windows/JDK 21/Android SDK; documented in [docs/specifications/generation-matrix.md](docs/specifications/generation-matrix.md) with explicit not-validated notes (macOS/Linux, Groovy DSL, multi-module generation, device/runtime tests).
 - Tests: 165 total (`IntegrationPlannerTest` 2, `GenerateIntegrationServiceTest` 11, `GenerateIntegrationCommandTest` 5, `GenerationMatrixTest` 4 added).
-- Phase 5 is complete. Phase 6 is in progress: `ACLI-034`, `ACLI-035`, and `ACLI-036` complete; `ACLI-037` remains planned.
+- Phase 5 is complete. Phase 6 is complete: `ACLI-034`, `ACLI-035`, `ACLI-036`, and `ACLI-037` complete.
 
 Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 
@@ -92,7 +98,7 @@ Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 - `core/application/DoctorService.kt` + `cli/DoctorCommand.kt`: `acli doctor [path]` combines inspection diagnostics (mapped to findings), validation findings (`config-invalid`, `config-mismatch`, compatibility rules), and dependency findings with severity prioritization, evidence/remediation, and exit codes `0`/`3`/`1`; validates the target is a recognized Android project; read-only and does not probe local JDK/SDK installs.
 - Tests: 120 total (`DoctorServiceTest` 5, `DoctorCommandTest` 6 added).
 
-All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 5 (`ACLI-029`–`ACLI-033`) is complete; Phase 6 (`ACLI-034`–`ACLI-037`) is in progress (ACLI-034–ACLI-036 complete; remaining tasks defined below).
+All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 5 (`ACLI-029`–`ACLI-033`) and Phase 6 (`ACLI-034`–`ACLI-037`) are complete; all planned TASK.md phases are complete.
 
 Phase 1 foundation (complete): Kotlin/JVM Gradle scaffold with Version Catalog, Gradle Wrapper `9.3.0`, JVM toolchain 21, Gradle `application` plugin, Clikt `5.2.1` + Mordant `3.1.1`, root `AcliCommand` (`--help`, `-h`, `--version`), engineering documentation baseline, logging/exit-code conventions, detection catalogue, and CI.
 
@@ -113,7 +119,7 @@ Phase 3 creation progress (`src/main/kotlin/org/example/acli/`):
 
 What was not present at that point: the `generate` command (added in Phase 5), broader CLI use of `acli.yaml`, architecture Gradle modules, and a license (still absent).
 
-All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 5 (`ACLI-029`–`ACLI-033`) is complete; Phase 6 (`ACLI-034`–`ACLI-037`) is in progress with ACLI-034–ACLI-036 complete and ACLI-037 remaining.
+All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 5 (`ACLI-029`–`ACLI-033`) and Phase 6 (`ACLI-034`–`ACLI-037`) are complete; all planned TASK.md phases are complete.
 
 ## Phase 4 — Engineering Features Tasks
 
@@ -153,7 +159,7 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Full suite on 2026-12-23: `gradlew.bat test --rerun-tasks --console=plain` -> 165 tests, 0 failures; `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; documentation link check -> `LINKS_OK`.
     - Real-build matrix (JDK 21 `%USERPROFILE%\.jdks\temurin-21`, `ANDROID_HOME=E:\Android`, Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.4.10`, compileSdk/targetSdk `36`, Windows, 2026-12-23; fresh `acli create` projects then `acli generate ...` then `gradlew.bat assembleDebug testDebugUnitTest --console=plain`): screens — Kotlin Compose `Home` (1 change), Kotlin XML `Settings` (3), Java XML `Profile` (3) -> all `BUILD SUCCESSFUL`; integrations on both Kotlin Compose and Kotlin XML projects — Room, DataStore, Retrofit, Ktor, Hilt (4 changes each Hilt case), Koin -> all 12 `BUILD SUCCESSFUL`; Java integration attempts rejected (exit `2`).
     - Documentation: added `docs/specifications/generation-matrix.md` (catalogue, versions, automated matrix, real-build per-combination results, environment, explicit not-validated notes: macOS/Linux real builds, device/runtime tests, Groovy DSL, custom catalogs, multi-module generation, newer dependency versions); updated `docs/specifications/android-support.md` support matrix and profile status, `docs/specifications/cli-commands.md` generate status/matrix link, `README.md` status/rows/tests/docs table/limitations, plus `docs/roadmap.md`, `docs/architecture.md`, `docs/development/testing.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/project.md`, `docs/requirements.md`, `AGENTS.md`, `CONTRIBUTING.md`, `TASK.md`.
-    - Remaining Phase 5 work: none. Phase 6 is in progress (`ACLI-034`–`ACLI-036` complete; `ACLI-037` remains planned). KotlinPoet/Mustache remain approved by ADR-003 and not added; templates use deterministic string builders.
+    - Remaining Phase 5 work: none. Phase 6 is complete (`ACLI-034`–`ACLI-037` complete). KotlinPoet/Mustache remain approved by ADR-003 and not added; templates use deterministic string builders.
   - **Note:** Real-build validation covered debug assembly and JVM unit tests on Windows; no release/minified builds, instrumentation/device tests, or macOS/Linux execution were performed.
 
 ## Phase 6 — Advanced Engineering Tasks
@@ -214,7 +220,7 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Documentation: added `docs/specifications/cli-automation.md` (non-interactive rules, exit-code table, stream contract, shared shapes, per-command JSON fields/examples, CI smoke usage, limitations); updated `docs/specifications/cli-commands.md` exit-code/automation notes, `README.md`, `TASK.md`, `docs/roadmap.md`, `docs/architecture.md`, `docs/development/testing.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/project.md`, `docs/requirements.md`, `docs/specifications/android-support.md`, `AGENTS.md`, `CONTRIBUTING.md`.
   - **Note:** JSON is the only structured format (no `--format`/schema files yet); human wording is not covered by a stability guarantee (use `--json`); unexpected exceptions have no verbose stack-trace flag yet.
 
-- [ ] **ACLI-037 — Release engineering: license, packaging, distribution, and reproducible release process**
+- [x] **ACLI-037 — Release engineering: license, packaging, distribution, and reproducible release process**
   - **Goal:** Prepare ACLI for public distribution with licensing and reproducible releases.
   - **Depends on:** ACLI-024–ACLI-036 for full release readiness (licensing/process work may start earlier).
   - **Scope hints:** Choose and add a `LICENSE`; decide release/versioning governance; produce reproducible distribution artifacts for supported platforms; document installation, verification, and release steps; ensure no secrets/credentials.
@@ -223,6 +229,13 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Distribution artifacts are built from a documented, reproducible process (versioned/tagged release, wrapper-based builds) with verification steps.
     - Cross-platform launcher/package behavior is documented and tested where feasible; release process includes rollback/security guidance and never embeds secrets.
     - README, docs/roadmap, and CONTRIBUTING reflect release and licensing status.
+  - **Evidence:**
+    - License: added `LICENSE` (official Apache License 2.0 text) and `NOTICE` (`ACLI — Android Command Line Interface`, `Copyright 2026 WenDEVLIFE`); README License section, CONTRIBUTING contribution-license rules, ADR-005, and distribution packaging updated.
+    - Version/packaging (`build.gradle.kts`): default `version = "1.0-SNAPSHOT"`; `-PreleaseVersion=<semver>` validated (fails clearly for invalid values) and applied to project version, archive names, and `acli.properties` (`--version`); `AbstractArchiveTask` settings `preserveFileTimestamps = false` / `reproducibleFileOrder = true`; distributions include `LICENSE` + `NOTICE`; `releaseChecksums` writes version-specific `SHA256SUMS`; `releaseArtifacts` builds `distZip`, `distTar`, and checksums.
+    - Release automation: `.github/workflows/release.yml` (tags `v*`) validates tag semver, runs `clean build releaseArtifacts -PreleaseVersion=<version>`, verifies checksums/zip/POSIX launcher/License files, refuses an existing release, and publishes `.zip`, `.tar`, `SHA256SUMS` using `GITHUB_TOKEN` with `contents: write`; `.github/workflows/ci.yml` adds Linux release-artifact smoke on every push.
+    - Verification (2026-12-24, Windows/JDK 21/Gradle wrapper `9.3.0`): two clean release builds of `1.0.0` produced identical `SHA256SUMS` (`acli-1.0.0.tar` `2ed0992d9d1b84a2f93dbd9aadf832bf8b12f818c51f23a10dbaa83e4f70fac6`, `acli-1.0.0.zip` `9a0489d4687e836b5bdcea13dc10bdb9704e0a7e1e8760774db1910d20b10378`); PowerShell `Get-FileHash` checksums matched; extracted zip contained `bin/acli`, `bin/acli.bat`, `lib/*.jar`, `LICENSE`, `NOTICE`; `bin\acli.bat --version` printed `acli version 1.0.0`; tar listing confirmed artifact layout; invalid release version rejected.
+    - Docs: added `docs/decisions/ADR-005-release-licensing.md` and `docs/development/release.md` (versioning/tags, local build & reproducibility verification, publishing, rollback, security, licensing); updated `README.md`, `CONTRIBUTING.md`, `docs/roadmap.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/development/testing.md`, `docs/project.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/specifications/android-support.md`, `AGENTS.md`, `TASK.md`.
+  - **Note:** No public release/tag has been published yet; first release requires pushing a `v<semantic-version>` tag after CI is green. macOS uses the POSIX launcher script (not separately executed here); POSIX launcher verified in Linux CI, Windows batch launcher verified locally; recorded archive hashes are commit/environment-specific.
 
 ## In Progress
 
@@ -491,7 +504,7 @@ Known dependencies between tasks:
 - ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
 - Phase 4 tasks: ACLI-024–ACLI-028 are complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). Phase 4 is complete.
 - Phase 5 tasks: ACLI-029 (ADR-003 accepted), ACLI-030 (generation change-plan/safe-edit boundary), ACLI-031 (`acli generate screen`), ACLI-032 (`acli generate integration`), and ACLI-033 (validation matrix/docs) are complete. Phase 5 is complete; no Phase 5 tasks remain pending.
-- Phase 6 tasks: ACLI-034 (migration engine), ACLI-035 (multi-module diagnostics), and ACLI-036 (CI/automation contract) are complete. Pending: ACLI-037 (release engineering) depends on ACLI-024–ACLI-036 for release readiness (licensing/process work may start earlier).
+- Phase 6 tasks: ACLI-034 (migration engine), ACLI-035 (multi-module diagnostics), ACLI-036 (CI/automation contract), and ACLI-037 (release engineering) are complete. Phase 6 is complete; all planned tasks (`ACLI-001`–`ACLI-037`) are complete.
 
 ## Next Milestones
 
@@ -505,6 +518,6 @@ Known dependencies between tasks:
 8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
 9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
 10. **Phase 5 exit — Code Generation** — ACLI-029–ACLI-033 complete (ADR-003 accepted; generation change-plan boundary; `acli generate screen`; `acli generate integration` for Room/DataStore/Retrofit/Ktor/Hilt/Koin; validation matrix and documentation). (Reached.)
-11. **Phase 6 — Advanced Engineering** — in progress: ACLI-034 (migration engine), ACLI-035 (advanced multi-module diagnostics), and ACLI-036 (CI/automation contract) complete; remaining ACLI-037 (release engineering with license/distribution).
+11. **Phase 6 exit — Advanced Engineering** — ACLI-034–ACLI-037 complete (migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with Apache-2.0 license, reproducible distribution, checksums, and tag-driven release workflow). (Reached; no public release/tag published yet.)
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.

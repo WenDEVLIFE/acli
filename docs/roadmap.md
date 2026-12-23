@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–5 are complete (Phase 5: ADR-003 accepted, generation change-plan boundary, `acli generate screen`, `acli generate integration`, and the generated-project validation matrix/documentation). Phase 6 is in progress: the versioned `acli.yaml` migration engine (`ACLI-034`), read-only multi-module diagnostics (`ACLI-035`), and the CI/automation contract (`ACLI-036`) are implemented; release engineering remains.
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). No public release or tag has been published yet.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -13,7 +13,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 3 | Project Creation (complete; `acli create` with optional `--validate`, `acli init`) | **Implemented** |
 | Phase 4 | Engineering Features (complete; `acli.yaml` loader, `acli validate`, `acli deps` report + safe edits, `acli doctor`) | **Implemented** |
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
-| Phase 6 | Advanced Engineering (in progress; migration engine, multi-module diagnostics, and CI/automation contract implemented) | **In progress** |
+| Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -177,18 +177,17 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 6 — Advanced Engineering
 
-**Status: In progress** — the versioned `acli.yaml` migration engine and `acli migrate` command (`ACLI-034`), read-only multi-module diagnostics (`ACLI-035`), and the CI/automation contract (`ACLI-036`) are implemented; release/licensing engineering (`ACLI-037`) remains planned.
+**Status: Complete** — the versioned `acli.yaml` migration engine and `acli migrate` command (`ACLI-034`), read-only multi-module diagnostics (`ACLI-035`), the CI/automation contract (`ACLI-036`), and release/licensing engineering (`ACLI-037`) are implemented.
 
-**Delivered so far:**
+**Delivered:**
 
 - Schema version 2 for `acli.yaml` (required `project.namespace`, with versions 1 and 2 readable by the loader and `acli init` writing version 2).
 - `acli migrate [path] [--dry-run] [--list]` with versioned contiguous migration steps (`config-v1-to-v2-namespace`), safe change-plan application, pre-migration backup (`acli.yaml.v<from>.bak`), post-apply validation, rollback on failure, refusal of newer/unknown versions without changes, and idempotent no-op handling for current files (`ACLI-034`).
 - Read-only multi-module diagnostics: cross-module namespace, SDK/JDK, plugin-version, and dependency-version consistency findings with module-scoped evidence and severities, deterministic ordering, partial-fixture safety, source-scan performance safeguard, 40-module performance budget, and catalogue in [multi-module-diagnostics.md](specifications/multi-module-diagnostics.md) (`ACLI-035`).
 - Non-interactive CLI automation contract: `--json` on every command/subcommand (compact deterministic schema-version-1 output on stdout, errors on stderr, human output unchanged without the flag), normalized exit codes (Clikt usage errors `2`, unexpected exceptions `4`), stream separation, and a CI automation smoke step; documented in [cli-automation.md](specifications/cli-automation.md) (`ACLI-036`).
+- Release engineering: Apache-2.0 `LICENSE`/`NOTICE` included in distributions, SemVer/tag governance (`-PreleaseVersion`, immutable `v*` tags), reproducible `zip`/`tar` archives with `SHA256SUMS` via `releaseArtifacts`, tag-driven `.github/workflows/release.yml` with least-privilege publishing, Linux CI release smoke, local Windows launcher/checksum verification, and rollback/security guidance in [release.md](development/release.md) and [ADR-005](decisions/ADR-005-release-licensing.md) (`ACLI-037`).
 
-**Remaining:**
-
-- Release engineering with license/distribution (`ACLI-037`).
+**Remaining:** none for Phase 6. No public release/tag has been published yet; the first release requires pushing a `v<semantic-version>` tag.
 
 **Outcome:** ACLI supports long-term project evolution and team workflows: migrations, deeper diagnostics, CI usage, and distribution.
 
