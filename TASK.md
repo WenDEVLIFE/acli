@@ -345,7 +345,7 @@ None.
     - `.github/workflows/ci.yml` runs on `push` and `pull_request` (Ubuntu, Temurin Java 21), uses the Gradle Wrapper only, runs `./gradlew test --console=plain` and `./gradlew build --console=plain`, and fails when no `build/test-results/test/TEST-*.xml` reports exist (`NO-SOURCE` guard). No Android SDK or AGP is required.
     - Fixed `gradlew` file mode (`100644` -> `100755`) after the first run failed with exit code `126` (permission denied on Linux); commit `02c4669`.
     - First successful real run (commit `02c4669`): https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 — steps `Run tests`, `Fail if the test task reported NO-SOURCE`, and `Run build` all succeeded.
-  - **Note:** CI also reported workflow deprecation warnings (Node 20 for action versions; `actions/setup-java@v4` deprecated in favor of `@v5`). Non-blocking; update action versions in a follow-up.
+  - **Note (follow-up resolved 2026-12-24):** workflow action versions updated to `actions/checkout@v7`, `actions/setup-java@v6`, and `gradle/actions/setup-gradle@v6` in both `.github/workflows/ci.yml` and `.github/workflows/release.yml` to clear the Node 20/deprecated action warnings.
 
 - [x] **ACLI-015 — Define inspection domain model and read-only Gradle project detection**
   - **Evidence:**
