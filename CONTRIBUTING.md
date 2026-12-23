@@ -54,7 +54,7 @@ Commit messages:
   ```
 
 - Add automated tests for new behavior and for bug fixes (a regression test that fails before the fix). Follow [docs/development/testing.md](docs/development/testing.md).
-- **Never claim tests passed unless you actually executed them.** The repository currently has 161 automated tests (CLI, inspection, generator, creation/initialization services, validation reporting, configuration, compatibility, dependency report/edit, doctor diagnostics, generation planning/screen/integration generation) that execute with `gradlew.bat test --console=plain`; a successful build alone is not a passing test run. State clearly what ran and what did not.
+- **Never claim tests passed unless you actually executed them.** The repository currently has 165 automated tests (CLI, inspection, generator, creation/initialization services, validation reporting, configuration, compatibility, dependency report/edit, doctor diagnostics, generation planning/screen/integration generation, generation matrix) that execute with `gradlew.bat test --console=plain`; a successful build alone is not a passing test run. State clearly what ran and what did not.
 - If a check cannot run in your environment (missing SDK, no network, Android toolchain), say so in the pull request instead of implying success.
 - Do not disable, skip, or delete existing tests to make a change pass.
 

@@ -19,10 +19,10 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phase 5 — Code Generation (in progress; `ACLI-029`–`ACLI-032` complete; `ACLI-033` pending) |
-| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` generation), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin); broader generation catalogue/validation matrix do not exist |
-| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 161 tests pass) |
-| Tests | **161 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (5), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6), `GenerationPlanBuilderTest` (3), `GenerationPlanApplierTest` (6), `IntegrationPlannerTest` (2), `GenerateFeatureServiceTest` (8), `GenerateCommandTest` (6), `GenerateIntegrationServiceTest` (11), `GenerateIntegrationCommandTest` (5); deterministic, temp directories, no network |
+| Phase | Phase 5 — Code Generation complete (`ACLI-029`–`ACLI-033`); Phase 6 (`ACLI-034`–`ACLI-037`) pending |
+| Usable as a CLI? | Partial — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` generation), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin); broader feature catalogue and Phase 6 commands do not exist |
+| Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 165 tests pass) |
+| Tests | **165 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (11), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (5), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (9), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (5), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6), `GenerationPlanBuilderTest` (3), `GenerationPlanApplierTest` (6), `IntegrationPlannerTest` (2), `GenerateFeatureServiceTest` (8), `GenerateCommandTest` (6), `GenerateIntegrationServiceTest` (11), `GenerateIntegrationCommandTest` (5), `GenerationMatrixTest` (4); deterministic, temp directories, no network |
 | Project inspection | **Implemented**: read-only `acli inspect [path]` reports project/module/plugin/wrapper/catalog/language/UI/manifest/SDK facts, declared dependencies with resolved coordinates where statically known, and basic diagnostics (errors/warnings with evidence and remediation) |
 | Project creation | **Implemented**: `acli create` generates deterministic Android projects (Kotlin+Compose, Kotlin+XML, Java+XML) with conflict-safe writes, dry-run, and optional `--validate` through the generated project's own Gradle wrapper with honest PASSED/FAILED/NOT RUN reporting; `acli init [path]` derives `acli.yaml` from inspection facts with overrides and refuses existing config unless `--force` |
 | Configuration (`acli.yaml`) | **Implemented (loader/validator, `ACLI-024`)**: strict dependency-free subset parser + schema-v1 validation with field-path errors, missing/invalid distinction, and read-only consistency comparison against detected facts ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)); used read-only by `acli validate` |
@@ -34,6 +34,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | Feature generation (`acli generate screen`) | **Implemented (`ACLI-031`)**: generates Kotlin Compose screens or Kotlin/Java XML layout + Activity + manifest registration adapting to detected language/UI/package; `--dry-run`, conflict refusal, optional wrapper validation with rollback; Java+Compose rejected |
 | Integration generation (`acli generate integration`) | **Implemented (`ACLI-032`)**: Room, DataStore, Retrofit, Ktor, Hilt, Koin; deterministic Version Catalog + app module build + source changes, Hilt manifest Application registration, Koin Compose dependency; Kotlin-only (Java rejected); conflict refusal for existing entries/build references/manifest Application; shared KSP reuse; `--dry-run`, optional wrapper validation/rollback; real-build validated for all six integrations |
 | Generated project template | Kotlin baseline `2.4.10` (lowered from `2.5.0` in `ACLI-032` so Hilt `2.61` can read generated Kotlin metadata; KSP `2.3.16`, Room `2.8.5`, Hilt `2.61`, Ktor `3.5.4` validated together) |
+| Generation validation matrix | **Implemented (`ACLI-033`)**: `GenerationMatrixTest` covers deterministic screens/integrations/combined projects, duplicates, unsupported combinations, and clean generated projects; real-build matrix (3 screen + 12 integration combinations) recorded in [generation-matrix.md](docs/specifications/generation-matrix.md) with limitations/not-validated notes |
 | CLI technology | Accepted & Implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)): Clikt `5.2.1` + Mordant `3.1.1` (resolved `kotlin-stdlib` `2.4.21`) |
 | CLI runtime | Bootstrapped (`ACLI-003`): Gradle `application` plugin, `org.example.MainKt`, root `AcliCommand` with Clikt and Mordant `Terminal` |
 | Version Catalog | **Implemented** (`ACLI-010`): `gradle/libs.versions.toml` centralizes Kotlin `2.4.10`, Clikt `5.2.1`, Mordant `3.1.1`, and `kotlin-test` |
@@ -43,7 +44,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 ## Current Development Phase
 
-**Phase 5 — Code Generation (in progress). Phases 1–4 are complete.**
+**Phase 5 — Code Generation complete (`ACLI-029`–`ACLI-033`). Phases 1–4 are complete. Phase 6 remains planned.**
 
 Phase 5 progress:
 
@@ -53,9 +54,10 @@ Phase 5 progress:
 - Real-build verification of generated features: Compose screen (`Home`) in a Kotlin+Compose project, XML screen (`Settings`) in a Kotlin+XML project, and XML screen (`Profile`) in a Java+XML project each succeeded with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` (JDK 21, `ANDROID_HOME=E:\Android`).
 - `engines/generator/IntegrationPlanner.kt` + `IntegrationSources.kt` + `GenerateFeatureService.generateIntegration` + `cli/GenerateCommand.kt`: `acli generate integration <room|datastore|retrofit|ktor|hilt|koin> [--path] [--package] [--dry-run] [--validate]` adds Version Catalog entries (inline versions), app module plugins/dependencies, deterministic Kotlin sources, and Hilt manifest `android:name` registration; conflict checks for duplicate/conflicting catalog entries, plugin alias/id conflicts, existing build references, existing manifest Application class, missing files/anchors; shared KSP reuse across Room/Hilt; Java projects and invalid names/packages rejected; optional wrapper validation rollback.
 - Generated project template Kotlin baseline lowered from `2.5.0` to `2.4.10` so generated projects are compatible with Hilt `2.61` (Kotlin metadata <= 2.4.0); re-validated `acli create --validate`, `generate screen Home`, and all integration builds.
-- Tests: 161 total (`IntegrationPlannerTest` 2, `GenerateIntegrationServiceTest` 11, `GenerateIntegrationCommandTest` 5 added).
 - Real-build verification of integrations (JDK 21, `ANDROID_HOME=E:\Android`): Room (`--validate` PASSED), DataStore, Retrofit, Ktor, Hilt, Koin Compose, and Koin Kotlin XML projects each built with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` -> `BUILD SUCCESSFUL`; a combined project with all six integrations also built successfully.
-- Remaining Phase 5 work: `ACLI-033` (validation matrix/docs). Phase 6 tasks (`ACLI-034`–`ACLI-037`) remain planned.
+- Generation validation matrix and catalogue (`ACLI-033`): `GenerationMatrixTest` (4) covers deterministic screen/integration/combined output across supported combinations, duplicate/unsupported/failure cases, and clean generated projects; real-build matrix verified 3 screen combinations and 12 integration combinations (6 integrations × Kotlin Compose/XML) on Windows/JDK 21/Android SDK; documented in [docs/specifications/generation-matrix.md](docs/specifications/generation-matrix.md) with explicit not-validated notes (macOS/Linux, Groovy DSL, multi-module generation, device/runtime tests).
+- Tests: 165 total (`IntegrationPlannerTest` 2, `GenerateIntegrationServiceTest` 11, `GenerateIntegrationCommandTest` 5, `GenerationMatrixTest` 4 added).
+- Phase 5 is complete; Phase 6 tasks (`ACLI-034`–`ACLI-037`) remain planned.
 
 Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 
@@ -69,7 +71,7 @@ Phase 4 progress (`src/main/kotlin/org/example/acli/`):
 - `core/application/DoctorService.kt` + `cli/DoctorCommand.kt`: `acli doctor [path]` combines inspection diagnostics (mapped to findings), validation findings (`config-invalid`, `config-mismatch`, compatibility rules), and dependency findings with severity prioritization, evidence/remediation, and exit codes `0`/`3`/`1`; validates the target is a recognized Android project; read-only and does not probe local JDK/SDK installs.
 - Tests: 120 total (`DoctorServiceTest` 5, `DoctorCommandTest` 6 added).
 
-All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 5–6 tasks (`ACLI-029`–`ACLI-037`) are defined below and remain planned.
+All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Phase 5 (`ACLI-029`–`ACLI-033`) is complete; Phase 6 tasks (`ACLI-034`–`ACLI-037`) are defined below and remain planned.
 
 Phase 1 foundation (complete): Kotlin/JVM Gradle scaffold with Version Catalog, Gradle Wrapper `9.3.0`, JVM toolchain 21, Gradle `application` plugin, Clikt `5.2.1` + Mordant `3.1.1`, root `AcliCommand` (`--help`, `-h`, `--version`), engineering documentation baseline, logging/exit-code conventions, detection catalogue, and CI.
 
@@ -88,9 +90,9 @@ Phase 3 creation progress (`src/main/kotlin/org/example/acli/`):
 - Tests: 53 total (`WrapperBuildValidatorTest` 3 added; create service/command validation tests added).
 - Real-build verification: generated Kotlin+Compose, Kotlin+XML, and Java+XML projects each succeeded with `gradlew.bat assembleDebug testDebugUnitTest --console=plain` (Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.5.0`, compileSdk `36`, JDK 21, Android SDK `E:\Android`). End-to-end `acli create ... --validate` through the installed distribution reported `Build validation: PASSED` (exit `0`).
 
-What is **not** present yet: `generate` command, CLI use of `acli.yaml` beyond validation/doctor, architecture Gradle modules, or a license.
+What was not present at that point: the `generate` command (added in Phase 5), broader CLI use of `acli.yaml`, architecture Gradle modules, and a license (still absent).
 
-All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Remaining work is defined below: Phase 5 tasks (`ACLI-029`–`ACLI-033`) and Phase 6 tasks (`ACLI-034`–`ACLI-037`).
+All Phase 4 exit criteria in [docs/roadmap.md](docs/roadmap.md) are met. Remaining work is Phase 6 tasks (`ACLI-034`–`ACLI-037`); Phase 5 (`ACLI-029`–`ACLI-033`) is complete.
 
 ## Phase 4 — Engineering Features Tasks
 
@@ -117,7 +119,7 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Real-build verification (JDK 21, `ANDROID_HOME=E:\Android`, fresh `acli create` projects): Room (Compose) with `acli generate integration room --validate` -> `Build validation: PASSED`; DataStore, Retrofit, Ktor, Hilt, Koin (Compose), and Koin (Kotlin XML) projects each `gradlew.bat assembleDebug testDebugUnitTest --console=plain` -> `BUILD SUCCESSFUL`; combined project with all six integrations -> `BUILD SUCCESSFUL`; `acli create --validate` and `generate screen Home` re-validated on the Kotlin `2.4.10` template.
   - **Note:** Integration templates use deterministic Kotlin string builders; KotlinPoet/Mustache remain approved by ADR-003 and are not yet added. Java projects are rejected for integrations (Kotlin-only catalogue). Hilt requires generated projects with Kotlin metadata <= 2.4.0; the template baseline is pinned to `2.4.10`.
 
-- [ ] **ACLI-033 — Generated-project validation matrix and documentation**
+- [x] **ACLI-033 — Generated-project validation matrix and documentation**
   - **Goal:** Prove generation quality across supported combinations and document the supported catalogue.
   - **Depends on:** ACLI-031, ACLI-032.
   - **Scope hints:** Build a fixture/matrix of generated outputs (language × UI × integration) and run available real Android build/test validation; document environment-dependent checks and unsupported areas.
@@ -125,6 +127,13 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Automated tests cover deterministic output and the full supported generation matrix, including failure/conflict cases.
     - Real-build validation results are recorded per combination where the environment supports them (Android SDK/JDK/network), with explicit "not validated" notes otherwise.
     - Documentation (cli-commands, android-support, README) reflects the implemented generation catalogue and limitations.
+  - **Evidence:**
+    - `src/test/kotlin/org/example/acli/core/application/GenerationMatrixTest.kt` (4 tests): (1) screen matrix for Kotlin+Compose, Kotlin+XML, Java+XML — dry-run writes nothing, deterministic preview/content across two fresh projects, clean generated project (inspector + `DependencyReportBuilder` no findings + `ValidateProjectService` no `ERROR`), duplicate refusal; (2) integration matrix for all 6 integrations × {Kotlin+Compose, Kotlin+XML} — dry-run writes nothing, deterministic preview/content, Koin Compose vs XML dependency difference, Hilt manifest registration, clean generated project, duplicate refusal; (3) combined all-six integration project per UI — deterministic output across two fresh projects, single `ksp` entry/alias (shared Room/Hilt), Hilt plugin/manifest, duplicates refused; (4) unsupported/failure matrix — all integrations rejected on Java XML and Java+Compose fixtures, Java+Compose screen rejected, Java XML screen still works, invalid integration/screen names, non-Android targets, missing targets.
+    - Full suite on 2026-12-23: `gradlew.bat test --rerun-tasks --console=plain` -> 165 tests, 0 failures; `gradlew.bat build --console=plain` -> `BUILD SUCCESSFUL`; documentation link check -> `LINKS_OK`.
+    - Real-build matrix (JDK 21 `%USERPROFILE%\.jdks\temurin-21`, `ANDROID_HOME=E:\Android`, Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.4.10`, compileSdk/targetSdk `36`, Windows, 2026-12-23; fresh `acli create` projects then `acli generate ...` then `gradlew.bat assembleDebug testDebugUnitTest --console=plain`): screens — Kotlin Compose `Home` (1 change), Kotlin XML `Settings` (3), Java XML `Profile` (3) -> all `BUILD SUCCESSFUL`; integrations on both Kotlin Compose and Kotlin XML projects — Room, DataStore, Retrofit, Ktor, Hilt (4 changes each Hilt case), Koin -> all 12 `BUILD SUCCESSFUL`; Java integration attempts rejected (exit `2`).
+    - Documentation: added `docs/specifications/generation-matrix.md` (catalogue, versions, automated matrix, real-build per-combination results, environment, explicit not-validated notes: macOS/Linux real builds, device/runtime tests, Groovy DSL, custom catalogs, multi-module generation, newer dependency versions); updated `docs/specifications/android-support.md` support matrix and profile status, `docs/specifications/cli-commands.md` generate status/matrix link, `README.md` status/rows/tests/docs table/limitations, plus `docs/roadmap.md`, `docs/architecture.md`, `docs/development/testing.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/project.md`, `docs/requirements.md`, `AGENTS.md`, `CONTRIBUTING.md`, `TASK.md`.
+    - Remaining Phase 5 work: none. Phase 6 (`ACLI-034`–`ACLI-037`) remains planned. KotlinPoet/Mustache remain approved by ADR-003 and not added; templates use deterministic string builders.
+  - **Note:** Real-build validation covered debug assembly and JVM unit tests on Windows; no release/minified builds, instrumentation/device tests, or macOS/Linux execution were performed.
 
 ## Phase 6 — Advanced Engineering Tasks
 
@@ -431,7 +440,7 @@ Known dependencies between tasks:
 - ACLI-018 depends on ACLI-015, ACLI-016, and ACLI-017 (all complete). Phase 2 is complete.
 - ACLI-019, ACLI-020, and ACLI-021 are complete (create slice). ACLI-022 is complete (`acli init`). ACLI-023 is complete (`acli create --validate`). Phase 3 is complete.
 - Phase 4 tasks: ACLI-024–ACLI-028 are complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). Phase 4 is complete.
-- Phase 5 tasks: ACLI-029 (ADR-003 accepted), ACLI-030 (generation change-plan/safe-edit boundary), ACLI-031 (`acli generate screen`), and ACLI-032 (`acli generate integration`) are complete. Pending: ACLI-033 depends on ACLI-031 and ACLI-032 (both complete).
+- Phase 5 tasks: ACLI-029 (ADR-003 accepted), ACLI-030 (generation change-plan/safe-edit boundary), ACLI-031 (`acli generate screen`), ACLI-032 (`acli generate integration`), and ACLI-033 (validation matrix/docs) are complete. Phase 5 is complete; no Phase 5 tasks remain pending.
 - Phase 6 tasks are pending: ACLI-034 depends on ACLI-024, ACLI-027, and ACLI-030; ACLI-035 depends on ACLI-028, ACLI-025, and ACLI-026; ACLI-036 depends on ACLI-025, ACLI-026, and ACLI-028; ACLI-037 depends on ACLI-024–ACLI-036 for release readiness (licensing/process work may start earlier).
 
 ## Next Milestones
@@ -445,7 +454,7 @@ Known dependencies between tasks:
 7. **First project creation** — ACLI-019–ACLI-021 complete; `acli create` generates realistic Android projects for supported combinations. (Reached; templates verified by real builds.)
 8. **Phase 3 exit** — ACLI-022 (`acli init`) and ACLI-023 (post-create validation reporting) complete; generated projects build-verified. (Reached.)
 9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
-10. **Phase 5 — Code Generation** — in progress: ACLI-029–ACLI-032 complete (ADR-003 accepted; generation change-plan boundary; `acli generate screen`; `acli generate integration` for Room/DataStore/Retrofit/Ktor/Hilt/Koin); remaining ACLI-033 (validation matrix).
+10. **Phase 5 exit — Code Generation** — ACLI-029–ACLI-033 complete (ADR-003 accepted; generation change-plan boundary; `acli generate screen`; `acli generate integration` for Room/DataStore/Retrofit/Ktor/Hilt/Koin; validation matrix and documentation). (Reached.)
 11. **Phase 6 — Advanced Engineering** — ACLI-034–ACLI-037 complete: migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with license/distribution.
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.

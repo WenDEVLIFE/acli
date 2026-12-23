@@ -77,7 +77,7 @@ ACLI aims to make these engineering tasks explicit, repeatable, and safe from th
 
 ## Core capabilities
 
-Core Phase 1–4 capabilities are **Implemented**: `acli inspect`, `acli validate`, `acli deps` (report and safe edits), `acli doctor`, `acli create`, and `acli init`; code generation and later-phase capabilities remain **Planned/Proposed**. Detailed requirements are tracked in [docs/requirements.md](requirements.md), and command behavior is specified in [docs/specifications/cli-commands.md](specifications/cli-commands.md).
+Phase 1–5 capabilities are **Implemented**: `acli inspect`, `acli validate`, `acli deps` (report and safe edits), `acli doctor`, `acli create`, `acli init`, `acli generate screen`, and `acli generate integration`, with the generation catalogue and validation matrix in [docs/specifications/generation-matrix.md](specifications/generation-matrix.md). Phase 6 capabilities (migrations, advanced diagnostics, CI contract, release engineering) remain **Planned/Proposed**. Detailed requirements are tracked in [docs/requirements.md](requirements.md), and command behavior is specified in [docs/specifications/cli-commands.md](specifications/cli-commands.md).
 
 | Capability | Description | Phase (see [roadmap](roadmap.md)) |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Status labels: **Implemented** (present and verified), **Planned** (future direc
 | --- | --- | --- |
 | Kotlin/JVM | Implementation language and runtime (Kotlin JVM plugin `2.4.10`, JVM toolchain 21) | **Implemented** |
 | Gradle Kotlin DSL + Gradle Wrapper `9.3.0` | Build and wrapper | **Implemented** |
-| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (161 tests across CLI, inspection, generation, integrations, initialization, configuration, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
+| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (165 tests across CLI, inspection, generation, integrations, generation matrix, initialization, configuration, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
 | Clikt | Command-line parsing and subcommands ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | Mordant | Terminal output and styling ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | KotlinPoet `2.5.0` | Structured Kotlin source generation ([ADR-003](decisions/ADR-003-code-generation.md), Accepted) | **Planned** — approved, not yet added |
@@ -151,11 +151,11 @@ The staged path is described in [docs/roadmap.md](roadmap.md). The planned inter
 | Horizon | Scope | Status |
 | --- | --- | --- |
 | Current baseline | Kotlin/JVM Gradle scaffold, Gradle Wrapper, JVM toolchain 21, test task configuration, default template `Main.kt`, documentation baseline | **Implemented** |
-| Near-term (Phase 1) | CLI runtime bootstrap, working `--help` and `--version`, first automated tests, initial CI | **Planned** |
-| Phase 2 | Read-only Android project detection, Gradle inspection, Kotlin/Java detection, basic diagnostics | **Planned** |
-| Phase 3 | Android project creation and ACLI initialization for Compose/XML and Kotlin/Java, with build validation | **Planned** |
-| Phase 4 | Dependency and Version Catalog management, compatibility validation, project health diagnostics | **Planned** |
-| Phase 5 | Feature and source code generation, architecture templates, safe source modification | **Planned** |
+| Near-term (Phase 1) | CLI runtime bootstrap, working `--help` and `--version`, first automated tests, initial CI | **Implemented** |
+| Phase 2 | Read-only Android project detection, Gradle inspection, Kotlin/Java detection, basic diagnostics | **Implemented** |
+| Phase 3 | Android project creation and ACLI initialization for Compose/XML and Kotlin/Java, with build validation | **Implemented** |
+| Phase 4 | Dependency and Version Catalog management, compatibility validation, project health diagnostics | **Implemented** |
+| Phase 5 | Feature and source code generation, architecture templates, safe source modification, validation matrix | **Implemented** |
 | Phase 6 | Migration support, advanced diagnostics, deeper CI integration, release and distribution | **Planned** |
 
 ## Related documents

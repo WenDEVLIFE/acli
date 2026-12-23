@@ -142,7 +142,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ### `acli generate`
 
-- **Status:** **`screen` generator implemented (`ACLI-031`) and integration generator implemented (`ACLI-032`)**; broader feature catalogue and the generated-project validation matrix pending (`ACLI-033`).
+- **Status:** **`screen` generator (`ACLI-031`) and integration generator (`ACLI-032`) implemented; catalogue and validation matrix documented (`ACLI-033`)**; broader feature catalogue pending.
 - **Syntax (implemented):**
   - `acli generate screen <Name> [--path <dir>] [--package <package>] [--dry-run] [--validate]`
   - `acli generate integration <name> [--path <dir>] [--package <package>] [--dry-run] [--validate]`
@@ -163,6 +163,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 - **Behavior:** inspects the project read-only, loads valid `acli.yaml` as a fallback for package/language/UI (invalid `acli.yaml` blocks generation with exit `1`), resolves the app module, and builds a deterministic `GenerationChangePlan` (create/update/delete + preview) applied through the ACLI-030 safe-edit boundary. `--dry-run` prints the preview without writing. Conflicts (existing generated files, missing manifest, ambiguous/missing anchors, unreadable files, duplicate/conflicting catalog entries, plugin alias/id conflicts, existing build-file dependency references, an existing manifest `android:name`, missing catalog/build files) are refused with exit `1`; invalid names/packages/unsupported combinations exit `2`; missing/non-Android targets exit `1`. Multiple text edits to the same file (catalog, build file) are composed into one update; shared plugin requirements (for example KSP for Room and Hilt) are reused when already declared with the expected id.
 - **Validation and rollback:** `--validate` runs the project's own wrapper (`assembleDebug testDebugUnitTest`) after applying changes and reports `Build validation: PASSED|FAILED|NOT RUN` with command/exit code/reason. `FAILED` restores the pre-generation files and exits `1`; `NOT RUN` keeps changes and exits `0` without claiming the project builds.
 - **Safety:** change plan first; conflict detection for existing files and catalog/build entries; targeted edits; preview; validation through builds/tests where feasible; never silently overwrites. Templates use deterministic Kotlin string builders; KotlinPoet/Mustache remain approved by ADR-003 for later structured generation and are not yet added.
+- **Validation matrix:** supported combinations, automated matrix coverage, real-build results (Windows, JDK 21, Android SDK, 2026-12-23), and explicit not-validated notes are recorded in [generation-matrix.md](generation-matrix.md). Java+Compose and Java integrations are unsupported; Groovy DSL, custom catalogs, multi-module generation, macOS/Linux real builds, and device/runtime tests are not validated.
 
 ### `acli doctor`
 
@@ -241,5 +242,6 @@ These expectations apply to every command and are **Proposed** until implemented
 - [docs/roadmap.md](../roadmap.md) — phasing of commands
 - [docs/specifications/project-configuration.md](project-configuration.md)
 - [docs/specifications/android-support.md](android-support.md)
+- [docs/specifications/generation-matrix.md](generation-matrix.md)
 - [docs/architecture.md](../architecture.md)
 - [TASK.md](../../TASK.md) — operational tasks
