@@ -1,6 +1,6 @@
 # CLI Commands Specification
 
-> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps`, `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`). **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
+> **Status: Mixed — root CLI, read-only `inspect`, `validate`, `deps` (report + safe edits), `create`, and `init` implemented; other commands Proposed.** The CLI runtime is bootstrapped (`ACLI-003`): Clikt `5.2.1`, Mordant `3.1.1`, the Gradle `application` plugin, and a root `acli` command (`AcliCommand`) are **Implemented**. `acli --help`, `acli -h`, and `acli --version` work and are covered by automated tests (`ACLI-004`, `ACLI-005`). **`acli inspect [path]`** is implemented (`ACLI-015`–`ACLI-018`): it reports detected/unknown project facts, declared dependencies, and basic diagnostics read-only from static inspection. **`acli validate [path]`** is implemented (`ACLI-025`) with the versioned compatibility rule catalogue. **`acli deps [path]`** is implemented read-only (`ACLI-026`) with safe `add`/`remove`/`update` and `catalog add`/`update`/`remove` edits (`ACLI-027`). **`acli create`** is implemented (`ACLI-019`–`ACLI-021`, `ACLI-023`) for Kotlin+Compose, Kotlin+XML, and Java+XML projects with conflict-safe writes, `--dry-run`, and optional `--validate`. **`acli init`** is implemented (`ACLI-022`): it writes `acli.yaml` from detected facts with overrides and refuses overwrites unless `--force`. A `doctor` subcommand is registered with placeholder output and help, but no real diagnostics exist. All other feature commands, options, and examples below are **Planned/Proposed** and not runnable.
 
 ## Scope
 
@@ -78,7 +78,7 @@ Mapping rules from domain/engine errors to output and exit code:
 | `acli generate` | Generate Android features and source code | Yes | Yes, through a reviewed change plan | Phase 5 |
 | `acli doctor` | Diagnose project and build configuration problems | Yes | **No** (read-only) | Phase 2 / Phase 4 |
 
-Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli create ...`, `acli init [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
+Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]` (and `deps add/remove/update`, `deps catalog add/update/remove`), `acli create ...`, `acli init [path]`, and `acli doctor --help` (placeholder) exist in code today. All other feature commands are **Planned/Proposed**; none is registered in code.
 
 ### `acli create`
 
@@ -126,13 +126,19 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 
 ### `acli deps`
 
-- **Status:** **Read-only report implemented (`ACLI-026`)**; modifying actions (`add`/`remove`/`update`) are pending (`ACLI-027`).
-- **Purpose:** Inspect declared dependencies and Gradle Version Catalog entries in a managed project.
-- **Syntax (implemented):** `acli deps [path]` (path defaults to the current directory).
-- **Implemented outputs:** Version Catalog presence, versions, libraries, and plugins; per-module dependency list with configuration name, declaration, and resolved coordinate where statically known (literal, `platform(...)`, `project(...)`, `kotlin(...)`, catalog alias); unknown/dynamic notations show reasons. Findings: `duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog` (WARNING), `unresolved-dependency` (INFO), `duplicate-catalog-entry`, `invalid-catalog-entry` (WARNING), each with file/value evidence and remediation.
-- **Exit behavior:** read-only report exits `0` even when WARNING/INFO findings exist; missing/unreadable target exits `1`.
-- **Planned actions (TBD):** add a dependency; remove a dependency; update a dependency version or catalog entry through a reviewed change plan (`ACLI-027`).
-- **Safety:** preserving unrelated declarations; refusing duplicates/conflicts; preview before writing; no silent overwrites; compatibility checks where relevant. The implemented report is strictly read-only (no files or caches modified; no target builds executed).
+- **Status:** **Read-only report (`ACLI-026`) and safe modification actions (`ACLI-027`) implemented.**
+- **Report syntax:** `acli deps [path]` (path defaults to the current directory).
+- **Implemented report outputs:** Version Catalog presence, versions, libraries, and plugins; per-module dependency list with configuration name, declaration, and resolved coordinate where statically known (literal, `platform(...)`, `project(...)`, `kotlin(...)`, catalog alias); unknown/dynamic notations show reasons. Findings: `duplicate-dependency`, `conflicting-dependency-version`, `missing-catalog-alias`, `missing-version-catalog` (WARNING), `unresolved-dependency` (INFO), `duplicate-catalog-entry`, `invalid-catalog-entry` (WARNING), each with file/value evidence and remediation. The report exits `0` even with WARNING/INFO findings; missing/unreadable target exits `1`.
+- **Modification syntax (implemented):**
+  - `acli deps add <group:artifact:version> [--module <module>] [--configuration <name>] [--path <dir>] [--dry-run] [--validate]`
+  - `acli deps remove <group:artifact:version> [--module <module>] [--configuration <name>] [--path <dir>] [--dry-run] [--validate]`
+  - `acli deps update <group:artifact> --version <newVersion> [--module <module>] [--configuration <name>] [--path <dir>] [--dry-run] [--validate]`
+  - `acli deps catalog add <group:artifact:version> --alias <alias> [--path <dir>] [--dry-run] [--validate]`
+  - `acli deps catalog update <alias> --version <newVersion> [--path <dir>] [--dry-run] [--validate]`
+  - `acli deps catalog remove <alias> [--path <dir>] [--dry-run] [--validate]`
+- **Modification behavior:** computes a deterministic edit plan before writing. `--dry-run` prints the planned edits without touching files. Literal edits target single-line declarations in the module's dependencies block (creating the block when absent); catalog edits target inline `[libraries]`/`[plugins]` entries and their inline `version` or `version.ref` in `[versions]`. Unrelated content and comments are preserved; unsupported declaration forms, duplicates, missing aliases/targets, malformed catalog syntax, dynamic versions, and file-changed-since-plan conflicts are refused with actionable errors (exit `1`; invalid input exits `2`).
+- **Validation and rollback:** `--validate` runs the project's own wrapper (`assembleDebug testDebugUnitTest`) after applying edits and reports `Build validation: PASSED|FAILED|NOT RUN` with command/exit code/reason. `FAILED` rolls back the applied edits and exits `1`; `NOT RUN` keeps edits and exits `0` without claiming the project builds.
+- **Safety:** preserving unrelated declarations; refusing duplicates/conflicts; preview before writing; atomic file replacement with rollback; no silent overwrites; compatibility checks where relevant. The read-only report modifies no files or caches and executes no target builds.
 
 ### `acli generate`
 
@@ -162,6 +168,7 @@ acli validate
 acli validate path/to/project
 acli deps
 acli deps path/to/project
+acli deps add com.example:lib:1.0 --path path/to/project --dry-run
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose
 acli create my-app --name MyApp --package com.example.myapp --language kotlin --ui compose --validate
 acli create my-app --name MyApp --package com.example.myapp --language java --ui xml --dry-run

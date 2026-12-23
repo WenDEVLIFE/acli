@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–3 are complete. Phase 4 is in progress: `acli.yaml` loader/validator (`ACLI-024`), `acli validate` (`ACLI-025`), and read-only `acli deps` (`ACLI-026`) are implemented; dependency modifications and `acli doctor` diagnostics remain.
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–3 are complete. Phase 4 is in progress: `acli.yaml` loader/validator (`ACLI-024`), `acli validate` (`ACLI-025`), `acli deps` report (`ACLI-026`), and safe dependency/catalog edits (`ACLI-027`) are implemented; consolidated `acli doctor` diagnostics remain.
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -11,7 +11,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 1 | Foundation (complete; CLI runtime, help/version, tests, Version Catalog, conventions, CI) | **Implemented** |
 | Phase 2 | Project Inspection (complete; read-only `acli inspect` with facts, dependencies, diagnostics) | **Implemented** |
 | Phase 3 | Project Creation (complete; `acli create` with optional `--validate`, `acli init`) | **Implemented** |
-| Phase 4 | Engineering Features (in progress; `acli.yaml` loader, `acli validate`, `acli deps` report implemented; dependency edits/`doctor` pending) | **Planned** |
+| Phase 4 | Engineering Features (in progress; `acli.yaml` loader, `acli validate`, `acli deps` report + safe edits implemented; `doctor` pending) | **Planned** |
 | Phase 5 | Code Generation | **Planned** |
 | Phase 6 | Advanced Engineering | **Planned** |
 
@@ -113,17 +113,18 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 4 — Engineering Features
 
-**Status: In progress** — `acli.yaml` loader/validator (`ACLI-024`), `acli validate` (`ACLI-025`), and read-only `acli deps` (`ACLI-026`) implemented; safe dependency modifications and `acli doctor` diagnostics pending (`ACLI-027`, `ACLI-028`).
+**Status: In progress** — `acli.yaml` loader/validator (`ACLI-024`), `acli validate` (`ACLI-025`), `acli deps` report (`ACLI-026`), and safe dependency/catalog edits (`ACLI-027`) implemented; consolidated `acli doctor` diagnostics pending (`ACLI-028`).
 
 **Delivered so far:**
 
 - `acli.yaml` schema-v1 read-only loader/validator with field-path errors and strict dependency-free parsing (`ACLI-024`, [ADR-004](decisions/ADR-004-configuration-parsing.md)); consistency comparison against detected project facts.
 - `acli validate [path]` with the versioned declarative catalogue `acli-compatibility-rules/1` ([compatibility-rules.md](specifications/compatibility-rules.md)), JDK target detection, `acli.yaml` config-invalid/mismatch findings, informational unknown/uncovered findings, and exit code `3` for blocking findings.
-- Read-only `acli deps [path]` report with Version Catalog entries, per-module dependencies, and findings for duplicates, conflicting versions, missing aliases/catalog, unresolved notations, and duplicate/invalid catalog entries; 92 automated tests total.
+- Read-only `acli deps [path]` report with Version Catalog entries, per-module dependencies, and findings for duplicates, conflicting versions, missing aliases/catalog, unresolved notations, and duplicate/invalid catalog entries.
+- Safe `acli deps add/remove/update` and `acli deps catalog add/update/remove` edits with plan/dry-run preview, conflict/duplicate refusal, atomic file replacement, optional wrapper validation, and rollback on failed validation; 109 automated tests total.
 
 **Remaining:**
 
-- Safe dependency/catalog modifications (`ACLI-027`), consolidated `acli doctor` diagnostics (`ACLI-028`).
+- Consolidated `acli doctor` diagnostics (`ACLI-028`).
 
 **Outcome:** ACLI becomes useful for ongoing engineering of existing projects: managing dependencies and Version Catalogs, validating compatibility, and diagnosing project health.
 

@@ -8,7 +8,7 @@ This file defines how AI coding agents must work in the ACLI repository. It appl
 - **Positioning:** Android Project Engineering CLI
 - **Tagline:** Create. Configure. Engineer. Maintain.
 - **Purpose:** a CLI to create, configure, inspect, validate, generate, and maintain native Android projects.
-- **Current state:** Phase 4 — Engineering Features (in progress); Phases 1–3 complete. The repository contains the Kotlin/JVM Gradle scaffold with the `application` plugin, Gradle Wrapper `9.3.0`, JVM toolchain 21, the Version Catalog (`gradle/libs.versions.toml`), Clikt `5.2.1` and Mordant `3.1.1`, the root CLI entry point (`src/main/kotlin/Main.kt` with `AcliCommand`, `--help`, `-h`, `--version`, placeholder `doctor`), read-only `acli inspect [path]`, `acli validate [path]` compatibility rules (`ACLI-025`), read-only `acli deps [path]` report (`ACLI-026`), `acli create` (with optional `--validate`), `acli init [path]` generating `acli.yaml`, and the `acli.yaml` schema-v1 loader/validator (`ACLI-024`). 92 automated tests exist. `generate` and `deps` modification actions are not implemented yet.
+- **Current state:** Phase 4 — Engineering Features (in progress); Phases 1–3 complete. The repository contains the Kotlin/JVM Gradle scaffold with the `application` plugin, Gradle Wrapper `9.3.0`, JVM toolchain 21, the Version Catalog (`gradle/libs.versions.toml`), Clikt `5.2.1` and Mordant `3.1.1`, the root CLI entry point (`src/main/kotlin/Main.kt` with `AcliCommand`, `--help`, `-h`, `--version`, placeholder `doctor`), read-only `acli inspect [path]`, `acli validate [path]` compatibility rules (`ACLI-025`), `acli deps [path]` report (`ACLI-026`) plus safe `deps add/remove/update` and `deps catalog add/update/remove` edits (`ACLI-027`), `acli create` (with optional `--validate`), `acli init [path]` generating `acli.yaml`, and the `acli.yaml` schema-v1 loader/validator (`ACLI-024`). 109 automated tests exist. `generate` and `doctor` diagnostics are not implemented yet.
 
 Read [TASK.md](TASK.md) for current work items and [docs/project.md](docs/project.md) for product context before proposing changes.
 
@@ -22,7 +22,7 @@ Read [TASK.md](TASK.md) for current work items and [docs/project.md](docs/projec
 | Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | Logging/output layer conventions (`ACLI-009`) — **Agreed**, not yet enforced |
 | Serialization / config | None | kotlinx.serialization, a YAML library (not yet chosen) — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
 | Code generation | None | KotlinPoet, Mustache — **Proposed** ([ADR-003](docs/decisions/ADR-003-code-generation.md)) |
-| Testing | `kotlin-test` and JUnit Platform configured; 92 tests (CLI, inspection, generator, create/init services, validation, configuration, compatibility, dependency report) | Additional JUnit 5 / Kotlin Test suites — **Planned** |
+| Testing | `kotlin-test` and JUnit Platform configured; 109 tests (CLI, inspection, generator, create/init services, validation, configuration, compatibility, dependency report/edit) | Additional JUnit 5 / Kotlin Test suites — **Planned** |
 
 Proposed library choices (kotlinx.serialization, a YAML library, KotlinPoet, Mustache) come from ADRs that are not yet formally adopted (ADR-003); they are not approved dependencies. Clikt `5.2.1` and Mordant `3.1.1` are approved and implemented ([ADR-001](docs/decisions/ADR-001-cli-technology.md)). Planned items are accepted direction. Neither status is permission to add dependencies on sight. See [docs/development/build-system.md](docs/development/build-system.md) and the architecture decision records starting with [ADR-001](docs/decisions/ADR-001-cli-technology.md).
 
@@ -60,7 +60,7 @@ Follow [docs/development/coding-standards.md](docs/development/coding-standards.
 
 ## Testing requirements
 
-- Current reality: 92 tests exist (CLI, inspection, generator, creation/initialization services, validation reporting, configuration, compatibility, dependency report) and `gradlew.bat test --console=plain` executes them. Every new behavior still needs its own automated tests; do not assume the existing suite covers new code.
+- Current reality: 109 tests exist (CLI, inspection, generator, creation/initialization services, validation reporting, configuration, compatibility, dependency report/edit) and `gradlew.bat test --console=plain` executes them. Every new behavior still needs its own automated tests; do not assume the existing suite covers new code.
 - Follow TDD for new behavior where practical: Red → Green → Refactor. Write a failing test first, make it pass, then refactor.
 - Every new command, engine behavior, or bug fix needs automated tests at the appropriate level: unit tests for pure logic, integration tests for file-system and engine flows, CLI tests for command parsing and output.
 - Tests must be deterministic: no uncontrolled clock, network, randomness, or machine-specific paths. Use temporary directories for file-system tests and never mutate the repository during a test.
