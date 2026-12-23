@@ -10,14 +10,17 @@ import com.github.ajalt.clikt.core.terminal
 import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.clikt.parameters.options.versionOption
 import org.example.acli.cli.CreateCommand
+import org.example.acli.cli.DepsCommand
 import org.example.acli.cli.InitCommand
 import org.example.acli.cli.InspectCommand
 import org.example.acli.cli.ValidateCommand
 import org.example.acli.core.application.CreateProjectService
+import org.example.acli.core.application.DependenciesReportService
 import org.example.acli.core.application.InitProjectService
 import org.example.acli.core.application.InspectProjectService
 import org.example.acli.core.application.ValidateProjectService
 import org.example.acli.core.common.ProjectFileWriter
+import org.example.acli.engines.dependency.DependencyReportBuilder
 import org.example.acli.engines.generator.ProjectGenerator
 import org.example.acli.engines.generator.WrapperBuildValidator
 import org.example.acli.engines.project.ProjectInspector
@@ -40,6 +43,7 @@ class AcliCommand : CliktCommand(name = "acli") {
             CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), WrapperBuildValidator())),
             InitCommand(InitProjectService(ProjectInspector(), ProjectFileWriter())),
             ValidateCommand(ValidateProjectService(ProjectInspector())),
+            DepsCommand(DependenciesReportService(ProjectInspector(), DependencyReportBuilder())),
         )
     }
 

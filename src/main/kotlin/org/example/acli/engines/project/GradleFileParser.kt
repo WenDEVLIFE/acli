@@ -198,7 +198,7 @@ internal object GradleFileParser {
             }
         }
 
-        return calls.distinct()
+        return calls
     }
 
     fun parseCatalog(text: String): ParsedCatalog {
