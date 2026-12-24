@@ -14,7 +14,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 4 | Engineering Features (complete; `acli.yaml` loader, `acli validate`, `acli deps` report + safe edits, `acli doctor`) | **Implemented** |
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
 | Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
-| Phase 7 | Safe Remediation (planned; deterministic `doctor --fix` remediation catalogue with dry-run, conflict checks, rollback, and validation) | **Planned** |
+| Phase 7 | Safe Remediation and Guided Selection (planned; deterministic `doctor --fix` remediation catalogue plus guided selection/reconfiguration for database, networking, DI, state management, etc. with safe re-run changes) | **Planned** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -208,11 +208,11 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ---
 
-## Phase 7 — Safe Remediation
+## Phase 7 — Safe Remediation and Guided Selection
 
-**Status: Planned, not started.** Tasks `ACLI-038`–`ACLI-041` are queued in [TASK.md](../TASK.md). Do not implement yet; the current project is slated for macOS validation first.
+**Status: Planned, not started.** Tasks `ACLI-038`–`ACLI-044` are queued in [TASK.md](../TASK.md). Do not implement yet. macOS validation completed 2026-12-24; guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24.
 
-**Outcome:** `doctor` findings can be converted into deterministic, safe fixes without weakening the read-only default or the explicit change boundary.
+**Outcome:** `doctor` findings can be converted into deterministic, safe fixes without weakening the read-only default or the explicit change boundary, and users can choose project structure options (database, networking, DI, state management, etc.) in one guided flow and re-run the CLI to change them safely.
 
 **Intended scope:**
 
@@ -220,6 +220,8 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Opt-in `doctor --fix` with `--dry-run` preview; default `doctor` remains read-only.
 - Reuse of the change-plan/safe-write boundary: conflict checks, atomic writes, backup/rollback, and post-apply validation.
 - Explicit refusal/not-auto-fixable reporting for findings without a safe deterministic fix.
+- Versioned guided-selection catalogue (database: Room/DataStore/none; networking: Retrofit/Ktor/none; DI: Hilt/Koin/none; state management catalogue; etc.) with a TTY-only interactive flow invoked explicitly (for example `acli configure [path]` or `acli create --interactive`), while explicit flags and `--json`/CI remain non-interactive.
+- Selection persistence in `acli.yaml` (schema/migration path) and safe re-run reconfiguration: detect current selections, add/change/remove through the change-plan boundary, never overwrite hand-edited generated code, roll back on failure, and refuse conflicts.
 - Automation contract coverage (`--json`, exit codes) and regression tests.
 
 **Exit criteria:**
@@ -227,6 +229,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Default diagnostic commands remain read-only and deterministic.
 - Only catalogue-backed deterministic fixes can be applied; unsupported/ambiguous findings are never guessed or silently skipped.
 - Dry-run writes nothing; apply is conflict-safe, rolls back on failure, and re-validation confirms findings are resolved.
+- Guided selection produces deterministic output equivalent to explicit integration commands; re-running the CLI safely changes the structure without duplicates or silent overwrites; non-interactive automation never prompts.
 - Tests, docs, and TASK evidence are recorded; macOS behavior is verified where feasible.
 
 ---

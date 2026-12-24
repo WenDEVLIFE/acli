@@ -19,7 +19,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phases 1–6 complete (`ACLI-001`–`ACLI-037`); release engineering `ACLI-037` complete; `v1.0.1` published 2026-12-24 UTC (first release `v1.0.0` 2026-12-23 UTC); Phase 7 Safe Remediation planned (`ACLI-038`–`ACLI-041`, not started) |
+| Phase | Phases 1–6 complete (`ACLI-001`–`ACLI-037`); release engineering `ACLI-037` complete; `v1.0.1` published 2026-12-24 UTC (first release `v1.0.0` 2026-12-23 UTC); Phase 7 Safe Remediation and Guided Selection planned (`ACLI-038`–`ACLI-044`, not started) |
 | Usable as a CLI? | Implemented for the planned scope — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` schema v2 generation), `migrate` (`acli.yaml` versioned migrations), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin), with `--json` on all commands and normalized automation exit codes; reproducible `zip`/`tar` distributions with checksums and tag-driven release workflow; broader feature catalogue beyond TASK.md does not exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 218 tests pass) |
 | Tests | **218 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (12), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (6), `InitCommandTest` (5), `WrapperBuildValidatorTest` (13), `AcliConfigLoaderTest` (10), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (8), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (8), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (5), `ProjectFileWriterTest` (3), `DependencyEditServiceTest` (9), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6), `GenerationPlanBuilderTest` (5), `GenerationPlanApplierTest` (7), `IntegrationPlannerTest` (2), `ConfigMigrationEngineTest` (5), `MultiModuleDiagnosticsTest` (5), `AutomationContractTest` (5), `GenerateFeatureServiceTest` (9), `GenerateCommandTest` (6), `GenerateIntegrationServiceTest` (11), `GenerateIntegrationCommandTest` (5), `GenerationMatrixTest` (4), `MigrateProjectServiceTest` (6), `MigrateCommandTest` (5); deterministic, temp directories, no network |
@@ -57,7 +57,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 **Phase 6 — Advanced Engineering complete. Phases 1–6 are complete (`ACLI-001`–`ACLI-037`). v1.0.1 is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (2026-12-24 UTC; first release v1.0.0, 2026-12-23 UTC).**
 
-**Phase 7 — Safe Remediation is planned and not started (`ACLI-038`–`ACLI-041`).** Do not execute Phase 7 tasks yet: macOS validation completed 2026-12-24 (see the macOS validation status row); Phase 7 remains planned and not started.
+**Phase 7 — Safe Remediation and Guided Selection is planned and not started (`ACLI-038`–`ACLI-044`).** Do not execute Phase 7 tasks yet: macOS validation completed 2026-12-24 (see the macOS validation status row); Phase 7 remains planned and not started. Guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24: users select database, networking, DI, state management, and similar options in one guided flow instead of running per-option commands manually, and can re-run the CLI later to change the project structure safely.
 
 Phase 6 progress:
 
@@ -247,9 +247,9 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Docs: added `docs/decisions/ADR-005-release-licensing.md` and `docs/development/release.md` (versioning/tags, local build & reproducibility verification, publishing, rollback, security, licensing); updated `README.md`, `CONTRIBUTING.md`, `docs/roadmap.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/development/testing.md`, `docs/project.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/specifications/android-support.md`, `AGENTS.md`, `TASK.md`.
   - **Note:** `v1.0.0` is published; published tags/releases are immutable and future releases use new `v<semantic-version>` tags. macOS uses the POSIX launcher script (not separately executed here); POSIX launcher verified in Linux CI/release verification, Windows batch launcher verified locally; archive hashes are environment/commit-specific (Linux release hashes match the published `SHA256SUMS`).
 
-## Phase 7 — Safe Remediation Tasks
+## Phase 7 — Safe Remediation and Guided Selection Tasks
 
-Planned, **not started** (macOS validation completed 2026-12-24; Phase 7 tasks are not executed yet). Task IDs continue after `ACLI-037`.
+Planned, **not started** (macOS validation completed 2026-12-24; Phase 7 tasks are not executed yet). Task IDs continue after `ACLI-037` (`ACLI-038`–`ACLI-044`).
 
 - [ ] **ACLI-038 — Define the safe remediation contract and fix catalogue**
   - **Goal:** Turn read-only diagnostic findings into deterministic, catalogue-backed remediation plans without silent or speculative fixes.
@@ -290,6 +290,38 @@ Planned, **not started** (macOS validation completed 2026-12-24; Phase 7 tasks a
     - Docs explain the remediation catalogue, `--dry-run`/`--fix` safety semantics, exit codes/JSON, rollback, and explicit non-goals.
     - README and TASK reflect implemented status only after evidence is recorded; limitations remain explicit.
     - Documentation link check passes and `TASK.md` task evidence is recorded when executed.
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-042 — Define the guided selection and reconfiguration catalogue/UX contract**
+  - **Goal:** Let users choose project structure options (database, networking, DI, state management, etc.) in one guided flow instead of running `acli generate integration ...` per feature, and re-run the CLI later to change the structure safely.
+  - **Depends on:** ACLI-036 (`--json`/non-interactive contract), ACLI-030 (change-plan boundary), ACLI-024/ACLI-034 (`acli.yaml` schema/migrations), ACLI-032 (integration catalogue).
+  - **Scope hints:** Define the versioned selection catalogue and option groups with defaults (for example database: Room/DataStore/none; networking: Retrofit/Ktor/none; DI: Hilt/Koin/none; state management: define a deterministic catalogue such as none/ViewModel+StateFlow; keep language/UI as existing create inputs). Decide the entry point (for example `acli configure [path]`/`acli setup`, or `acli create --interactive`) shown only on an interactive TTY with explicit opt-in; keep explicit flags/subcommands and `--json`/CI strictly non-interactive. Define how selections are persisted in `acli.yaml` (schema version/migration path) so re-runs detect current selections, allow add/change/remove, and never overwrite hand-edited generated code. Specify cancellation (no writes), preview/`--dry-run`, conflict refusal, and idempotent re-run semantics.
+  - **Acceptance criteria:**
+    - A documented, versioned selection catalogue lists option groups, defaults, generated changes, dependency/conflict rules, and explicit non-goals; no speculative or AI-generated code.
+    - UX contract: interactive selection only on a TTY with explicit opt-in; non-TTY/CI and `--json` never prompt; explicit flags provide automation parity.
+    - Re-run/reconfiguration semantics are defined: read current selections, show current structure, allow adding/changing/removing through the change-plan boundary; conflicts refuse; cancellation writes nothing; re-running produces no duplicates.
+    - `acli.yaml` representation and migration path are documented before implementation.
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-043 — Implement guided selection and reconfiguration flow**
+  - **Goal:** Implement the guided selection experience and safe re-run reconfiguration for existing projects.
+  - **Depends on:** ACLI-042; ACLI-030; ACLI-032; ACLI-024/ACLI-034; ACLI-039 where shared change-plan/rollback primitives apply.
+  - **Scope hints:** Add an interactive multi-select flow (Clikt/Mordant) for the catalogued groups (database, networking, DI, state management, etc.) invoked by an explicit command/flag (for example `acli configure [path]` or `acli create --interactive`); map selections to existing generation operations through `GenerationChangePlan` (preview, conflict checks, atomic writes, rollback, optional `--validate`); persist selections in `acli.yaml`; on re-run, diff project/selection state and apply only necessary changes (add missing integrations, change option, remove or report manual removal), never silently overwrite user-edited files; support `--dry-run`, `--json`, and non-interactive flags.
+  - **Acceptance criteria:**
+    - A user can select database, networking, DI, state management (and other catalogued groups) in one guided flow without running `acli generate integration` repeatedly.
+    - Selected options produce the same deterministic output as explicit integration commands; combined selections reuse shared plugins (for example KSP) and respect conflict rules.
+    - Re-running the CLI detects existing selections, shows the current structure, and applies requested changes safely; failed validation restores pre-change files; cancellation/no-op writes nothing.
+    - Non-interactive automation is unchanged (`--json` single JSON document, no prompts, documented exit codes); explicit flags work without a TTY.
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-044 — Add guided selection/reconfiguration tests, docs, and verification**
+  - **Goal:** Prove selection and re-run reconfiguration are deterministic, safe, and platform-correct.
+  - **Depends on:** ACLI-042; ACLI-043; ACLI-036; testing conventions from ACLI-006/ACLI-033.
+  - **Scope hints:** Unit tests for selection catalogue/planner; service tests for initial selection, re-run add/change/remove, no-op, conflicts, rollback, persistence/migration; CLI tests for the interactive flow (simulated TTY input), cancellation, non-TTY refusal/fallback, `--dry-run`/`--json`; automation contract tests; docs updates (`cli-commands.md`, `cli-automation.md`, README/TASK/roadmap); real-build verification on macOS/Windows of representative selected combinations.
+  - **Acceptance criteria:**
+    - Automated tests cover selection happy paths, re-run changes, cancellation, conflicts, rollback, idempotence, and non-interactive/JSON behavior.
+    - Real builds of representative selected combinations pass on macOS and Windows where feasible; `doctor`/`validate` are clean after apply.
+    - Docs describe selection groups, re-run/reconfiguration behavior, limitations, and verification evidence; TASK evidence is recorded.
   - **Note:** Planned only; no code changes yet.
 
 ## In Progress
@@ -574,6 +606,6 @@ Known dependencies between tasks:
 9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
 10. **Phase 5 exit — Code Generation** — ACLI-029–ACLI-033 complete (ADR-003 accepted; generation change-plan boundary; `acli generate screen`; `acli generate integration` for Room/DataStore/Retrofit/Ktor/Hilt/Koin; validation matrix and documentation). (Reached.)
 11. **Phase 6 exit — Advanced Engineering** — ACLI-034–ACLI-037 complete (migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with Apache-2.0 license, reproducible distribution, checksums, and tag-driven release workflow); v1.0.0 published 2026-12-23 UTC. (Reached.)
-12. **Phase 7 exit — Safe Remediation (planned, not started)** — ACLI-038–ACLI-041: deterministic `doctor --fix` remediation catalogue with dry-run preview, conflict checks, rollback, post-apply validation, tests, and documentation. (Not started; validate the current project on macOS first.)
+12. **Phase 7 exit — Safe Remediation and Guided Selection (planned, not started)** — ACLI-038–ACLI-044: deterministic `doctor --fix` remediation catalogue with dry-run preview, conflict checks, rollback, post-apply validation, tests, and documentation, plus guided selection/reconfiguration (database, networking, DI, state management, etc.) with safe re-run changes and non-interactive parity. (Not started.)
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.
