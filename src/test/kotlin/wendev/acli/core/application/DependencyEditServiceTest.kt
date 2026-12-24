@@ -212,6 +212,26 @@ class DependencyEditServiceTest {
     }
 
     @Test
+    fun `refuses catalog duplicate module declared in plain string form`() = withTempDir { temp ->
+        val target = newProject(temp)
+        val catalogFile = target.resolve("gradle/libs.versions.toml")
+        val original = Files.readString(catalogFile)
+        Files.writeString(
+            catalogFile,
+            original.replaceFirst(
+                "[libraries]",
+                "[libraries]\nplainOkio = \"com.squareup.okio:okio:3.9.0\"",
+            ),
+        )
+        val before = Files.readString(catalogFile)
+
+        assertFailsWith<DependencyEditConflictException> {
+            service.addCatalogEntry(target, "com.squareup.okio:okio:3.9.0", "okio2", false, false)
+        }
+        assertEquals(before, Files.readString(catalogFile))
+    }
+
+    @Test
     fun `refuses catalog duplicates malformed syntax and versionless updates`() = withTempDir { temp ->
         val target = newProject(temp)
         service.addCatalogEntry(target, "com.example:extra:1.2.3", "extraLib", false, false)

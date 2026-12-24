@@ -72,6 +72,42 @@ class DependencyReportBuilderTest {
     }
 
     @Test
+    fun `splits plain string catalog entries into module and version`() = withTempDir { temp ->
+        val target = temp.resolve("plain-catalog")
+        write(target, "settings.gradle.kts", "rootProject.name = \"plain-catalog\"\n")
+        write(
+            target,
+            "gradle/libs.versions.toml",
+            """
+            [libraries]
+            plainOkio = "com.squareup.okio:okio:3.9.0"
+            """.trimIndent(),
+        )
+        write(
+            target,
+            "build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "9.5.3"
+            }
+
+            dependencies {
+                implementation(libs.plainOkio)
+            }
+            """.trimIndent(),
+        )
+
+        val report = builder.build(inspector.inspect(target))
+        val library = report.catalog.libraries.single()
+        val dependency = report.modules.single().dependencies.single()
+
+        assertEquals("plainOkio", library.alias)
+        assertEquals("com.squareup.okio:okio", library.module)
+        assertEquals("3.9.0", library.version)
+        assertEquals("com.squareup.okio:okio:3.9.0", detectedValue(dependency))
+    }
+
+    @Test
     fun `flags duplicates, conflicting versions, missing alias, and unresolved notations`() = withTempDir { temp ->
         val target = temp.resolve("notes")
         write(target, "settings.gradle.kts", "rootProject.name = \"notes\"\n")
