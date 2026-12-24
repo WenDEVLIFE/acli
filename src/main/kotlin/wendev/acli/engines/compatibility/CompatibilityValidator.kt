@@ -238,6 +238,19 @@ class CompatibilityValidator(
                     ),
                 )
             }
+            // When targetSdk is not declared, minSdk > compileSdk would otherwise go unreported.
+            if (target == null && min != null && compile != null && min > compile) {
+                findings.add(
+                    ValidationFinding(
+                        ruleId = rule.id,
+                        severity = rule.severity,
+                        message = "Module ${module.name} declares minSdk $min greater than compileSdk $compile.",
+                        file = moduleBuildFile(module),
+                        value = "minSdk=$min, compileSdk=$compile",
+                        remediation = rule.remediation,
+                    ),
+                )
+            }
         }
     }
 
