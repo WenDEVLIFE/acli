@@ -1,6 +1,6 @@
 # Release Process
 
-> **Status: Implemented (`ACLI-037`).** ACLI is licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). Releases use Semantic Versioning, immutable `v<version>` tags, Gradle Wrapper builds, reproducible `zip`/`tar` archives, and SHA-256 checksums. **Current release: v1.0.0**, published 2026-12-23 UTC at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0.
+> **Status: Implemented (`ACLI-037`).** ACLI is licensed under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`). Releases use Semantic Versioning, immutable `v<version>` tags, Gradle Wrapper builds, reproducible `zip`/`tar` archives, and SHA-256 checksums. **Current release: v1.0.1**, published 2026-12-24 UTC at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (first release: v1.0.0, 2026-12-23 UTC).
 
 Governance decisions are recorded in [ADR-005](../decisions/ADR-005-release-licensing.md). Local build instructions are in [build-system.md](build-system.md) and [setup.md](setup.md).
 
@@ -89,6 +89,11 @@ The published `v1.0.0` artifacts were built on Linux CI and have different archi
 - `acli-1.0.0.tar`: `77cb4219991479eb85c16424f808d47bdc0657f188ad055a3d452d49a591f1cb`
 - `acli-1.0.0.zip`: `a562a987f3bb3d99ec8e582b5f4d615222f03ceb881a2d67e8b3540517da2c9b`
 
+The published `v1.0.1` artifacts (built on Linux CI from tag `v1.0.1`) matched the local macOS build of the same tag:
+
+- `acli-1.0.1.tar`: `7b490d6f09d3f56eb8dd552f6233cb0f8c7313eb994edac8a9e7d38ed3612a88`
+- `acli-1.0.1.zip`: `84553aafc028865f6c7a40188dfe8ef127c2a0cdc470f9b8883486f96c43ff6e`
+
 Cross-OS byte-identical archives are not guaranteed (platform archive metadata differs); verify reproducibility in the same environment and always verify downloaded artifacts against the release `SHA256SUMS`.
 
 Rejecting invalid versions:
@@ -103,6 +108,7 @@ Rejecting invalid versions:
 | Release | Published (UTC) | Tag commit | Workflow run | Assets verified |
 | --- | --- | --- | --- | --- |
 | `v1.0.0` | 2026-12-23 16:23 | `1439265` | [51380523762](https://github.com/WenDEVLIFE/acli/actions/runs/51380523762) | `SHA256SUMS` verified on downloaded assets; zip extracted; `LICENSE`/`NOTICE` present; Windows `bin\acli.bat --version` reported `acli version 1.0.0` |
+| `v1.0.1` | 2026-12-24 15:35 | `2957dd5` | [51615969877](https://github.com/WenDEVLIFE/acli/actions/runs/51615969877) | `SHA256SUMS` verified on downloaded assets on macOS; tar/zip extracted; `LICENSE`/`NOTICE` present; `bin/acli --version` reported `acli version 1.0.1`; clean-env `create --validate --json` PASSED with single-line JSON stdout |
 
 Note: the first `v1.0.0` tag run failed **before publication** because `AcliHelpTest` hardcoded the `1.0-SNAPSHOT` version while the release build embeds `1.0.0`; the test now asserts the embedded `AcliVersion.current`. The unreleased tag was recreated once on the fix commit (`1439265`) and published; no release/assets existed for the failed attempt.
 
