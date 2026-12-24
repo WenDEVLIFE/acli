@@ -73,6 +73,47 @@ class ProjectFileEditorTest {
         assertTrue(calls >= 3, "Expected rollback write after failure but saw $calls calls")
     }
 
+    @Test
+    fun `preserves existing file permissions when applying an edit on POSIX systems`() = withTempDir { root ->
+        if (System.getProperty("os.name", "").lowercase().contains("win")) return@withTempDir
+        val file = root.resolve("build.gradle.kts")
+        Files.writeString(file, "before\n")
+        val restricted = setOf(
+            java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+            java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+            java.nio.file.attribute.PosixFilePermission.GROUP_READ,
+        )
+        Files.setPosixFilePermissions(file, restricted)
+        val plan = plan("build.gradle.kts", "before\n", "after\n")
+
+        ProjectFileEditor().apply(root, plan)
+
+        assertEquals("after\n", Files.readString(file))
+        assertEquals(restricted, Files.getPosixFilePermissions(file))
+    }
+
+    @Test
+    fun `rejects edits through a symlink that escapes the project root`() = withTempDir { root ->
+        if (System.getProperty("os.name", "").lowercase().contains("win")) return@withTempDir
+        val outside = Files.createTempDirectory("acli-editor-outside-")
+        try {
+            Files.createSymbolicLink(root.resolve("linked"), outside)
+            val plan = plan("linked/Escape.txt", "before\n", "after\n")
+
+            assertFailsWith<IllegalArgumentException> {
+                ProjectFileEditor().apply(root, plan)
+            }
+
+            assertTrue(!Files.exists(outside.resolve("Escape.txt")))
+        } finally {
+            if (Files.exists(outside)) {
+                Files.walk(outside).use { stream ->
+                    stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+                }
+            }
+        }
+    }
+
     private fun plan(relative: String, original: String, updated: String): DependencyChangePlan =
         DependencyChangePlan(listOf(PlannedEdit(relative, original, updated, "test edit")))
 

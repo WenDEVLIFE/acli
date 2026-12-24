@@ -67,6 +67,37 @@ class GenerationPlanApplierTest {
     }
 
     @Test
+    fun `rejects applying changes through a symlink that escapes the project root`() = withTempDir { root ->
+        if (System.getProperty("os.name", "").lowercase().contains("win")) return@withTempDir
+        val outside = Files.createTempDirectory("acli-applier-outside-")
+        try {
+            Files.createSymbolicLink(root.resolve("linked"), outside)
+            val plan = GenerationChangePlan(
+                listOf(
+                    GenerationCreate(
+                        "linked/Escape.txt",
+                        "escaped\n".toByteArray(Charsets.UTF_8),
+                        "symlink escape",
+                    ),
+                ),
+            )
+
+            val error = assertFailsWith<GenerationConflictException> {
+                GenerationPlanApplier().apply(root, plan)
+            }
+
+            assertContains(error.message.orEmpty(), "escapes the project root")
+            assertFalse(Files.exists(outside.resolve("Escape.txt")))
+        } finally {
+            if (Files.exists(outside)) {
+                Files.walk(outside).use { stream ->
+                    stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `reports missing files during preflight`() = withTempDir { root ->
         val plan = GenerationChangePlan(
             listOf(

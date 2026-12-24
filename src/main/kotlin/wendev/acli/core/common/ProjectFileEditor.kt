@@ -3,11 +3,9 @@ package wendev.acli.core.common
 import wendev.acli.core.domain.DependencyChangePlan
 import wendev.acli.core.domain.PlannedEdit
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 
 fun interface AtomicFileWriter {
     fun write(path: Path, content: ByteArray)
@@ -15,25 +13,7 @@ fun interface AtomicFileWriter {
 
 class DefaultAtomicFileWriter : AtomicFileWriter {
     override fun write(path: Path, content: ByteArray) {
-        val parent = path.parent
-        Files.createDirectories(parent)
-        val temp = Files.createTempFile(parent, ".acli-", ".tmp")
-        try {
-            Files.write(temp, content)
-            try {
-                Files.move(
-                    temp,
-                    path,
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING)
-            }
-        } catch (error: IOException) {
-            Files.deleteIfExists(temp)
-            throw error
-        }
+        AtomicFileWrites.write(path, content)
     }
 }
 
@@ -90,8 +70,8 @@ class ProjectFileEditor(
             require(!relative.isAbsolute && !relative.any { it.toString() == ".." }) {
                 "Planned edit escapes the project root: ${edit.relativePath}"
             }
-            val path = root.resolve(relative).normalize()
-            require(path.startsWith(root) && path != root) {
+            val path = ProjectPaths.resolveInside(root, relative)
+            requireNotNull(path) {
                 "Planned edit escapes the project root: ${edit.relativePath}"
             }
             path to edit
