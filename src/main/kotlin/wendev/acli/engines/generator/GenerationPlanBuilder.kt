@@ -1,5 +1,6 @@
 package wendev.acli.engines.generator
 
+import wendev.acli.core.common.ProjectPaths
 import wendev.acli.core.domain.GenerationChange
 import wendev.acli.core.domain.GenerationChangePlan
 import wendev.acli.core.domain.GenerationConflictException
@@ -133,31 +134,38 @@ class GenerationPlanBuilder {
         return GenerationChangePlan(changes)
     }
 
-    private fun applyTextOperation(relative: String, text: String, operation: GenerationOperation): String =
-        when (operation) {
+    private fun applyTextOperation(relative: String, text: String, operation: GenerationOperation): String {
+        val newline = if (text.contains("\r\n")) "\r\n" else "\n"
+        return when (operation) {
             is GenerationOperation.ReplaceText -> {
                 requireUniqueAnchor(relative, text, operation.anchor)
                 if (operation.replacement == operation.anchor) {
                     throw GenerationConflictException("Replacement is identical to the anchor in $relative.")
                 }
-                text.replaceFirst(operation.anchor, operation.replacement)
+                text.replaceFirst(operation.anchor, normalizeNewlines(operation.replacement, newline))
             }
             is GenerationOperation.InsertBefore -> {
                 requireUniqueAnchor(relative, text, operation.anchor)
                 if (operation.text.isEmpty()) {
                     throw GenerationConflictException("Inserted text must not be empty for $relative.")
                 }
-                text.replaceFirst(operation.anchor, operation.text + operation.anchor)
+                text.replaceFirst(operation.anchor, normalizeNewlines(operation.text, newline) + operation.anchor)
             }
             is GenerationOperation.InsertAfter -> {
                 requireUniqueAnchor(relative, text, operation.anchor)
                 if (operation.text.isEmpty()) {
                     throw GenerationConflictException("Inserted text must not be empty for $relative.")
                 }
-                text.replaceFirst(operation.anchor, operation.anchor + operation.text)
+                text.replaceFirst(operation.anchor, operation.anchor + normalizeNewlines(operation.text, newline))
             }
             else -> error("Unexpected non-text operation: ${operation::class.simpleName}")
         }
+    }
+
+    private fun normalizeNewlines(value: String, newline: String): String {
+        val normalized = value.replace("\r\n", "\n")
+        return if (newline == "\r\n") normalized.replace("\n", "\r\n") else normalized
+    }
 
     private fun readExistingText(relative: String, target: Path): String {
         if (!Files.exists(target)) {
@@ -214,11 +222,7 @@ class GenerationPlanBuilder {
         return normalized
     }
 
-    private fun resolveInside(root: Path, relative: String): Path {
-        val target = root.resolve(relative).normalize()
-        if (!target.startsWith(root) || target == root) {
-            throw GenerationConflictException("Planned path escapes the project root: $relative")
-        }
-        return target
-    }
+    private fun resolveInside(root: Path, relative: String): Path =
+        ProjectPaths.resolveInside(root, Paths.get(relative))
+            ?: throw GenerationConflictException("Planned path escapes the project root: $relative")
 }
