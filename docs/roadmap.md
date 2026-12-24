@@ -220,7 +220,8 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Opt-in `doctor --fix` with `--dry-run` preview; default `doctor` remains read-only.
 - Reuse of the change-plan/safe-write boundary: conflict checks, atomic writes, backup/rollback, and post-apply validation.
 - Explicit refusal/not-auto-fixable reporting for findings without a safe deterministic fix.
-- Versioned guided-selection catalogue (database: Room/DataStore/none; networking: Retrofit/Ktor/none; DI: Hilt/Koin/none; state management catalogue; etc.) with a TTY-only interactive flow invoked explicitly (for example `acli configure [path]` or `acli create --interactive`), while explicit flags and `--json`/CI remain non-interactive.
+- Versioned guided-selection catalogue (database: Room/DataStore/none; networking: Retrofit/Ktor/none; DI: Hilt/Koin/none; state management catalogue; etc.) with a TTY-only interactive flow invoked explicitly (for example `acli setup [path]`/`acli configure [path]` or `acli create --interactive`), while explicit flags and `--json`/CI remain non-interactive.
+- Current-directory-aware entry: running setup from inside an existing Android project opens reconfiguration (no `--path` needed); running outside any Android project offers create-new-project + setup; non-empty non-Android directories are refused safely.
 - Selection persistence in `acli.yaml` (schema/migration path) and safe re-run reconfiguration: detect current selections, add/change/remove through the change-plan boundary, never overwrite hand-edited generated code, roll back on failure, and refuse conflicts.
 - Automation contract coverage (`--json`, exit codes) and regression tests.
 
@@ -229,7 +230,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Default diagnostic commands remain read-only and deterministic.
 - Only catalogue-backed deterministic fixes can be applied; unsupported/ambiguous findings are never guessed or silently skipped.
 - Dry-run writes nothing; apply is conflict-safe, rolls back on failure, and re-validation confirms findings are resolved.
-- Guided selection produces deterministic output equivalent to explicit integration commands; re-running the CLI safely changes the structure without duplicates or silent overwrites; non-interactive automation never prompts.
+- Guided selection produces deterministic output equivalent to explicit integration commands; running from an existing project directory reconfigures it and running outside offers create-new-project + setup; re-running the CLI safely changes the structure without duplicates or silent overwrites; non-interactive automation never prompts.
 - Tests, docs, and TASK evidence are recorded; macOS behavior is verified where feasible.
 
 ---
