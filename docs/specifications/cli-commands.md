@@ -189,6 +189,7 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 - **Exit codes:** `0` when no `ERROR` findings (warnings/info allowed); `3` when one or more `ERROR` findings exist (report on stdout, short stderr summary); `1` for operational failures (missing/unreadable target or target not recognized as a native Android project); `2` for usage errors.
 - **Safety:** read-only; never executes target builds or project code and never modifies files or `acli.yaml`. Local JDK/SDK installation is not probed; only declared project facts are diagnosed. Suggestions are not applied automatically.
 - **Multi-module diagnostics (`ACLI-035`):** `doctor` also reports cross-module consistency findings (duplicate/missing namespaces, SDK/JDK/plugin version mismatches, and `conflicting-module-dependency-version` from the dependency report) with severity, evidence, and remediation; `acli doctor` exits `3` when any ERROR finding exists. See [multi-module-diagnostics.md](multi-module-diagnostics.md).
+- **Planned safe remediation (`ACLI-038`–`ACLI-041`):** opt-in `acli doctor [path] --fix [--dry-run]` using catalogue `acli-remediation-catalogue/1` for supported `config-mismatch` scalar fixes only; default `doctor` remains read-only. Design and safety contract: [safe-remediation.md](safe-remediation.md).
 
 ## Planned examples (not runnable)
 
