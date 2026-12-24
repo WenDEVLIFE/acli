@@ -210,28 +210,26 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 7 — Safe Remediation and Guided Selection
 
-**Status: Planned, not started.** Tasks `ACLI-038`–`ACLI-044` are queued in [TASK.md](../TASK.md). Do not implement yet. macOS validation completed 2026-12-24; guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24.
+**Status: Planned, not started; plan finalized 2026-12-25.** Tasks `ACLI-038`–`ACLI-044` are queued in [TASK.md](../TASK.md). Do not implement yet. macOS validation completed 2026-12-24; guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24.
 
-**Outcome:** `doctor` findings can be converted into deterministic, safe fixes without weakening the read-only default or the explicit change boundary, and users can choose project structure options (database, networking, DI, state management, etc.) in one guided flow and re-run the CLI to change them safely.
+**Outcome:** `doctor` findings can be converted into deterministic, safe fixes without weakening the read-only default or the explicit change boundary, and users can choose project structure options (database, networking, DI, state management) in one guided flow and re-run the CLI to change them safely.
 
-**Intended scope:**
+**Finalized scope (2026-12-25):**
 
-- Versioned remediation catalogue for a small set of deterministic `doctor`/diagnostic findings.
-- Opt-in `doctor --fix` with `--dry-run` preview; default `doctor` remains read-only.
-- Reuse of the change-plan/safe-write boundary: conflict checks, atomic writes, backup/rollback, and post-apply validation.
-- Explicit refusal/not-auto-fixable reporting for findings without a safe deterministic fix.
-- Versioned guided-selection catalogue (database: Room/DataStore/none; networking: Retrofit/Ktor/none; DI: Hilt/Koin/none; state management catalogue; etc.) with a TTY-only interactive flow invoked explicitly (for example `acli setup [path]`/`acli configure [path]` or `acli create --interactive`), while explicit flags and `--json`/CI remain non-interactive.
-- Current-directory-aware entry: running setup from inside an existing Android project opens reconfiguration (no `--path` needed); running outside any Android project offers create-new-project + setup; non-empty non-Android directories are refused safely.
-- Selection persistence in `acli.yaml` (schema/migration path) and safe re-run reconfiguration: detect current selections, add/change/remove through the change-plan boundary, never overwrite hand-edited generated code, roll back on failure, and refuse conflicts.
-- Automation contract coverage (`--json`, exit codes) and regression tests.
+- **Remediation command/catalogue:** `acli doctor [path] --fix [--dry-run]`; default `doctor` remains read-only. Catalogue v1 auto-fixes only supported `config-mismatch` findings by aligning `acli.yaml` scalar fields to HIGH-confidence detected project facts (preserve comments/unrelated content; refuse unsafe/ambiguous edits); compatibility/dependency findings are not auto-fixed in v1.
+- **Remediation safety/contract:** reuse `GenerationChangePlan`/`GenerationPlanApplier`; preflight conflicts, atomic writes, byte-for-byte restore on failure, post-apply re-diagnosis. Exit `0` when no blocking findings remain/no-op, `3` when blocking findings remain, `1` conflict/apply failure, `2` usage; `--json` adds a `remediation` object (additive, schema version `1`).
+- **Guided setup entry point:** `acli setup [path]` (path defaults to cwd); no `create --interactive`. TTY-only interactive prompts; explicit automation flags: `--database <none|room|datastore>`, `--networking <none|retrofit|ktor>`, `--di <none|hilt|koin>`, `--state <none|viewmodel>` plus new-project inputs `--name`, `--package`, `--application-id`, `--language <kotlin|java>`, `--ui <compose|xml>`, and `--dry-run`, `--json`, `--validate`.
+- **Selection catalogue v1 (`acli-structure-catalogue/1`):** single-select per group, defaults `none`: database = `none|room|datastore`; networking = `none|retrofit|ktor`; di = `none|hilt|koin`; stateManagement = `none|viewmodel`. `viewmodel` adds lifecycle ViewModel/StateFlow dependencies and a deterministic `AppViewModel` scaffold (Kotlin only). Structure options are Kotlin-only: existing Java Android projects are refused (`exit 2`) for reconfiguration; new Java+XML projects may be created only with all groups `none` (Java+Compose remains rejected).
+- **Current-directory routing:** existing Android project at target/cwd -> guided reconfiguration; missing/empty directory -> create-new-project flow then guided selection; non-empty non-Android directory -> safe refusal (`exit 1`), no writes. Existing projects without `acli.yaml` may create `acli.yaml` v3 on apply after confirmation.
+- **Persistence and re-run:** `acli.yaml` schema v3 adds required `structure:` block (`database`, `networking`, `di`, `stateManagement`); loader accepts versions 1/2/3; migration chain adds `config-v2-to-v3-structure` (all `none`); `acli init` writes v3; `acli setup` requires current schema (`acli migrate` first) or creates v3 when config is absent. Re-run loads current selections, diffs against selected state, applies only necessary changes through the change plan, removes only unmodified generated output, refuses hand-edited conflicts, writes nothing on cancellation/no-op, rolls back on validation failure, and is idempotent.
+- **Guided automation contract:** `acli setup` exits `0` success/no-op/cancel, `1` conflict/apply/validation failure or unsafe target, `2` usage/unsupported non-TTY/unsupported project combination, `4` unexpected; non-TTY without explicit selection flags exits `2` with guidance (never prompts); `--json` emits a single JSON document.
 
 **Exit criteria:**
 
-- Default diagnostic commands remain read-only and deterministic.
-- Only catalogue-backed deterministic fixes can be applied; unsupported/ambiguous findings are never guessed or silently skipped.
-- Dry-run writes nothing; apply is conflict-safe, rolls back on failure, and re-validation confirms findings are resolved.
-- Guided selection produces deterministic output equivalent to explicit integration commands; running from an existing project directory reconfigures it and running outside offers create-new-project + setup; re-running the CLI safely changes the structure without duplicates or silent overwrites; non-interactive automation never prompts.
-- Tests, docs, and TASK evidence are recorded; macOS behavior is verified where feasible.
+- Default diagnostic commands remain read-only and deterministic; only catalogue-v1 deterministic `config-mismatch` fixes can be applied; unsupported/ambiguous findings are never guessed or silently skipped.
+- Dry-run writes nothing; apply is conflict-safe, restores byte-for-byte on failure, and re-validation confirms findings are resolved.
+- Guided selection produces deterministic output equivalent to explicit integration commands; current-directory routing works for existing project, new project, and non-Android directories; re-running safely changes structure without duplicates or silent overwrites; Java structure restrictions hold; non-interactive automation never prompts.
+- Tests, docs, and TASK evidence are recorded; macOS and Windows behavior is verified where feasible.
 
 ---
 

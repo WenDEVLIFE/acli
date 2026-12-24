@@ -57,7 +57,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 **Phase 6 — Advanced Engineering complete. Phases 1–6 are complete (`ACLI-001`–`ACLI-037`). v1.0.1 is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (2026-12-24 UTC; first release v1.0.0, 2026-12-23 UTC).**
 
-**Phase 7 — Safe Remediation and Guided Selection is planned and not started (`ACLI-038`–`ACLI-044`).** Do not execute Phase 7 tasks yet: macOS validation completed 2026-12-24 (see the macOS validation status row); Phase 7 remains planned and not started. Guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24: users select database, networking, DI, state management, and similar options in one guided flow instead of running per-option commands manually, and can re-run the CLI later to change the project structure safely. The guided entry point defaults to the current working directory: if it is an existing Android project it opens setup/reconfiguration; otherwise it offers to create a new project and run setup.
+**Phase 7 — Safe Remediation and Guided Selection is planned and not started (`ACLI-038`–`ACLI-044`).** Plan finalized 2026-12-25; implementation has not started. macOS validation completed 2026-12-24 (see the macOS validation status row). Guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24: users select database, networking, DI, and state management in one guided `acli setup` flow instead of running per-option commands manually, and can re-run the CLI later to change the project structure safely. The guided entry point defaults to the current working directory: if it is an existing Android project it opens setup/reconfiguration; otherwise it offers to create a new project and run setup. Finalized decisions are recorded in the Phase 7 section below.
 
 Phase 6 progress:
 
@@ -251,77 +251,82 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
 
 Planned, **not started** (macOS validation completed 2026-12-24; Phase 7 tasks are not executed yet). Task IDs continue after `ACLI-037` (`ACLI-038`–`ACLI-044`).
 
+**Finalized plan decisions (2026-12-25):**
+
+- **Remediation entry point:** `acli doctor [path] --fix [--dry-run]`. Default `doctor` remains read-only. Catalogue v1 auto-fixes only supported `config-mismatch` findings by aligning `acli.yaml` scalar fields to HIGH-confidence detected project facts, preserving comments/unrelated content and refusing unsafe/ambiguous edits. Compatibility and dependency findings are not auto-fixed in v1.
+- **Remediation safety/contract:** reuse `GenerationChangePlan`/`GenerationPlanApplier`; preflight conflicts, atomic writes, byte-for-byte restore on failure, and post-apply re-diagnosis. `--fix --dry-run` writes nothing. Exit codes: `0` when no blocking findings remain or no-op, `3` when blocking findings remain, `1` for conflict/apply failure, `2` for usage errors; `--json` extends `doctor` output with a `remediation` object (additive, schema version `1`).
+- **Guided setup entry point:** `acli setup [path]` (path defaults to cwd); no `create --interactive`. TTY-only interactive prompts; explicit flags for automation: `--database <none|room|datastore>`, `--networking <none|retrofit|ktor>`, `--di <none|hilt|koin>`, `--state <none|viewmodel>`, plus new-project inputs `--name`, `--package`, `--application-id`, `--language <kotlin|java>`, `--ui <compose|xml>`, and `--dry-run`, `--json`, `--validate`.
+- **Selection catalogue v1 (`acli-structure-catalogue/1`):** single-select per group, defaults `none`: database = `none|room|datastore`; networking = `none|retrofit|ktor`; di = `none|hilt|koin`; stateManagement = `none|viewmodel`. `viewmodel` adds lifecycle ViewModel/StateFlow dependencies and a deterministic `AppViewModel` scaffold (Kotlin only). Structure options are Kotlin-only: existing Java Android projects are refused (`exit 2`) for reconfiguration; new Java+XML projects may be created only with all structure groups `none` (Java+Compose remains rejected).
+- **Routing:** existing Android project at target/cwd -> guided reconfiguration; missing/empty directory -> create-new-project flow (name/package/language/UI) then guided selection; non-empty non-Android directory -> safe refusal (`exit 1`), no writes. Existing projects without `acli.yaml` may create `acli.yaml` v3 on apply after confirmation.
+- **Persistence:** `acli.yaml` schema version 3 adds required `structure:` block (`database`, `networking`, `di`, `stateManagement`). Loader accepts versions 1/2/3; migration chain adds `config-v2-to-v3-structure` (all `none`); `acli init` writes v3; `acli setup` requires current schema (v1/v2 must run `acli migrate` first) or creates v3 when config is absent.
+- **Re-run semantics:** load current selections, diff against selected state, apply only necessary changes through the change-plan boundary. Additions/changes reuse existing integration generation; removals remove only unmodified generated output and refuse hand-edited conflicts; cancellation/no-op write nothing; validation failure rolls back all changes (including config); re-run is idempotent.
+- **Guided setup exit/automation contract:** `acli setup`: `0` success/no-op/cancel, `1` conflict/apply/validation failure or unsafe target, `2` usage/unsupported non-TTY/unsupported project combination, `4` unexpected; non-TTY without explicit selection flags exits `2` with guidance (never prompts); `--json` emits a single JSON document.
+
 - [ ] **ACLI-038 — Define the safe remediation contract and fix catalogue**
   - **Goal:** Turn read-only diagnostic findings into deterministic, catalogue-backed remediation plans without silent or speculative fixes.
   - **Depends on:** ACLI-028 (`doctor`), ACLI-030 (generation change-plan boundary), ACLI-036 (`--json`/exit-code contract).
-  - **Scope hints:** Identify which finding codes are auto-fixable (start small, e.g. `acli.yaml` config mismatches or missing/invalid fields); define remediation operation shapes, evidence requirements, refusal rules for ambiguous/unsupported findings, and how `doctor --fix` interacts with existing change-plan/apply/rollback primitives. Document the catalogue and safety invariants before implementation.
+  - **Scope hints:** Document catalogue v1 in `docs/specifications/safe-remediation.md`: only supported `config-mismatch` findings are auto-fixable in v1 (align `acli.yaml` scalar values to HIGH-confidence detected facts; preserve comments/unrelated content). Define remediation operation shapes, evidence/refusal rules, and `doctor --fix` integration with change-plan/apply/restore primitives; compatibility/dependency findings stay advisory.
   - **Acceptance criteria:**
-    - A documented, versioned remediation catalogue lists only deterministic fixes with preconditions, planned edits, and verification steps.
-    - Findings without a safe deterministic fix are reported as not auto-fixable with a clear reason; no guessing or AI-generated edits.
-    - Design reuses the existing change-plan/safe-write boundary and defines dry-run, conflict, backup/restore, and post-apply validation behavior.
+    - A documented, versioned remediation catalogue lists only deterministic fixes with preconditions, planned edits, and verification steps; non-auto-fixable findings report a clear reason and are never guessed.
+    - Design reuses the existing change-plan/safe-write boundary and defines `--fix`/`--dry-run`, conflict, byte-for-byte rollback, post-apply re-diagnosis, exit-code, and JSON behavior per the finalized decisions.
   - **Note:** Planned only; no code changes yet.
 
 - [ ] **ACLI-039 — Implement remediation planner and `doctor --fix` (dry-run, apply, rollback)**
   - **Goal:** Add a safe mutation path for supported `doctor` findings while keeping `doctor` read-only by default.
   - **Depends on:** ACLI-038; ACLI-028; ACLI-030.
-  - **Scope hints:** Planner maps supported findings to `GenerationChangePlan` operations; CLI adds opt-in `--fix` (and `--dry-run` preview) to `doctor` (or a dedicated follow-up command if the ADR/task decision prefers); conflict checks run before writing; atomic writes and restore/rollback on failure; no changes when no supported findings exist; unsupported findings remain advisory.
+  - **Scope hints:** Implement the catalogue-v1 planner for `config-mismatch` and add opt-in `--fix` plus `--dry-run` to `doctor`; preserve default read-only behavior. Preflight conflicts, apply atomically via `GenerationChangePlan`/`GenerationPlanApplier`, restore byte-for-byte on apply/validation failure, and re-diagnose after apply. Report applied, skipped, and not-auto-fixable findings explicitly; extend `doctor --json` with the additive `remediation` object.
   - **Acceptance criteria:**
-    - Default `acli doctor` remains read-only with unchanged output/exit behavior.
-    - `--fix --dry-run` prints a deterministic preview and writes nothing; `--fix` applies only supported catalogue fixes with preflight conflict detection.
-    - Failed post-apply validation or write errors restore the original project files; skipped/unsupported findings are reported explicitly.
-    - `--json` output and exit codes follow the documented automation contract.
+    - Default `acli doctor` remains read-only with unchanged output/exit behavior; `--fix --dry-run` prints a deterministic preview and writes nothing.
+    - `--fix` applies only catalogue-v1 supported findings with conflict detection; failed write/post-apply validation restores original files; unsupported findings are reported explicitly.
+    - Exit codes follow the finalized contract (`0` no remaining blocking findings/no-op, `3` blocking findings remain, `1` conflict/apply failure, `2` usage); `--json` stays a single deterministic document.
   - **Note:** Planned only; no code changes yet.
 
 - [ ] **ACLI-040 — Add post-remediation verification and regression tests**
   - **Goal:** Prove remediation leaves the project valid and prove failure paths roll back safely.
   - **Depends on:** ACLI-039; ACLI-036; testing conventions from ACLI-006/ACLI-033.
-  - **Scope hints:** Re-run relevant diagnostics/validation after apply (and optional project wrapper validation if explicitly requested); add unit tests for planner/catalogue, service tests for dry-run/apply/conflict/rollback/idempotence, CLI tests for exit codes/help, automation-contract JSON tests, and representative fixture tests.
+  - **Scope hints:** Re-run `doctor`/relevant validation after apply; add unit tests for catalogue/planner, service tests for `--dry-run`/apply/conflict/validation-failure rollback/idempotence, CLI tests for help/exit codes, automation-contract JSON tests, and representative fixture tests. Cover config-mismatch fields and byte-for-byte restore.
   - **Acceptance criteria:**
-    - Automated tests cover each catalogue rule's happy path, unsupported/no-op cases, conflicts, validation failure rollback, and rerun idempotence.
-    - `doctor`/`validate` after a successful fix report the remediated finding gone; original files are restored byte-for-byte on failure.
+    - Automated tests cover each catalogue-v1 rule's happy path, unsupported/no-op cases, conflicts, validation failure rollback, and rerun idempotence.
+    - `doctor`/`validate` after a successful fix no longer report the remediated finding; original files are restored byte-for-byte on failure.
     - Full suite passes through the Gradle Wrapper; macOS/Linux behavior is verified where feasible (macOS validation completed 2026-12-24).
   - **Note:** Planned only; no code changes yet.
 
 - [ ] **ACLI-041 — Document Phase 7 remediation behavior, limitations, and verification matrix**
   - **Goal:** Make the remediation scope discoverable and honest about what is and is not auto-fixable.
   - **Depends on:** ACLI-038–ACLI-040; docs rules in AGENTS.md.
-  - **Scope hints:** Update roadmap Phase 7 status, `docs/specifications/cli-commands.md` (`doctor --fix` syntax/behavior), automation JSON contract notes if extended, README/TASK/status/limitations, and record real verification evidence (including macOS if available).
+  - **Scope hints:** Finalize `docs/specifications/safe-remediation.md`, update `docs/specifications/cli-commands.md` (`doctor --fix` syntax/behavior), automation JSON contract notes, README/TASK/status/limitations, roadmap status, and record real verification evidence (macOS/Windows where available).
   - **Acceptance criteria:**
-    - Docs explain the remediation catalogue, `--dry-run`/`--fix` safety semantics, exit codes/JSON, rollback, and explicit non-goals.
+    - Docs explain the remediation catalogue, `--dry-run`/`--fix` safety semantics, exit codes/JSON, rollback, and explicit non-goals (no compatibility/dependency auto-fixes in v1).
     - README and TASK reflect implemented status only after evidence is recorded; limitations remain explicit.
     - Documentation link check passes and `TASK.md` task evidence is recorded when executed.
   - **Note:** Planned only; no code changes yet.
 
 - [ ] **ACLI-042 — Define the guided selection and reconfiguration catalogue/UX contract**
-  - **Goal:** Let users choose project structure options (database, networking, DI, state management, etc.) in one guided flow instead of running `acli generate integration ...` per feature, and re-run the CLI later to change the structure safely.
+  - **Goal:** Let users choose project structure options (database, networking, DI, state management) in one guided flow instead of running `acli generate integration ...` per feature, and re-run the CLI later to change the structure safely.
   - **Depends on:** ACLI-036 (`--json`/non-interactive contract), ACLI-030 (change-plan boundary), ACLI-024/ACLI-034 (`acli.yaml` schema/migrations), ACLI-032 (integration catalogue).
-  - **Scope hints:** Define the versioned selection catalogue and option groups with defaults (for example database: Room/DataStore/none; networking: Retrofit/Ktor/none; DI: Hilt/Koin/none; state management: define a deterministic catalogue such as none/ViewModel+StateFlow; keep language/UI as existing create inputs). Decide the entry point (for example `acli setup [path]`/`acli configure [path]`, or `acli create --interactive`) shown only on an interactive TTY with explicit opt-in; keep explicit flags/subcommands and `--json`/CI strictly non-interactive. Default the target to the current working directory so users can `cd` into an existing Android project and run setup without `--path`: inspect the cwd, and if it is an existing Android project open guided reconfiguration; otherwise offer a create-new-project flow (name/package/language/UI) followed by guided selection, refusing non-empty non-Android directories safely. Define how selections are persisted in `acli.yaml` (schema version/migration path) so re-runs detect current selections, allow add/change/remove, and never overwrite hand-edited generated code. Specify cancellation (no writes), preview/`--dry-run`, conflict refusal, and idempotent re-run semantics.
+  - **Scope hints:** Document the finalized catalogue/UX contract in `docs/specifications/guided-setup.md`: `acli setup [path]` (cwd default), TTY-only prompts with explicit flags for automation, catalogue v1 groups (`database`, `networking`, `di`, `stateManagement`) with defaults `none`, `viewmodel` generation contract, Kotlin-only structure options, current-directory routing, cancellation/preview/conflict semantics, `acli.yaml` schema v3 `structure:` block, `config-v2-to-v3-structure` migration, and re-run/reconfiguration diff rules (remove only unmodified generated output; hand-edited conflicts refuse).
   - **Acceptance criteria:**
-    - A documented, versioned selection catalogue lists option groups, defaults, generated changes, dependency/conflict rules, and explicit non-goals; no speculative or AI-generated code.
-    - UX contract: interactive selection only on a TTY with explicit opt-in; non-TTY/CI and `--json` never prompt; explicit flags provide automation parity.
-    - Current-directory routing is defined: existing Android project in cwd -> guided reconfiguration; no Android project -> offer create-new-project + setup; non-empty non-Android directory -> safe refusal with guidance; `--path` remains an optional override; no writes before confirmation.
-    - Re-run/reconfiguration semantics are defined: read current selections, show current structure, allow adding/changing/removing through the change-plan boundary; conflicts refuse; cancellation writes nothing; re-running produces no duplicates.
-    - `acli.yaml` representation and migration path are documented before implementation.
+    - Documented versioned selection catalogue lists option groups, defaults, generated changes, dependency/conflict rules, and explicit non-goals; no speculative or AI-generated code.
+    - UX/routing contract matches finalized decisions: TTY-only interactive selection; non-TTY/CI without explicit flags exits `2`; explicit flags provide automation parity; existing Android project -> reconfigure; missing/empty -> create-new-project + setup; non-empty non-Android -> safe refusal; target defaults to cwd.
+    - `acli.yaml` v3 representation, migration chain, current-schema requirement, no-config creation path, and re-run semantics are documented before implementation.
   - **Note:** Planned only; no code changes yet.
 
 - [ ] **ACLI-043 — Implement guided selection and reconfiguration flow**
-  - **Goal:** Implement the guided selection experience and safe re-run reconfiguration for existing projects.
+  - **Goal:** Implement `acli setup [path]` and safe re-run reconfiguration for existing projects.
   - **Depends on:** ACLI-042; ACLI-030; ACLI-032; ACLI-024/ACLI-034; ACLI-039 where shared change-plan/rollback primitives apply.
-  - **Scope hints:** Add an interactive multi-select flow (Clikt/Mordant) for the catalogued groups (database, networking, DI, state management, etc.) invoked by an explicit command/flag (for example `acli setup [path]` or `acli configure [path]` or `acli create --interactive`), defaulting the target to the current working directory: detect whether cwd is an existing Android project and branch to reconfiguration, otherwise offer create-new-project (name/package/language/UI) then setup; map selections to existing generation operations through `GenerationChangePlan` (preview, conflict checks, atomic writes, rollback, optional `--validate`); persist selections in `acli.yaml`; on re-run, diff project/selection state and apply only necessary changes (add missing integrations, change option, remove or report manual removal), never silently overwrite user-edited files; support `--dry-run`, `--json`, and non-interactive flags.
+  - **Scope hints:** Add the `acli setup [path]` command with TTY-only interactive selection (Clikt/Mordant) and explicit flags (`--database`, `--networking`, `--di`, `--state`, create inputs `--name/--package/--application-id/--language/--ui`, `--dry-run`, `--json`, `--validate`). Implement current-directory routing, selection persistence in `acli.yaml` v3, `config-v2-to-v3-structure` migration, `viewmodel` generation, and mapping selections to existing integration generation through `GenerationChangePlan` (preview, conflict checks, atomic writes, rollback, optional validation). On re-run, diff selections/project state, apply only necessary changes, refuse hand-edited conflicts, and never silently overwrite user files.
   - **Acceptance criteria:**
-    - A user can select database, networking, DI, state management (and other catalogued groups) in one guided flow without running `acli generate integration` repeatedly.
-    - Selected options produce the same deterministic output as explicit integration commands; combined selections reuse shared plugins (for example KSP) and respect conflict rules.
-    - Running setup from inside an existing Android project (cwd) opens reconfiguration without `--path`; running outside any Android project offers create-new-project + setup; non-empty non-Android directories are refused safely.
-    - Re-running the CLI detects existing selections, shows the current structure, and applies requested changes safely; failed validation restores pre-change files; cancellation/no-op writes nothing.
-    - Non-interactive automation is unchanged (`--json` single JSON document, no prompts, documented exit codes); explicit flags work without a TTY.
+    - A user can select database, networking, DI, and state management in one guided flow without running `acli generate integration` repeatedly; selected options produce deterministic output equivalent to explicit commands including shared plugin reuse.
+    - Running `acli setup` from an existing Android project reconfigures it without `--path`; running outside offers create-new-project + setup; non-empty non-Android directories are refused safely; Java structure selections follow the finalized rules.
+    - Re-runs detect existing selections, show current structure, apply only safe changes, restore pre-change files on validation failure, and write nothing on cancellation/no-op; non-interactive automation and `--json` never prompt.
   - **Note:** Planned only; no code changes yet.
 
 - [ ] **ACLI-044 — Add guided selection/reconfiguration tests, docs, and verification**
   - **Goal:** Prove selection and re-run reconfiguration are deterministic, safe, and platform-correct.
   - **Depends on:** ACLI-042; ACLI-043; ACLI-036; testing conventions from ACLI-006/ACLI-033.
-  - **Scope hints:** Unit tests for selection catalogue/planner; service tests for initial selection, re-run add/change/remove, no-op, conflicts, rollback, persistence/migration; CLI tests for the interactive flow (simulated TTY input), current-directory routing (existing project vs empty vs non-Android non-empty directory), cancellation, non-TTY refusal/fallback, `--dry-run`/`--json`; automation contract tests; docs updates (`cli-commands.md`, `cli-automation.md`, README/TASK/roadmap); real-build verification on macOS/Windows of representative selected combinations.
+  - **Scope hints:** Unit tests for selection catalogue/planner/config v3 migration; service tests for initial selection, re-run add/change/remove, no-op, conflicts, rollback, persistence/migration; CLI tests for interactive flow (simulated TTY input), cwd routing (existing project vs empty vs non-Android non-empty), cancellation, non-TTY refusal, explicit-flag parity, `--dry-run`/`--json`; automation contract tests; docs updates (`guided-setup.md`, `cli-commands.md`, `cli-automation.md`, `project-configuration.md`, README/TASK/roadmap); real-build verification of representative selected combinations on macOS/Windows.
   - **Acceptance criteria:**
-    - Automated tests cover selection happy paths, current-directory routing (existing project vs new project), re-run changes, cancellation, conflicts, rollback, idempotence, and non-interactive/JSON behavior.
+    - Automated tests cover selection happy paths, cwd routing, re-run changes, cancellation, conflicts, rollback, idempotence, and non-interactive/JSON behavior.
     - Real builds of representative selected combinations pass on macOS and Windows where feasible; `doctor`/`validate` are clean after apply.
     - Docs describe selection groups, re-run/reconfiguration behavior, limitations, and verification evidence; TASK evidence is recorded.
   - **Note:** Planned only; no code changes yet.
