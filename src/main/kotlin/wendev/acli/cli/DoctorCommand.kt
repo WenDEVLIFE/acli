@@ -53,16 +53,21 @@ class DoctorCommand(private val service: DoctorService) : CliktCommand(name = "d
             return
         }
 
-        echo("ACLI project diagnostics")
-        echo("Target: ${target.toAbsolutePath().normalize()}")
+        echo(TerminalUi.title("ACLI project diagnostics"))
+        echo(TerminalUi.keyValue("Target", target.toAbsolutePath().normalize().toString()))
+        echo(TerminalUi.rule())
         if (findings.isEmpty()) {
-            echo("No project diagnostics.")
+            echo(TerminalUi.success("No project diagnostics."))
             return
         }
         val errors = findings.count { it.severity == FindingSeverity.ERROR }
         val warnings = findings.count { it.severity == FindingSeverity.WARNING }
         val info = findings.count { it.severity == FindingSeverity.INFO }
-        echo("Findings (${findings.size}) — errors: $errors, warnings: $warnings, info: $info")
+        echo(
+            "${TerminalUi.label("Findings (${findings.size})")} — " +
+                "${TerminalUi.error("errors: $errors")}, ${TerminalUi.warning("warnings: $warnings")}, " +
+                TerminalUi.info("info: $info"),
+        )
         findings.forEach { finding -> renderFinding(finding) }
         if (errors > 0) {
             throw CliktError("Doctor found $errors blocking finding(s).", statusCode = 3)
@@ -70,14 +75,17 @@ class DoctorCommand(private val service: DoctorService) : CliktCommand(name = "d
     }
 
     private fun renderFinding(finding: ValidationFinding) {
-        echo("  [${finding.severity}] ${finding.ruleId}: ${finding.message}")
+        echo(
+            "  ${TerminalUi.badge(finding.severity)} ${TerminalUi.accent(finding.ruleId)}: " +
+                finding.message,
+        )
         val parts = listOfNotNull(
             finding.file?.let { "file=$it" },
             finding.value?.let { "value=$it" },
         )
         if (parts.isNotEmpty()) {
-            echo("    evidence: ${parts.joinToString("; ")}")
+            echo("    ${TerminalUi.label("evidence:")} ${parts.joinToString("; ")}")
         }
-        finding.remediation?.let { echo("    remediation: $it") }
+        finding.remediation?.let { echo("    ${TerminalUi.label("remediation:")} $it") }
     }
 }

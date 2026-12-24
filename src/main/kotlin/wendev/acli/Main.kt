@@ -12,6 +12,7 @@ import com.github.ajalt.clikt.core.terminal
 import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.clikt.parameters.options.versionOption
 import wendev.acli.cli.CreateCommand
+import wendev.acli.cli.TerminalUi
 import wendev.acli.cli.DepsCommand
 import wendev.acli.cli.DoctorCommand
 import wendev.acli.cli.GenerateCommand
@@ -81,10 +82,16 @@ class AcliCommand : CliktCommand(name = "acli") {
         if (currentContext.invokedSubcommand != null) {
             return
         }
-        terminal.println("ACLI — Android Project Engineering CLI")
-        terminal.println("Create. Configure. Engineer. Maintain.")
-        terminal.println()
-        terminal.println("No command selected. Run 'acli --help' to see available commands.")
+        terminal.println(
+            "${TerminalUi.brand("ACLI")} ${TerminalUi.muted("—")} " +
+                TerminalUi.title("Android Project Engineering CLI"),
+        )
+        terminal.println(TerminalUi.muted("Create. Configure. Engineer. Maintain."))
+        terminal.println(TerminalUi.rule())
+        terminal.println(
+            "${TerminalUi.warning("No command selected.")} Run '${TerminalUi.accent("acli --help")}' " +
+                "to see available commands.",
+        )
     }
 }
 

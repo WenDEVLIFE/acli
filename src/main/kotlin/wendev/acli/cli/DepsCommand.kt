@@ -77,40 +77,58 @@ class DepsCommand(
             return
         }
 
-        echo("ACLI dependency report")
-        echo("Target: ${target.toAbsolutePath().normalize()}")
+        echo(TerminalUi.title("ACLI dependency report"))
+        echo(TerminalUi.keyValue("Target", target.toAbsolutePath().normalize().toString()))
+        echo(TerminalUi.rule())
         renderCatalog(report.catalog)
+        echo()
         if (report.modules.isEmpty()) {
-            echo("Modules: none detected")
+            echo("${TerminalUi.label("Modules:")} ${TerminalUi.muted("none detected")}")
         } else {
-            echo("Modules (${report.modules.size}):")
+            echo(TerminalUi.section("Modules (${report.modules.size}):"))
             report.modules.forEach { module -> renderModule(module) }
         }
+        echo()
         renderFindings(report.findings)
     }
 
     private fun renderCatalog(catalog: DependencyCatalogReport) {
+        val presence = catalog.present.format { if (it) "present" else "not present" }
         echo(
-            "Version catalog: ${catalog.present.format { if (it) "present" else "not present" }}" +
-                " (libraries: ${catalog.libraries.size}, plugins: ${catalog.plugins.size})",
+            "${TerminalUi.label("Version catalog:")} ${TerminalUi.accent(presence)} " +
+                TerminalUi.muted("(libraries: ${catalog.libraries.size}, plugins: ${catalog.plugins.size})"),
         )
         if (catalog.versions.isNotEmpty()) {
-            echo("  versions:")
-            catalog.versions.toSortedMap().forEach { (key, value) -> echo("    $key = $value") }
+            echo(TerminalUi.section("  versions:"))
+            catalog.versions.toSortedMap().forEach { (key, value) ->
+                echo("    ${TerminalUi.accent(key)} = $value")
+            }
         }
         catalog.libraries.sortedBy { it.alias }.forEach { library ->
-            echo("  library ${library.alias}: ${library.module ?: "unknown module"}${library.version?.let { ":$it" }.orEmpty()}")
+            echo(
+                "  ${TerminalUi.muted("library")} ${TerminalUi.accent(library.alias)}: " +
+                    "${library.module ?: "unknown module"}${library.version?.let { ":$it" }.orEmpty()}",
+            )
         }
         catalog.plugins.sortedBy { it.alias }.forEach { plugin ->
-            echo("  plugin ${plugin.alias}: ${plugin.id ?: "unknown id"}${plugin.version?.let { ":$it" }.orEmpty()}")
+            echo(
+                "  ${TerminalUi.muted("plugin")} ${TerminalUi.accent(plugin.alias)}: " +
+                    "${plugin.id ?: "unknown id"}${plugin.version?.let { ":$it" }.orEmpty()}",
+            )
         }
     }
 
     private fun renderModule(module: ModuleDependencyReport) {
         val directorySuffix = if (module.directory.isNotEmpty() && module.directory != ".") " [${module.directory}]" else ""
-        echo("  ${module.moduleName}$directorySuffix")
-        echo("    Build script: ${module.buildScript.format()}")
-        echo("    Dependencies: ${if (module.dependencies.isEmpty()) "none detected" else module.dependencies.size.toString()}")
+        echo("  ${TerminalUi.title(module.moduleName)}${TerminalUi.muted(directorySuffix)}")
+        echo(TerminalUi.keyValue("Build script", module.buildScript.format(), indent = "    "))
+        echo(
+            TerminalUi.keyValue(
+                "Dependencies",
+                if (module.dependencies.isEmpty()) "none detected" else module.dependencies.size.toString(),
+                indent = "    ",
+            ),
+        )
         module.dependencies.forEach { dependency -> renderDependency(dependency) }
     }
 
@@ -121,25 +139,31 @@ class DepsCommand(
         } else {
             " [declared as ${dependency.declaration}]"
         }
-        echo("      ${dependency.configuration}: ${dependency.coordinate.format()}$declarationNote")
+        echo(
+            "      ${TerminalUi.accent(dependency.configuration)}: " +
+                "${dependency.coordinate.format()}$declarationNote",
+        )
     }
 
     private fun renderFindings(findings: List<ValidationFinding>) {
         if (findings.isEmpty()) {
-            echo("Dependency findings: none")
+            echo(TerminalUi.success("Dependency findings: none"))
             return
         }
-        echo("Findings (${findings.size}):")
+        echo(TerminalUi.section("Findings (${findings.size}):"))
         findings.forEach { finding ->
-            echo("  [${finding.severity}] ${finding.ruleId}: ${finding.message}")
+            echo(
+                "  ${TerminalUi.badge(finding.severity)} ${TerminalUi.accent(finding.ruleId)}: " +
+                    finding.message,
+            )
             val parts = listOfNotNull(
                 finding.file?.let { "file=$it" },
                 finding.value?.let { "value=$it" },
             )
             if (parts.isNotEmpty()) {
-                echo("    evidence: ${parts.joinToString("; ")}")
+                echo("    ${TerminalUi.label("evidence:")} ${parts.joinToString("; ")}")
             }
-            finding.remediation?.let { echo("    remediation: $it") }
+            finding.remediation?.let { echo("    ${TerminalUi.label("remediation:")} $it") }
         }
     }
 

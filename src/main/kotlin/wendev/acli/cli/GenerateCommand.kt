@@ -108,26 +108,21 @@ private fun CliktCommand.reportGenerateResult(result: GenerateResult, json: Bool
         return
     }
     if (result.dryRun) {
-        echo("Dry run: ${result.plan.changes.size} planned change(s):")
+        echo("${TerminalUi.warning("Dry run:")} ${result.plan.changes.size} planned change(s):")
     } else if (result.rolledBack) {
-        echo("Rolled back ${result.plan.changes.size} change(s) after failed validation:")
+        echo("${TerminalUi.error("Rolled back")} ${result.plan.changes.size} change(s) after failed validation:")
     } else {
-        echo("Applied ${result.plan.changes.size} change(s):")
+        echo("${TerminalUi.success("Applied")} ${result.plan.changes.size} change(s):")
     }
     result.plan.preview().forEach { line -> echo("  $line") }
 
     val validation = result.buildValidation ?: return
-    val statusLabel = when (validation.status) {
-        BuildValidationStatus.PASSED -> "PASSED"
-        BuildValidationStatus.FAILED -> "FAILED"
-        BuildValidationStatus.NOT_RUN -> "NOT RUN"
-    }
-    echo("Build validation: $statusLabel")
+    echo("${TerminalUi.label("Build validation:")} ${TerminalUi.status(validation.status)}")
     if (validation.command.isNotEmpty()) {
-        echo("  Command: ${validation.command.joinToString(" ")}")
+        echo("  ${TerminalUi.label("Command:")} ${validation.command.joinToString(" ")}")
     }
-    validation.exitCode?.let { echo("  Exit code: $it") }
-    validation.reason?.let { echo("  Reason: $it") }
+    validation.exitCode?.let { echo("  ${TerminalUi.label("Exit code:")} $it") }
+    validation.reason?.let { echo("  ${TerminalUi.label("Reason:")} $it") }
     if (validation.status == BuildValidationStatus.FAILED) {
         throw CliktError("Build validation failed for generated feature.", statusCode = 1)
     }

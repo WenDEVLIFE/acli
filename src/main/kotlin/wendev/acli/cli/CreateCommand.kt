@@ -79,27 +79,28 @@ class CreateCommand(private val service: CreateProjectService) : CliktCommand(na
                 ).render(),
             )
         } else {
+            echo(TerminalUi.title("ACLI project creation"))
+            echo(TerminalUi.rule())
             if (result.dryRun) {
-                echo("Dry run: ${result.files.size} file(s) would be created in ${result.targetDirectory}")
+                echo(
+                    "${TerminalUi.warning("Dry run:")} ${result.files.size} file(s) would be created in " +
+                        result.targetDirectory,
+                )
             } else {
-                echo("Created project in ${result.targetDirectory}")
-                echo("Files (${result.files.size}):")
+                echo("${TerminalUi.success("Created project in")} ${result.targetDirectory}")
+                echo(TerminalUi.section("Files (${result.files.size}):"))
             }
-            result.files.forEach { path -> echo("  $path") }
+            result.files.forEach { path -> echo("  ${TerminalUi.accent(path)}") }
 
             val validation = result.buildValidation
             if (validation != null) {
-                val statusLabel = when (validation.status) {
-                    BuildValidationStatus.PASSED -> "PASSED"
-                    BuildValidationStatus.FAILED -> "FAILED"
-                    BuildValidationStatus.NOT_RUN -> "NOT RUN"
-                }
-                echo("Build validation: $statusLabel")
+                echo()
+                echo("${TerminalUi.label("Build validation:")} ${TerminalUi.status(validation.status)}")
                 if (validation.command.isNotEmpty()) {
-                    echo("  Command: ${validation.command.joinToString(" ")}")
+                    echo("  ${TerminalUi.label("Command:")} ${validation.command.joinToString(" ")}")
                 }
-                validation.exitCode?.let { echo("  Exit code: $it") }
-                validation.reason?.let { echo("  Reason: $it") }
+                validation.exitCode?.let { echo("  ${TerminalUi.label("Exit code:")} $it") }
+                validation.reason?.let { echo("  ${TerminalUi.label("Reason:")} $it") }
             }
         }
         if (result.buildValidation?.status == BuildValidationStatus.FAILED) {

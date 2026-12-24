@@ -42,29 +42,24 @@ abstract class DependencyEditCommand(
             echo(AutomationJson.dependencyEditResultJson(automationCommand, result).render())
         } else {
             if (result.dryRun) {
-                echo("Dry run: ${result.plan.edits.size} planned change(s):")
+                echo("${TerminalUi.warning("Dry run:")} ${result.plan.edits.size} planned change(s):")
                 result.plan.summary().forEach { echo("  $it") }
             } else if (result.rolledBack) {
-                echo("Rolled back ${result.plan.edits.size} change(s) after failed validation:")
+                echo("${TerminalUi.error("Rolled back")} ${result.plan.edits.size} change(s) after failed validation:")
                 result.plan.summary().forEach { echo("  $it") }
             } else {
-                echo("Applied ${result.plan.edits.size} change(s):")
+                echo("${TerminalUi.success("Applied")} ${result.plan.edits.size} change(s):")
                 result.plan.summary().forEach { echo("  $it") }
             }
 
             val validation = result.buildValidation
             if (validation != null) {
-                val statusLabel = when (validation.status) {
-                    BuildValidationStatus.PASSED -> "PASSED"
-                    BuildValidationStatus.FAILED -> "FAILED"
-                    BuildValidationStatus.NOT_RUN -> "NOT RUN"
-                }
-                echo("Build validation: $statusLabel")
+                echo("${TerminalUi.label("Build validation:")} ${TerminalUi.status(validation.status)}")
                 if (validation.command.isNotEmpty()) {
-                    echo("  Command: ${validation.command.joinToString(" ")}")
+                    echo("  ${TerminalUi.label("Command:")} ${validation.command.joinToString(" ")}")
                 }
-                validation.exitCode?.let { echo("  Exit code: $it") }
-                validation.reason?.let { echo("  Reason: $it") }
+                validation.exitCode?.let { echo("  ${TerminalUi.label("Exit code:")} $it") }
+                validation.reason?.let { echo("  ${TerminalUi.label("Reason:")} $it") }
             }
         }
         if (result.buildValidation?.status == BuildValidationStatus.FAILED) {

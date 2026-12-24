@@ -69,66 +69,94 @@ class InspectCommand(private val service: InspectProjectService) : CliktCommand(
     }
 
     private fun render(target: Path, snapshot: ProjectSnapshot) {
-        echo("ACLI project inspection")
-        echo("Target: ${target.toAbsolutePath().normalize()}")
-        echo("Project name: ${snapshot.projectName.format()}")
-        echo("Android project: ${snapshot.androidProject.format { if (it) "detected" else "not detected" }}")
-        echo("Gradle wrapper: ${snapshot.gradleWrapperVersion.format()}")
-        echo("Android Gradle Plugin: ${snapshot.agpVersion.format()}")
-        echo("Kotlin plugin: ${snapshot.kotlinPluginVersion.format()}")
+        echo(TerminalUi.title("ACLI project inspection"))
+        echo(TerminalUi.keyValue("Target", target.toAbsolutePath().normalize().toString()))
+        echo(TerminalUi.rule())
+        echo(TerminalUi.keyValue("Project name", snapshot.projectName.format()))
+        echo(
+            TerminalUi.keyValue(
+                "Android project",
+                snapshot.androidProject.format { if (it) "detected" else "not detected" },
+            ),
+        )
+        echo(TerminalUi.keyValue("Gradle wrapper", snapshot.gradleWrapperVersion.format()))
+        echo(TerminalUi.keyValue("Android Gradle Plugin", snapshot.agpVersion.format()))
+        echo(TerminalUi.keyValue("Kotlin plugin", snapshot.kotlinPluginVersion.format()))
+        echo()
         renderCatalog(snapshot.versionCatalog)
+        echo()
         if (snapshot.modules.isEmpty()) {
-            echo("Modules: none detected")
+            echo("${TerminalUi.label("Modules:")} ${TerminalUi.muted("none detected")}")
         } else {
-            echo("Modules (${snapshot.modules.size}):")
+            echo(TerminalUi.section("Modules (${snapshot.modules.size}):"))
             snapshot.modules.forEach { module ->
                 renderModule(module)
             }
         }
+        echo()
         renderDiagnostics(snapshot)
     }
 
     private fun renderDiagnostics(snapshot: ProjectSnapshot) {
         if (snapshot.diagnostics.isEmpty()) {
-            echo("Diagnostics: none")
+            echo(TerminalUi.success("Diagnostics: none"))
             return
         }
-        echo("Diagnostics (${snapshot.diagnostics.size}):")
+        echo(TerminalUi.section("Diagnostics (${snapshot.diagnostics.size}):"))
         snapshot.diagnostics.forEach { diagnostic ->
             val detailSuffix = diagnostic.source.detail?.let { "; $it" }.orEmpty()
             echo(
-                "  [${diagnostic.severity}] ${diagnostic.code}: ${diagnostic.message}" +
-                    " (source: ${diagnostic.source.path}$detailSuffix)",
+                "  ${TerminalUi.badge(diagnostic.severity)} ${TerminalUi.accent(diagnostic.code)}: " +
+                    "${diagnostic.message} (source: ${diagnostic.source.path}$detailSuffix)",
             )
-            diagnostic.remediation?.let { echo("    remediation: $it") }
+            diagnostic.remediation?.let { echo("    ${TerminalUi.label("remediation:")} $it") }
         }
     }
 
     private fun renderCatalog(catalog: CatalogSnapshot) {
+        val presence = catalog.present.format { if (it) "present" else "not present" }
         echo(
-            "Version catalog: ${catalog.present.format { if (it) "present" else "not present" }}" +
-                " (libraries: ${catalog.libraries.size}, plugins: ${catalog.plugins.size})",
+            "${TerminalUi.label("Version catalog:")} ${TerminalUi.accent(presence)} " +
+                TerminalUi.muted("(libraries: ${catalog.libraries.size}, plugins: ${catalog.plugins.size})"),
         )
         catalog.libraries.sortedBy { it.alias }.forEach { library ->
-            echo("  library ${library.alias}: ${library.module ?: "unknown module"}${library.version?.let { ":$it" }.orEmpty()}")
+            echo(
+                "  ${TerminalUi.muted("library")} ${TerminalUi.accent(library.alias)}: " +
+                    "${library.module ?: "unknown module"}${library.version?.let { ":$it" }.orEmpty()}",
+            )
         }
         catalog.plugins.sortedBy { it.alias }.forEach { plugin ->
-            echo("  plugin ${plugin.alias}: ${plugin.id ?: "unknown id"}${plugin.version?.let { ":$it" }.orEmpty()}")
+            echo(
+                "  ${TerminalUi.muted("plugin")} ${TerminalUi.accent(plugin.alias)}: " +
+                    "${plugin.id ?: "unknown id"}${plugin.version?.let { ":$it" }.orEmpty()}",
+            )
         }
     }
 
     private fun renderModule(module: ModuleSnapshot) {
         val directorySuffix = if (module.directory.isNotEmpty() && module.directory != ".") " [${module.directory}]" else ""
-        echo("  ${module.name}$directorySuffix")
-        echo("    Build script: ${module.buildScript.format()}")
-        echo("    Plugins: ${if (module.pluginIds.isEmpty()) "none detected" else module.pluginIds.joinToString()}")
-        echo("    Application ID: ${module.applicationId.format()}")
-        echo("    Namespace: ${module.namespace.format()}")
-        echo("    Source languages: ${renderLanguages(module.languages)}")
-        echo("    UI: ${renderUi(module.ui)}")
-        echo("    Android SDK: ${renderAndroidSdk(module.androidSdk)}")
-        echo("    Manifest: ${module.manifest.format()}")
-        echo("    Dependencies: ${if (module.dependencies.isEmpty()) "none detected" else module.dependencies.size.toString()}")
+        echo("  ${TerminalUi.title(module.name)}${TerminalUi.muted(directorySuffix)}")
+        echo(TerminalUi.keyValue("Build script", module.buildScript.format(), indent = "    "))
+        echo(
+            TerminalUi.keyValue(
+                "Plugins",
+                if (module.pluginIds.isEmpty()) "none detected" else module.pluginIds.joinToString(),
+                indent = "    ",
+            ),
+        )
+        echo(TerminalUi.keyValue("Application ID", module.applicationId.format(), indent = "    "))
+        echo(TerminalUi.keyValue("Namespace", module.namespace.format(), indent = "    "))
+        echo(TerminalUi.keyValue("Source languages", renderLanguages(module.languages), indent = "    "))
+        echo(TerminalUi.keyValue("UI", renderUi(module.ui), indent = "    "))
+        echo(TerminalUi.keyValue("Android SDK", renderAndroidSdk(module.androidSdk), indent = "    "))
+        echo(TerminalUi.keyValue("Manifest", module.manifest.format(), indent = "    "))
+        echo(
+            TerminalUi.keyValue(
+                "Dependencies",
+                if (module.dependencies.isEmpty()) "none detected" else module.dependencies.size.toString(),
+                indent = "    ",
+            ),
+        )
         module.dependencies.forEach { dependency ->
             val detectedValue = (dependency.coordinate as? Fact.Detected)?.value
             val declarationNote = if (detectedValue == dependency.declaration.trim('"', '\'')) {
@@ -136,7 +164,10 @@ class InspectCommand(private val service: InspectProjectService) : CliktCommand(
             } else {
                 " [declared as ${dependency.declaration}]"
             }
-            echo("      ${dependency.configuration}: ${dependency.coordinate.format()}$declarationNote")
+            echo(
+                "      ${TerminalUi.accent(dependency.configuration)}: " +
+                    "${dependency.coordinate.format()}$declarationNote",
+            )
         }
     }
 

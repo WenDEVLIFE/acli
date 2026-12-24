@@ -11,7 +11,7 @@
 | Linters / formatters | None configured | Not planned in the current baseline; add only through an approved task |
 | Error handling | Structured errors mapped at the CLI boundary (validation/doctor findings, conflict exceptions, Clikt errors with documented exit codes) | Continue mapping expected failures to concise messages and documented exit codes (`ACLI-012`) |
 | Dependency injection | None used | Constructor injection; composition root at CLI entry |
-| Logging / terminal output | Root command prints via a Mordant `Terminal`; `DoctorCommand` uses Clikt `echo` | Mordant-based terminal output (implemented, ADR-001); conventions below (`ACLI-009`) |
+| Logging / terminal output | Shared Mordant-based `TerminalUi` theme (colors, bold labels, severity/status badges, section rules); commands print through Clikt `echo` | Mordant-based terminal output (implemented, ADR-001); conventions below (`ACLI-009`) |
 | Code organization | Single root module, `src/main/kotlin/wendev/acli/` (`Main.kt`, `AcliVersion.kt`, subpackages) | Boundaries from [architecture.md](../architecture.md) (proposed) |
 | Documentation | README/docs baseline | KDoc for public API; ADRs and specs updated with changes |
 
@@ -77,10 +77,10 @@ ACLI itself is Kotlin. Java conventions apply to Java source code **generated fo
 
 ## Logging and terminal output
 
-These conventions are **agreed** (`ACLI-009`). The CLI runtime exists (`AcliCommand` with a Mordant `Terminal`), but the conventions are not yet enforced by a shared logging/output layer; apply them in all new commands.
+These conventions are **agreed** (`ACLI-009`). The CLI runtime uses a shared Mordant-based `TerminalUi` theme (colors, bold labels, severity/status badges, section rules) through Clikt's `echo`; apply the same helpers in all new commands and keep the plain fallback intact.
 
 - **Separate primary output from diagnostics.** Command results go to **stdout**; errors, warnings, and progress/diagnostic messages go to **stderr** so scripts can consume stdout reliably. Help and version output may use stdout, as Clikt does.
-- **Human output uses Mordant.** Styling (color, emphasis) is applied where supported, and degrades cleanly when output is not an interactive terminal or when a plain/no-color mode is requested.
+- **Human output uses Mordant.** Styling (color, emphasis, badges, section rules) is applied through the shared `TerminalUi` theme where supported, and degrades cleanly when output is not an interactive terminal or when a plain/no-color mode is requested.
 - **Plain and non-interactive output.** When stdout/stderr is not an interactive terminal (piped, captured, or running in CI) or when a plain mode is requested, output must contain no ANSI escape sequences or decorative styling. Do not emit interactive prompts or progress animations in non-interactive environments; use stable line-oriented text instead.
 - **Machine-readable output is explicit.** If structured output (for example JSON) is added, it must not be mixed with human banners or styling; keep it opt-in per command.
 - **Verbosity is controlled.** Default output is concise. `--verbose` adds diagnostic detail on stderr; `--quiet` suppresses non-essential output while keeping errors on stderr. Verbosity must be an explicit option, not an environment-dependent surprise. (The flags are the convention for future commands; no command parses them yet.)

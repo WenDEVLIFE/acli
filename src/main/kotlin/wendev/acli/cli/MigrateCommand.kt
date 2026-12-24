@@ -34,10 +34,10 @@ class MigrateCommand(private val service: MigrateProjectService) : CliktCommand(
                 echo(AutomationJson.migrateListJson(service.latestVersion, service.steps).render())
                 return
             }
-            echo("Available acli.yaml migrations (latest schema version: ${service.latestVersion}):")
+            echo(TerminalUi.title("Available acli.yaml migrations (latest schema version: ${service.latestVersion}):"))
             service.steps.forEach { step ->
-                echo("  ${step.id}: v${step.fromVersion} -> v${step.toVersion} - ${step.title}")
-                echo("    ${step.description}")
+                echo("  ${TerminalUi.accent(step.id)}: v${step.fromVersion} -> v${step.toVersion} - ${step.title}")
+                echo("    ${TerminalUi.muted(step.description)}")
             }
             return
         }
@@ -64,32 +64,32 @@ class MigrateCommand(private val service: MigrateProjectService) : CliktCommand(
 
         val plan = result.plan
         if (result.alreadyCurrent) {
-            echo("acli.yaml is already at schema version ${plan.currentVersion}; no migration needed.")
+            echo(TerminalUi.success("acli.yaml is already at schema version ${plan.currentVersion}; no migration needed."))
             return
         }
         if (result.dryRun) {
             echo(
-                "Dry run: ${result.changePlan.changes.size} change(s) planned " +
+                "${TerminalUi.warning("Dry run:")} ${result.changePlan.changes.size} change(s) planned " +
                     "(schema v${plan.currentVersion} -> v${plan.targetVersion}):",
             )
         } else if (result.rolledBack) {
-            echo("Rolled back migration after failed validation:")
+            echo("${TerminalUi.error("Rolled back")} migration after failed validation:")
         } else {
             echo(
-                "Applied ${result.changePlan.changes.size} change(s) " +
+                "${TerminalUi.success("Applied")} ${result.changePlan.changes.size} change(s) " +
                     "(schema v${plan.currentVersion} -> v${plan.targetVersion}):",
             )
         }
         result.changePlan.preview().forEach { line -> echo("  $line") }
 
         if (result.rolledBack) {
-            echo("Validation: FAILED")
-            result.validationErrors.forEach { error -> echo("  $error") }
+            echo("${TerminalUi.label("Validation:")} ${TerminalUi.error("FAILED")}")
+            result.validationErrors.forEach { error -> echo("  ${TerminalUi.error(error)}") }
             throw CliktError("Migration validation failed; acli.yaml was restored.", statusCode = 1)
         }
         if (result.applied) {
-            echo("Validation: PASSED")
-            result.backupRelativePath?.let { backup -> echo("Backup: $backup") }
+            echo("${TerminalUi.label("Validation:")} ${TerminalUi.success("PASSED")}")
+            result.backupRelativePath?.let { backup -> echo("${TerminalUi.label("Backup:")} $backup") }
         }
     }
 }

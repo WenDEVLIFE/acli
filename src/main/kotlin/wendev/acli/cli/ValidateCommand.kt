@@ -51,17 +51,21 @@ class ValidateCommand(private val service: ValidateProjectService) : CliktComman
             return
         }
 
-        echo("ACLI validation")
-        echo("Target: ${target.toAbsolutePath().normalize()}")
+        echo(TerminalUi.title("ACLI validation"))
+        echo(TerminalUi.keyValue("Target", target.toAbsolutePath().normalize().toString()))
+        echo(TerminalUi.rule())
         if (findings.isEmpty()) {
-            echo("No compatibility findings.")
+            echo(TerminalUi.success("No compatibility findings."))
             return
         }
-        echo("Findings (${findings.size}):")
+        echo(TerminalUi.section("Findings (${findings.size}):"))
         findings.forEach { finding ->
-            echo("  [${finding.severity}] ${finding.ruleId}: ${finding.message}")
+            echo(
+                "  ${TerminalUi.badge(finding.severity)} ${TerminalUi.accent(finding.ruleId)}: " +
+                    finding.message,
+            )
             renderEvidence(finding)
-            finding.remediation?.let { echo("    remediation: $it") }
+            finding.remediation?.let { echo("    ${TerminalUi.label("remediation:")} $it") }
         }
         val blocking = findings.count { it.severity == FindingSeverity.ERROR }
         if (blocking > 0) {
@@ -75,7 +79,7 @@ class ValidateCommand(private val service: ValidateProjectService) : CliktComman
             finding.value?.let { "value=$it" },
         )
         if (parts.isNotEmpty()) {
-            echo("    evidence: ${parts.joinToString("; ")}")
+            echo("    ${TerminalUi.label("evidence:")} ${parts.joinToString("; ")}")
         }
     }
 }

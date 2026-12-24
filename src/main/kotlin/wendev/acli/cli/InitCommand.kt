@@ -73,10 +73,12 @@ class InitCommand(private val service: InitProjectService) : CliktCommand(name =
             )
             return
         }
+        echo(TerminalUi.title("ACLI project configuration"))
+        echo(TerminalUi.rule())
         if (result.overwritten) {
-            echo("Overwrote ACLI project configuration: ${result.configFile}")
+            echo("${TerminalUi.success("Overwrote ACLI project configuration:")} ${result.configFile}")
         } else {
-            echo("Created ACLI project configuration: ${result.configFile}")
+            echo("${TerminalUi.success("Created ACLI project configuration:")} ${result.configFile}")
         }
         echo(result.content.trimEnd())
     }
