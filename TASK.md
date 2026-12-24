@@ -279,7 +279,7 @@ Planned, **not started** (macOS validation completed 2026-12-24; Phase 7 tasks a
   - **Acceptance criteria:**
     - Automated tests cover each catalogue rule's happy path, unsupported/no-op cases, conflicts, validation failure rollback, and rerun idempotence.
     - `doctor`/`validate` after a successful fix report the remediated finding gone; original files are restored byte-for-byte on failure.
-    - Full suite passes through the Gradle Wrapper; macOS/Linux behavior is verified where feasible (user plans macOS validation before Phase 7 starts).
+    - Full suite passes through the Gradle Wrapper; macOS/Linux behavior is verified where feasible (macOS validation completed 2026-12-24).
   - **Note:** Planned only; no code changes yet.
 
 - [ ] **ACLI-041 — Document Phase 7 remediation behavior, limitations, and verification matrix**

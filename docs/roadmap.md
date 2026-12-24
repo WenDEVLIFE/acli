@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). **v1.0.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0. Phase 7 (Safe Remediation) is planned and not started (`ACLI-038`–`ACLI-041` in [TASK.md](../TASK.md)).
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). **v1.0.1** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (first release v1.0.0, 2026-12-23 UTC). Phase 7 (Safe Remediation and Guided Selection) is planned and not started (`ACLI-038`–`ACLI-044` in [TASK.md](../TASK.md)).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
