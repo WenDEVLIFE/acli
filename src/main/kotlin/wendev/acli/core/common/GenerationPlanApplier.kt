@@ -66,10 +66,8 @@ class GenerationPlanApplier(
             if (relative.isAbsolute || relative.any { it.toString() == ".." }) {
                 throw GenerationConflictException("Planned path escapes the project root: ${change.relativePath}")
             }
-            val path = root.resolve(relative).normalize()
-            if (!path.startsWith(root) || path == root) {
-                throw GenerationConflictException("Planned path escapes the project root: ${change.relativePath}")
-            }
+            val path = ProjectPaths.resolveInside(root, relative)
+                ?: throw GenerationConflictException("Planned path escapes the project root: ${change.relativePath}")
             change to path
         }
 

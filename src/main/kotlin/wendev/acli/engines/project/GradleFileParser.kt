@@ -240,7 +240,22 @@ internal object GradleFileParser {
                 val version = fields["version"] ?: fields["version.ref"]?.let { versions[it] }
                 return ParsedCatalogEntry(alias, coordinate, version)
             }
-            return ParsedCatalogEntry(alias, if (isPlugin) unquote(rawValue) else unquote(rawValue), null)
+            return when {
+                isPlugin -> ParsedCatalogEntry(alias, unquote(rawValue), null)
+                else -> {
+                    val literal = unquote(rawValue)
+                    if (literal == null) {
+                        ParsedCatalogEntry(alias, null, null)
+                    } else {
+                        val parts = literal.split(':')
+                        if (parts.size >= 3) {
+                            ParsedCatalogEntry(alias, "${parts[0]}:${parts[1]}", parts[2])
+                        } else {
+                            ParsedCatalogEntry(alias, literal, null)
+                        }
+                    }
+                }
+            }
         }
 
         return ParsedCatalog(

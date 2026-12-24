@@ -128,9 +128,76 @@ class GenerationPlanBuilderTest {
         }
     }
 
+    @Test
+    fun `matches inserted line endings to the target file`() = withTempDir { root ->
+        write(root, "crlf.xml", "manifest\r\n</application>\r\n")
+        write(root, "lf.xml", "manifest\n</application>\n")
+
+        val crlfPlan = builder.build(
+            root,
+            listOf(
+                GenerationOperation.InsertBefore(
+                    "crlf.xml",
+                    "</application>",
+                    "    <activity\n            android:name=\"Demo\" />\n",
+                    "insert activity",
+                ),
+            ),
+        )
+        val lfPlan = builder.build(
+            root,
+            listOf(
+                GenerationOperation.InsertBefore(
+                    "lf.xml",
+                    "</application>",
+                    "    <activity\r\n            android:name=\"Demo\" />\r\n",
+                    "insert activity",
+                ),
+            ),
+        )
+
+        val crlfContent = assertIs<GenerationUpdate>(crlfPlan.changes.single()).newContent
+        assertTrue(!crlfContent.replace("\r\n", "").contains('\n'), "Expected only CRLF: $crlfContent")
+        assertEquals(
+            "manifest\r\n    <activity\r\n            android:name=\"Demo\" />\r\n</application>\r\n",
+            crlfContent,
+        )
+        val lfContent = assertIs<GenerationUpdate>(lfPlan.changes.single()).newContent
+        assertTrue(!lfContent.contains('\r'), "Expected only LF: $lfContent")
+        assertEquals(
+            "manifest\n    <activity\n            android:name=\"Demo\" />\n</application>\n",
+            lfContent,
+        )
+    }
+
+    @Test
+    fun `rejects symlink escapes out of the project root`() = withTempDir { root ->
+        if (isWindows()) return@withTempDir
+        val outside = Files.createTempDirectory("acli-generation-outside-")
+        try {
+            Files.createSymbolicLink(root.resolve("linked"), outside)
+
+            assertConflict("escapes the project root") {
+                builder.build(root, listOf(GenerationOperation.CreateFile("linked/Escape.kt", "x", "symlink escape")))
+            }
+        } finally {
+            deleteRecursively(outside)
+        }
+    }
+
     private fun assertConflict(expectedMessagePart: String, block: () -> Unit) {
         val error = assertFailsWith<GenerationConflictException> { block() }
         assertContains(error.message.orEmpty(), expectedMessagePart)
+    }
+
+    private fun isWindows(): Boolean = System.getProperty("os.name", "").lowercase().contains("win")
+
+    private fun deleteRecursively(path: Path) {
+        if (Files.exists(path)) {
+            Files.walk(path).use { stream ->
+                stream.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+        }
     }
 
     private fun write(root: Path, relative: String, content: String) {

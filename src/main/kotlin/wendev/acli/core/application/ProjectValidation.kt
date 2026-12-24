@@ -32,6 +32,12 @@ internal object ProjectValidation {
                 "Package name must be a dotted Java-style identifier (for example com.example.app): $value",
             )
         }
+        val reserved = value.split('.').firstOrNull { it in RESERVED_KEYWORDS }
+        if (reserved != null) {
+            throw InvalidProjectRequestException(
+                "Package name must not use reserved keyword '$reserved': $value",
+            )
+        }
         return value
     }
 
@@ -52,4 +58,15 @@ internal object ProjectValidation {
             )
         }
     }
+
+    /** Java keywords and Kotlin hard keywords, none of which may be used as a package segment. */
+    private val RESERVED_KEYWORDS = setOf(
+        "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const",
+        "continue", "default", "do", "double", "else", "enum", "extends", "final", "finally", "float",
+        "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long", "native",
+        "new", "package", "private", "protected", "public", "return", "short", "static", "strictfp",
+        "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try", "void",
+        "volatile", "while", "true", "false", "null",
+        "as", "fun", "in", "is", "object", "typealias", "typeof", "val", "var", "when",
+    )
 }

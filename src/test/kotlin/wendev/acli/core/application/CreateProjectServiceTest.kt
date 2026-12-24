@@ -109,6 +109,8 @@ class CreateProjectServiceTest {
             kotlinComposeSpec.copy(projectName = "bad/name"),
             kotlinComposeSpec.copy(packageName = "nopackage"),
             kotlinComposeSpec.copy(packageName = "com.1example.app"),
+            kotlinComposeSpec.copy(packageName = "com.example.class"),
+            kotlinComposeSpec.copy(packageName = "com.example.when"),
             kotlinComposeSpec.copy(applicationId = "1com.example.app"),
             kotlinComposeSpec.copy(language = ProjectLanguage.JAVA, ui = UiToolkit.COMPOSE),
         )

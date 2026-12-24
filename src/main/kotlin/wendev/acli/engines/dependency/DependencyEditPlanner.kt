@@ -1,5 +1,6 @@
 package wendev.acli.engines.dependency
 
+import wendev.acli.core.common.ProjectPaths
 import wendev.acli.core.domain.DependencyChangePlan
 import wendev.acli.core.domain.DependencyEditConflictException
 import wendev.acli.core.domain.Fact
@@ -11,6 +12,7 @@ import wendev.acli.engines.project.GradleFileParser
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.Paths
 
 /** Computes deterministic, conflict-checked text edits for dependency and Version Catalog changes. */
 class DependencyEditPlanner {
@@ -125,8 +127,8 @@ class DependencyEditPlanner {
         val (group, artifact, version) = parseLiteralCoordinate(coordinate)
         val root = projectRoot.toAbsolutePath().normalize()
         val relative = CATALOG_RELATIVE_PATH
-        val path = root.resolve(relative)
-        if (!Files.isRegularFile(path)) {
+        val path = ProjectPaths.resolveInside(root, Paths.get(relative))
+        if (path == null || !Files.isRegularFile(path)) {
             throw DependencyEditConflictException("Version Catalog file not found: $relative.")
         }
         val content = readText(path, relative)
@@ -155,8 +157,8 @@ class DependencyEditPlanner {
         requireVersion(newVersion)
         val root = projectRoot.toAbsolutePath().normalize()
         val relative = CATALOG_RELATIVE_PATH
-        val path = root.resolve(relative)
-        if (!Files.isRegularFile(path)) {
+        val path = ProjectPaths.resolveInside(root, Paths.get(relative))
+        if (path == null || !Files.isRegularFile(path)) {
             throw DependencyEditConflictException("Version Catalog file not found: $relative.")
         }
         val content = readText(path, relative)
@@ -221,8 +223,8 @@ class DependencyEditPlanner {
         validateAlias(alias)
         val root = projectRoot.toAbsolutePath().normalize()
         val relative = CATALOG_RELATIVE_PATH
-        val path = root.resolve(relative)
-        if (!Files.isRegularFile(path)) {
+        val path = ProjectPaths.resolveInside(root, Paths.get(relative))
+        if (path == null || !Files.isRegularFile(path)) {
             throw DependencyEditConflictException("Version Catalog file not found: $relative.")
         }
         val content = readText(path, relative)
@@ -288,8 +290,8 @@ class DependencyEditPlanner {
         val buildFact = module.buildScript as? Fact.Detected
             ?: throw DependencyEditConflictException("Module ${module.name} has no readable build script.")
         val relative = buildFact.value
-        val path = root.resolve(relative).normalize()
-        if (!path.startsWith(root) || !Files.isRegularFile(path)) {
+        val path = ProjectPaths.resolveInside(root, Paths.get(relative))
+        if (path == null || !Files.isRegularFile(path)) {
             throw DependencyEditConflictException("Build script not found for module ${module.name}: $relative.")
         }
         return relative to readText(path, relative)

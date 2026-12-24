@@ -117,6 +117,47 @@ class CompatibilityValidatorTest {
     }
 
     @Test
+    fun `reports minSdk greater than compileSdk when targetSdk is absent`() = withTempDir { temp ->
+        val target = temp.resolve("sdk-order")
+        write(target, "settings.gradle.kts", "rootProject.name = \"sdk-order\"\n")
+        write(
+            target,
+            "build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "9.5.3"
+                id("org.jetbrains.kotlin.android") version "2.4.10"
+            }
+
+            android {
+                namespace = "com.example.sdkorder"
+                compileSdk = 34
+                defaultConfig {
+                    applicationId = "com.example.sdkorder"
+                    minSdk = 36
+                }
+                compileOptions {
+                    sourceCompatibility = JavaVersion.VERSION_17
+                    targetCompatibility = JavaVersion.VERSION_17
+                }
+            }
+            """.trimIndent(),
+        )
+        write(
+            target,
+            "gradle/wrapper/gradle-wrapper.properties",
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.6.0-bin.zip\n",
+        )
+
+        val findings = validator.validate(inspector.inspect(target))
+        val sdkFinding = findings.single { it.ruleId == "sdk-level-order" }
+
+        assertEquals(FindingSeverity.ERROR, sdkFinding.severity)
+        assertContains(sdkFinding.message, "Module : declares minSdk 36 greater than compileSdk 34")
+        assertEquals("build.gradle.kts", sdkFinding.file)
+    }
+
+    @Test
     fun `reports informational findings for unknown Gradle and JDK versions`() = withTempDir { temp ->
         val target = temp.resolve("partial")
         write(target, "settings.gradle.kts", "rootProject.name = \"partial\"\n")

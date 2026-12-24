@@ -24,6 +24,7 @@
 Every command/subcommand supports an explicit `--json` flag (documented in `--help`). When enabled:
 
 - stdout contains **exactly one compact JSON object** followed by a newline: UTF-8, no ANSI escapes, no headers, no decorative styling, no pretty-printing.
+- Build validation output from `--validate` (Gradle) is streamed to stderr, so stdout still contains only the JSON object.
 - Output is deterministic for identical inputs: stable key order, catalog entries and versions sorted by alias/key, diagnostics/findings in their deterministic severity/code/path/message order, modules in declaration order.
 - `target` fields are absolute normalized paths using `/` separators.
 - On a command outcome (including rollback/validation failure that still produces a result object), the JSON object is written to stdout and the command exits with the documented code; a concise error summary stays on stderr.
