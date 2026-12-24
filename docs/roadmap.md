@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). **v1.0.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0.
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). **v1.0.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0. Phase 7 (Safe Remediation) is planned and not started (`ACLI-038`–`ACLI-041` in [TASK.md](../TASK.md)).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -14,6 +14,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 4 | Engineering Features (complete; `acli.yaml` loader, `acli validate`, `acli deps` report + safe edits, `acli doctor`) | **Implemented** |
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
 | Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
+| Phase 7 | Safe Remediation (planned; deterministic `doctor --fix` remediation catalogue with dry-run, conflict checks, rollback, and validation) | **Planned** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -204,6 +205,29 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 - Migrations are versioned, previewable, safe to re-run where feasible, and validated after application.
 - ACLI behaves predictably in non-interactive CI environments across supported operating systems.
 - Release artifacts are produced from a documented, reproducible process, with licensing in place.
+
+---
+
+## Phase 7 — Safe Remediation
+
+**Status: Planned, not started.** Tasks `ACLI-038`–`ACLI-041` are queued in [TASK.md](../TASK.md). Do not implement yet; the current project is slated for macOS validation first.
+
+**Outcome:** `doctor` findings can be converted into deterministic, safe fixes without weakening the read-only default or the explicit change boundary.
+
+**Intended scope:**
+
+- Versioned remediation catalogue for a small set of deterministic `doctor`/diagnostic findings.
+- Opt-in `doctor --fix` with `--dry-run` preview; default `doctor` remains read-only.
+- Reuse of the change-plan/safe-write boundary: conflict checks, atomic writes, backup/rollback, and post-apply validation.
+- Explicit refusal/not-auto-fixable reporting for findings without a safe deterministic fix.
+- Automation contract coverage (`--json`, exit codes) and regression tests.
+
+**Exit criteria:**
+
+- Default diagnostic commands remain read-only and deterministic.
+- Only catalogue-backed deterministic fixes can be applied; unsupported/ambiguous findings are never guessed or silently skipped.
+- Dry-run writes nothing; apply is conflict-safe, rolls back on failure, and re-validation confirms findings are resolved.
+- Tests, docs, and TASK evidence are recorded; macOS behavior is verified where feasible.
 
 ---
 

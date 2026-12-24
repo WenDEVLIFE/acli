@@ -19,7 +19,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phases 1–6 complete (`ACLI-001`–`ACLI-037`); release engineering `ACLI-037` complete; `v1.0.0` published 2026-12-23 UTC |
+| Phase | Phases 1–6 complete (`ACLI-001`–`ACLI-037`); release engineering `ACLI-037` complete; `v1.0.0` published 2026-12-23 UTC; Phase 7 Safe Remediation planned (`ACLI-038`–`ACLI-041`, not started) |
 | Usable as a CLI? | Implemented for the planned scope — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` schema v2 generation), `migrate` (`acli.yaml` versioned migrations), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin), with `--json` on all commands and normalized automation exit codes; reproducible `zip`/`tar` distributions with checksums and tag-driven release workflow; broader feature catalogue beyond TASK.md does not exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 197 tests pass) |
 | Tests | **197 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (12), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (6), `InitCommandTest` (5), `WrapperBuildValidatorTest` (3), `AcliConfigLoaderTest` (10), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (7), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (7), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (3), `DependencyEditServiceTest` (8), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (6), `GenerationPlanBuilderTest` (3), `GenerationPlanApplierTest` (6), `IntegrationPlannerTest` (2), `ConfigMigrationEngineTest` (5), `MultiModuleDiagnosticsTest` (5), `AutomationContractTest` (5), `GenerateFeatureServiceTest` (9), `GenerateCommandTest` (6), `GenerateIntegrationServiceTest` (11), `GenerateIntegrationCommandTest` (5), `GenerationMatrixTest` (4), `MigrateProjectServiceTest` (6), `MigrateCommandTest` (5); deterministic, temp directories, no network |
@@ -51,7 +51,9 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 ## Current Development Phase
 
-**Phase 6 — Advanced Engineering complete. Phases 1–6 are complete (all planned TASK.md phases). v1.0.0 is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0 (2026-12-23 UTC).**
+**Phase 6 — Advanced Engineering complete. Phases 1–6 are complete (`ACLI-001`–`ACLI-037`). v1.0.0 is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0 (2026-12-23 UTC).**
+
+**Phase 7 — Safe Remediation is planned and not started (`ACLI-038`–`ACLI-041`).** Do not execute Phase 7 tasks yet: the current project will be validated on macOS first (user preference recorded 2026-12-24).
 
 Phase 6 progress:
 
@@ -240,6 +242,51 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Verification (2026-12-24, Windows/JDK 21/Gradle wrapper `9.3.0`): two clean release builds of `1.0.0` produced identical `SHA256SUMS` (`acli-1.0.0.tar` `2ed0992d9d1b84a2f93dbd9aadf832bf8b12f818c51f23a10dbaa83e4f70fac6`, `acli-1.0.0.zip` `9a0489d4687e836b5bdcea13dc10bdb9704e0a7e1e8760774db1910d20b10378`); PowerShell `Get-FileHash` checksums matched; extracted zip contained `bin/acli`, `bin/acli.bat`, `lib/*.jar`, `LICENSE`, `NOTICE`; `bin\acli.bat --version` printed `acli version 1.0.0`; tar listing confirmed artifact layout; invalid release version rejected.
     - Docs: added `docs/decisions/ADR-005-release-licensing.md` and `docs/development/release.md` (versioning/tags, local build & reproducibility verification, publishing, rollback, security, licensing); updated `README.md`, `CONTRIBUTING.md`, `docs/roadmap.md`, `docs/development/build-system.md`, `docs/development/setup.md`, `docs/development/testing.md`, `docs/project.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/specifications/android-support.md`, `AGENTS.md`, `TASK.md`.
   - **Note:** `v1.0.0` is published; published tags/releases are immutable and future releases use new `v<semantic-version>` tags. macOS uses the POSIX launcher script (not separately executed here); POSIX launcher verified in Linux CI/release verification, Windows batch launcher verified locally; archive hashes are environment/commit-specific (Linux release hashes match the published `SHA256SUMS`).
+
+## Phase 7 — Safe Remediation Tasks
+
+Planned, **not started** (do not execute until the current project has been validated on macOS). Task IDs continue after `ACLI-037`.
+
+- [ ] **ACLI-038 — Define the safe remediation contract and fix catalogue**
+  - **Goal:** Turn read-only diagnostic findings into deterministic, catalogue-backed remediation plans without silent or speculative fixes.
+  - **Depends on:** ACLI-028 (`doctor`), ACLI-030 (generation change-plan boundary), ACLI-036 (`--json`/exit-code contract).
+  - **Scope hints:** Identify which finding codes are auto-fixable (start small, e.g. `acli.yaml` config mismatches or missing/invalid fields); define remediation operation shapes, evidence requirements, refusal rules for ambiguous/unsupported findings, and how `doctor --fix` interacts with existing change-plan/apply/rollback primitives. Document the catalogue and safety invariants before implementation.
+  - **Acceptance criteria:**
+    - A documented, versioned remediation catalogue lists only deterministic fixes with preconditions, planned edits, and verification steps.
+    - Findings without a safe deterministic fix are reported as not auto-fixable with a clear reason; no guessing or AI-generated edits.
+    - Design reuses the existing change-plan/safe-write boundary and defines dry-run, conflict, backup/restore, and post-apply validation behavior.
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-039 — Implement remediation planner and `doctor --fix` (dry-run, apply, rollback)**
+  - **Goal:** Add a safe mutation path for supported `doctor` findings while keeping `doctor` read-only by default.
+  - **Depends on:** ACLI-038; ACLI-028; ACLI-030.
+  - **Scope hints:** Planner maps supported findings to `GenerationChangePlan` operations; CLI adds opt-in `--fix` (and `--dry-run` preview) to `doctor` (or a dedicated follow-up command if the ADR/task decision prefers); conflict checks run before writing; atomic writes and restore/rollback on failure; no changes when no supported findings exist; unsupported findings remain advisory.
+  - **Acceptance criteria:**
+    - Default `acli doctor` remains read-only with unchanged output/exit behavior.
+    - `--fix --dry-run` prints a deterministic preview and writes nothing; `--fix` applies only supported catalogue fixes with preflight conflict detection.
+    - Failed post-apply validation or write errors restore the original project files; skipped/unsupported findings are reported explicitly.
+    - `--json` output and exit codes follow the documented automation contract.
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-040 — Add post-remediation verification and regression tests**
+  - **Goal:** Prove remediation leaves the project valid and prove failure paths roll back safely.
+  - **Depends on:** ACLI-039; ACLI-036; testing conventions from ACLI-006/ACLI-033.
+  - **Scope hints:** Re-run relevant diagnostics/validation after apply (and optional project wrapper validation if explicitly requested); add unit tests for planner/catalogue, service tests for dry-run/apply/conflict/rollback/idempotence, CLI tests for exit codes/help, automation-contract JSON tests, and representative fixture tests.
+  - **Acceptance criteria:**
+    - Automated tests cover each catalogue rule's happy path, unsupported/no-op cases, conflicts, validation failure rollback, and rerun idempotence.
+    - `doctor`/`validate` after a successful fix report the remediated finding gone; original files are restored byte-for-byte on failure.
+    - Full suite passes through the Gradle Wrapper; macOS/Linux behavior is verified where feasible (user plans macOS validation before Phase 7 starts).
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-041 — Document Phase 7 remediation behavior, limitations, and verification matrix**
+  - **Goal:** Make the remediation scope discoverable and honest about what is and is not auto-fixable.
+  - **Depends on:** ACLI-038–ACLI-040; docs rules in AGENTS.md.
+  - **Scope hints:** Update roadmap Phase 7 status, `docs/specifications/cli-commands.md` (`doctor --fix` syntax/behavior), automation JSON contract notes if extended, README/TASK/status/limitations, and record real verification evidence (including macOS if available).
+  - **Acceptance criteria:**
+    - Docs explain the remediation catalogue, `--dry-run`/`--fix` safety semantics, exit codes/JSON, rollback, and explicit non-goals.
+    - README and TASK reflect implemented status only after evidence is recorded; limitations remain explicit.
+    - Documentation link check passes and `TASK.md` task evidence is recorded when executed.
+  - **Note:** Planned only; no code changes yet.
 
 ## In Progress
 
@@ -523,5 +570,6 @@ Known dependencies between tasks:
 9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
 10. **Phase 5 exit — Code Generation** — ACLI-029–ACLI-033 complete (ADR-003 accepted; generation change-plan boundary; `acli generate screen`; `acli generate integration` for Room/DataStore/Retrofit/Ktor/Hilt/Koin; validation matrix and documentation). (Reached.)
 11. **Phase 6 exit — Advanced Engineering** — ACLI-034–ACLI-037 complete (migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with Apache-2.0 license, reproducible distribution, checksums, and tag-driven release workflow); v1.0.0 published 2026-12-23 UTC. (Reached.)
+12. **Phase 7 exit — Safe Remediation (planned, not started)** — ACLI-038–ACLI-041: deterministic `doctor --fix` remediation catalogue with dry-run preview, conflict checks, rollback, post-apply validation, tests, and documentation. (Not started; validate the current project on macOS first.)
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.
