@@ -72,6 +72,21 @@ class InitProjectServiceTest {
     }
 
     @Test
+    fun `detects kotlin language when sources live under src main java`() = withTempRoot { temp ->
+        val target = temp.resolve("android")
+        creator.create(CreateProjectRequest(target, kotlinComposeSpec))
+        val source = target.resolve("app/src/main/kotlin/com/example/demo/MainActivity.kt")
+        val javaRootSource = target.resolve("app/src/main/java/com/example/demo/MainActivity.kt")
+        Files.createDirectories(javaRootSource.parent)
+        Files.move(source, javaRootSource)
+
+        val result = service.initialize(InitProjectRequest(target))
+
+        assertContains(result.content, "language: kotlin")
+        assertContains(result.content, "ui: compose")
+    }
+
+    @Test
     fun `detects java xml project configuration without kotlin build version`() = withTempRoot { temp ->
         val target = temp.resolve("java-xml")
         creator.create(

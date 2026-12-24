@@ -532,38 +532,46 @@ class ProjectInspector(
             )
         }
         return LanguageFacts(
-            kotlin = detectSourceLanguage(moduleDirectory, root, "kotlin", ".kt"),
-            java = detectSourceLanguage(moduleDirectory, root, "java", ".java"),
+            kotlin = detectSourceLanguage(moduleDirectory, root, listOf("kotlin", "java"), ".kt"),
+            java = detectSourceLanguage(moduleDirectory, root, listOf("java", "kotlin"), ".java"),
         )
     }
 
     private fun detectSourceLanguage(
         moduleDirectory: Path,
         root: Path,
-        directoryName: String,
+        sourceDirectoryNames: List<String>,
         extension: String,
     ): Fact<Boolean> {
-        val sourceDirectory = moduleDirectory.resolve("src").resolve("main").resolve(directoryName)
-        val relative = relativePath(root, sourceDirectory)
-        if (!Files.isDirectory(sourceDirectory)) {
+        // Android Studio commonly stores Kotlin files under src/main/java, so both standard
+        // source roots are scanned for each supported language.
+        val sourceDirectories = sourceDirectoryNames.map { name ->
+            moduleDirectory.resolve("src").resolve("main").resolve(name)
+        }
+        val existingDirectories = sourceDirectories.filter { Files.isDirectory(it) }
+        if (existingDirectories.isEmpty()) {
+            val relative = relativePath(root, sourceDirectories.first())
             return Fact.Detected(false, FactSource(relative, "Source directory not found"), Confidence.MEDIUM)
         }
-        // Only presence matters for language detection; short-circuit on the first match so
-        // large source trees are not fully walked.
-        val found = try {
-            Files.walk(sourceDirectory).use { stream ->
-                stream.anyMatch { path ->
-                    Files.isRegularFile(path) && path.fileName.toString().endsWith(extension)
+        for (sourceDirectory in existingDirectories) {
+            val relative = relativePath(root, sourceDirectory)
+            // Only presence matters for language detection; short-circuit on the first match so
+            // large source trees are not fully walked.
+            val found = try {
+                Files.walk(sourceDirectory).use { stream ->
+                    stream.anyMatch { path ->
+                        Files.isRegularFile(path) && path.fileName.toString().endsWith(extension)
+                    }
                 }
+            } catch (_: IOException) {
+                return Fact.Unknown("Could not scan $relative")
             }
-        } catch (_: IOException) {
-            return Fact.Unknown("Could not scan $relative")
+            if (found) {
+                return Fact.Detected(true, FactSource(relative, "Matching source file(s) found"), Confidence.HIGH)
+            }
         }
-        return if (found) {
-            Fact.Detected(true, FactSource(relative, "Matching source file(s) found"), Confidence.HIGH)
-        } else {
-            Fact.Detected(false, FactSource(relative, "No matching source files"), Confidence.MEDIUM)
-        }
+        val relative = relativePath(root, existingDirectories.first())
+        return Fact.Detected(false, FactSource(relative, "No matching source files"), Confidence.MEDIUM)
     }
 
     private fun detectUi(

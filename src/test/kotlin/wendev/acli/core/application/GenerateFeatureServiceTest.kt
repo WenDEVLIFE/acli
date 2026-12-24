@@ -71,6 +71,20 @@ class GenerateFeatureServiceTest {
     }
 
     @Test
+    fun `generates screen for kotlin project with sources under src main java`() = withTempDir { temp ->
+        val target = newProject(temp.resolve("java-layout"), UiToolkit.COMPOSE, ProjectLanguage.KOTLIN)
+        val source = target.resolve("app/src/main/kotlin/com/example/demo/MainActivity.kt")
+        val javaRootSource = target.resolve("app/src/main/java/com/example/demo/MainActivity.kt")
+        Files.createDirectories(javaRootSource.parent)
+        Files.move(source, javaRootSource)
+
+        val result = service.generateScreen(target, "Home", null, dryRun = false, validate = false)
+
+        assertTrue(result.applied)
+        assertTrue(Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/demo/ui/HomeScreen.kt")))
+    }
+
+    @Test
     fun `generates XML layout and Activity for Kotlin project`() = withTempDir { temp ->
         val target = newProject(temp.resolve("kotlin-xml"), UiToolkit.XML, ProjectLanguage.KOTLIN)
 

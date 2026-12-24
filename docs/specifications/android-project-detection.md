@@ -54,8 +54,8 @@ This catalogue lists the signals ACLI intends to read when inspecting a native A
 
 | Fact | What is detected | Where it is read from | Confidence | Edge cases |
 | --- | --- | --- | --- | --- |
-| Kotlin sources | Whether Kotlin source exists | `src/main/kotlin`, `src/test/kotlin`, `src/androidTest/kotlin`, custom `sourceSets` declarations | High | Generated or build-configurator-added source directories; KMP layout (`src/commonMain/kotlin`) |
-| Java sources | Whether Java source exists | `src/main/java`, `src/test/java`, `src/androidTest/java`, custom `sourceSets` declarations | High | Mixed Kotlin/Java modules; Java only in generated directories |
+| Kotlin sources | Whether Kotlin source exists | `src/main/kotlin`, `src/main/java` (Android Studio commonly stores Kotlin files under the Java source root), `src/test/kotlin`, `src/androidTest/kotlin`, custom `sourceSets` declarations | High | Generated or build-configurator-added source directories; KMP layout (`src/commonMain/kotlin`) |
+| Java sources | Whether Java source exists | `src/main/java`, `src/main/kotlin`, `src/test/java`, `src/androidTest/java`, custom `sourceSets` declarations | High | Mixed Kotlin/Java modules; Java only in generated directories |
 | Source sets / module layout | Module directories, build types, flavors | Module `build.gradle.kts` `android { buildTypes, productFlavors, sourceSets }` | Medium | Convention-plugin configuration; computed flavor definitions |
 | Package structure | Package/namespace directories under source roots | Directory tree under `src/main/kotlin` and `src/main/java` | Medium | Non-standard source roots; packages unrelated to directory names |
 

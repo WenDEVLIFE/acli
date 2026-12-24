@@ -79,6 +79,42 @@ class ProjectInspectorTest {
     }
 
     @Test
+    fun `detects Kotlin sources placed in the Java source root`() = withTempProject { root ->
+        write(root, "settings.gradle.kts", "rootProject.name = \"demo\"\n")
+        write(
+            root,
+            "build.gradle.kts",
+            """
+            plugins {
+                id("com.android.application") version "8.7.3"
+                id("org.jetbrains.kotlin.android") version "2.4.10"
+            }
+
+            android {
+                namespace = "com.example.demo"
+                compileSdk = 35
+                defaultConfig {
+                    applicationId = "com.example.demo"
+                    minSdk = 24
+                    targetSdk = 35
+                }
+                buildFeatures { compose = true }
+            }
+            """.trimIndent(),
+        )
+        write(root, "src/main/java/com/example/demo/MainActivity.kt", "package com.example.demo\n")
+
+        val snapshot = inspector.inspect(root)
+
+        val module = snapshot.modules.single()
+        val kotlin = assertIs<Fact.Detected<Boolean>>(module.languages.kotlin)
+        assertEquals(true, kotlin.value)
+        assertEquals("src/main/java", kotlin.source.path)
+        assertEquals(false, detected(module.languages.java))
+        assertEquals(true, detected(module.ui.compose))
+    }
+
+    @Test
     fun `detects multi-module project with version catalog aliases and XML layouts`() = withTempProject { root ->
         write(
             root,
