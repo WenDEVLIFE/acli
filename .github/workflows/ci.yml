@@ -56,7 +56,7 @@ jobs:
           grep -q '"command":"create"' "$WORK/create.json"
           "$CLI" init "$WORK/demo" --json > "$WORK/init.json"
           grep -q '"command":"init"' "$WORK/init.json"
-          grep -q 'version: 2' "$WORK/init.json"
+          grep -q 'version: 3' "$WORK/init.json"
           "$CLI" inspect "$WORK/demo" --json > "$WORK/inspect.json"
           grep -q '"command":"inspect"' "$WORK/inspect.json"
           "$CLI" deps "$WORK/demo" --json > "$WORK/deps.json"
