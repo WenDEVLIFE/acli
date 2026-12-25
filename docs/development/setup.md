@@ -73,7 +73,7 @@ gradlew.bat build --console=plain
 ./gradlew build --console=plain
 ```
 
-The build was verified on 2026-12-23 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 197 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
+The build was verified on 2026-12-23 on Windows: `gradlew.bat build --console=plain` finished with `BUILD SUCCESSFUL`. The `test` task executed 227 tests with 0 failures. A successful build alone does not prove tests ran; check the test output or `build/test-results/test/`.
 
 ## Test
 

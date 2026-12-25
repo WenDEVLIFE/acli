@@ -1,6 +1,6 @@
 # Safe Remediation Contract and Catalogue
 
-> **Status: Planned (design accepted in `ACLI-038`; implementation tracked by `ACLI-039`–`ACLI-041`).** This document defines the contract, safety rules, and remediations for `ACLI-039` onward. The command does not exist in code yet; default `acli doctor` remains read-only.
+> **Status: Implemented core (`ACLI-039`; design `ACLI-038`); closeout verification and docs tracked by `ACLI-040`–`ACLI-041`.** `acli doctor [path] --fix [--dry-run]` applies catalogue-v1 supported `config-mismatch` scalar edits to `acli.yaml`; default `doctor` remains read-only.
 
 ## Purpose
 

@@ -4,6 +4,7 @@ import wendev.acli.core.domain.Diagnostic
 import wendev.acli.core.domain.DiagnosticSeverity
 import wendev.acli.core.domain.Fact
 import wendev.acli.core.domain.FindingSeverity
+import wendev.acli.core.domain.ProjectSnapshot
 import wendev.acli.core.domain.ValidationFinding
 import wendev.acli.engines.dependency.DependencyReportBuilder
 import wendev.acli.engines.project.ProjectInspector
@@ -22,7 +23,10 @@ class DoctorService(
     fun diagnose(target: Path): List<ValidationFinding> {
         val root = target.toAbsolutePath().normalize()
         val snapshot = inspector.inspect(root)
+        return diagnoseSnapshot(root, snapshot)
+    }
 
+    internal fun diagnoseSnapshot(root: Path, snapshot: ProjectSnapshot): List<ValidationFinding> {
         val android = snapshot.androidProject
         if (android !is Fact.Detected || !android.value) {
             val reason = when (android) {

@@ -38,7 +38,7 @@ Run from the repository root with a clean working tree (all commands use the wra
 .\gradlew.bat clean build releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain
 ```
 
-`clean build` runs the 197 automated tests and assembles the project; `releaseArtifacts` builds `distZip`, `distTar`, and writes `SHA256SUMS` for the current version's archives in `build/distributions/`.
+`clean build` runs the 227 automated tests and assembles the project; `releaseArtifacts` builds `distZip`, `distTar`, and writes `SHA256SUMS` for the current version's archives in `build/distributions/`.
 
 Verify checksums and the extracted artifact:
 

@@ -3,7 +3,9 @@ package wendev.acli.cli
 import wendev.acli.core.application.DependencyEditResult
 import wendev.acli.core.application.GenerateResult
 import wendev.acli.core.application.MigrateResult
+import wendev.acli.core.application.RemediationResult
 import wendev.acli.core.domain.BuildValidationResult
+import wendev.acli.core.domain.RemediationAction
 import wendev.acli.core.domain.CatalogLibrary
 import wendev.acli.core.domain.CatalogPlugin
 import wendev.acli.core.domain.ConfigMigrationStepInfo
@@ -89,6 +91,29 @@ internal object AutomationJson {
             "errors" to Json.num(findings.count { it.severity == FindingSeverity.ERROR }),
             "warnings" to Json.num(findings.count { it.severity == FindingSeverity.WARNING }),
             "info" to Json.num(findings.count { it.severity == FindingSeverity.INFO }),
+        )
+
+    fun remediationJson(result: RemediationResult): JsonValue =
+        Json.obj(
+            "enabled" to Json.bool(true),
+            "dryRun" to Json.bool(result.dryRun),
+            "catalogueVersion" to Json.str(result.catalogueVersion),
+            "applied" to Json.bool(result.applied),
+            "rolledBack" to Json.bool(result.rolledBack),
+            "failureMessage" to Json.nullableStr(result.failureMessage),
+            "actions" to Json.arr(result.actions.map { remediationActionJson(it) }),
+            "changes" to Json.arr(result.changes.map { Json.str(it) }),
+        )
+
+    private fun remediationActionJson(action: RemediationAction): JsonValue =
+        Json.obj(
+            "ruleId" to Json.str(action.ruleId),
+            "field" to Json.str(action.field),
+            "configured" to Json.nullableStr(action.configured),
+            "detected" to Json.nullableStr(action.detected),
+            "detectedSource" to Json.nullableStr(action.detectedSource),
+            "status" to Json.str(action.status.name.lowercase().replace('_', '-')),
+            "reason" to Json.nullableStr(action.reason),
         )
 
     fun catalogJson(

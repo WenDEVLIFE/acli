@@ -28,6 +28,7 @@ import wendev.acli.core.application.GenerateFeatureService
 import wendev.acli.core.application.InitProjectService
 import wendev.acli.core.application.InspectProjectService
 import wendev.acli.core.application.MigrateProjectService
+import wendev.acli.core.application.RemediationService
 import wendev.acli.core.application.ValidateProjectService
 import wendev.acli.core.common.GenerationPlanApplier
 import wendev.acli.core.common.ProjectFileEditor
@@ -51,8 +52,11 @@ class AcliCommand : CliktCommand(name = "acli") {
         }
 
         versionOption(AcliVersion.current)
+        val inspector = ProjectInspector()
+        val validateService = ValidateProjectService(inspector)
+        val doctorService = DoctorService(inspector, validateService)
         subcommands(
-            DoctorCommand(DoctorService(ProjectInspector(), ValidateProjectService(ProjectInspector()))),
+            DoctorCommand(doctorService, RemediationService(inspector = inspector, doctorService = doctorService)),
             InspectCommand(InspectProjectService(ProjectInspector())),
             CreateCommand(CreateProjectService(ProjectGenerator(), ProjectFileWriter(), WrapperBuildValidator())),
             InitCommand(InitProjectService(ProjectInspector(), ProjectFileWriter())),
