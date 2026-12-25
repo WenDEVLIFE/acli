@@ -19,7 +19,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phases 1–7 complete (`ACLI-001`–`ACLI-044`); release engineering `ACLI-037` complete; `v1.1.0` published 2026-12-25 UTC (first release `v1.0.0` 2026-12-23 UTC; patch `v1.0.1` 2026-12-24 UTC); Phase 7 Safe Remediation and Guided Selection complete |
+| Phase | Phases 1–7 complete (`ACLI-001`–`ACLI-044`); release engineering `ACLI-037` complete; `v1.1.0` published 2026-12-25 UTC (first release `v1.0.0` 2026-12-23 UTC; patch `v1.0.1` 2026-12-24 UTC); Phase 7 Safe Remediation and Guided Selection complete; Phase 8 Extended State Management Options planned (`ACLI-045`–`ACLI-047`, not started) |
 | Usable as a CLI? | Implemented for the planned scope — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` schema v2 generation), `migrate` (`acli.yaml` versioned migrations), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin), with `--json` on all commands and normalized automation exit codes; reproducible `zip`/`tar` distributions with checksums and tag-driven release workflow; broader feature catalogue beyond TASK.md does not exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 244 tests pass) |
 | Tests | **244 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (12), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (6), `InitCommandTest` (5), `WrapperBuildValidatorTest` (13), `AcliConfigLoaderTest` (11), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (8), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (8), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (5), `ProjectFileWriterTest` (3), `DependencyEditServiceTest` (9), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (12), `RemediationServiceTest` (5), `GenerationPlanBuilderTest` (5), `GenerationPlanApplierTest` (7), `IntegrationPlannerTest` (2), `ConfigMigrationEngineTest` (6), `MultiModuleDiagnosticsTest` (5), `AutomationContractTest` (7), `SetupServiceTest` (5), `SetupCommandTest` (6), `GenerateFeatureServiceTest` (9), `GenerateCommandTest` (6), `GenerateIntegrationServiceTest` (11), `GenerateIntegrationCommandTest` (5), `GenerationMatrixTest` (4), `MigrateProjectServiceTest` (6), `MigrateCommandTest` (5); deterministic, temp directories, no network |
@@ -58,6 +58,8 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 **Phase 6 — Advanced Engineering complete. Phases 1–6 are complete (`ACLI-001`–`ACLI-037`). Latest release v1.1.0 is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (2026-12-25 UTC; first release v1.0.0, 2026-12-23 UTC; patch v1.0.1, 2026-12-24 UTC).**
 
 **Phase 7 — Safe Remediation and Guided Selection complete (`ACLI-038`–`ACLI-044`). Phases 1–7 are complete (all planned TASK.md phases).** Plan finalized 2026-12-25; macOS validation completed 2026-12-24 (see the macOS validation status row). Safe remediation (`ACLI-038`–`ACLI-041`), guided setup contract (`ACLI-042`), implementation (`ACLI-043`), and verification/docs closeout (`ACLI-044`) are complete. Users select database, networking, DI, and state management in one guided `acli setup` flow instead of running per-option commands manually, and can re-run the CLI later to change the project structure safely. The guided entry point defaults to the current working directory: if it is an existing Android project it opens setup/reconfiguration; otherwise it offers to create a new project and run setup. Finalized decisions and the contract are recorded in the Phase 7 section below and `docs/specifications/guided-setup.md`.
+
+**Phase 8 — Extended State Management Options planned (`ACLI-045`–`ACLI-047`, not started).** Extend the guided-setup stateManagement catalogue beyond `none|viewmodel` with vetted Compose options (candidate evaluation: Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, Decompose), keeping deterministic generation, safe reconfiguration, and non-interactive parity. Do not start tasks yet.
 
 Phase 6 progress:
 
@@ -362,6 +364,44 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Platform limitation: setup-specific real builds ran on Windows only; macOS/Linux setup execution unavailable in this environment (baseline macOS validation completed 2026-12-24).
   - **Note:** Verification complete; docs and verification matrix recorded.
 
+
+## Phase 8 — Extended State Management Options Tasks
+
+Planned, **not started**. Task IDs continue after `ACLI-044` (`ACLI-045`–`ACLI-047`). Scope: extend the guided-setup state-management selection beyond `viewmodel` with vetted Compose state-management options (Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, Decompose) while preserving the Phase 7 catalogue/safety contracts. Do not implement until the design contract (ACLI-045) is accepted.
+
+- [ ] **ACLI-045 — Define the extended state-management catalogue and compatibility contract**
+  - **Goal:** Extend the state-management selection beyond `none|viewmodel` with a vetted, deterministic catalogue of Compose state-management options, evaluated against the project baseline and the Phase 7 guided-setup contracts.
+  - **Depends on:** ACLI-042/ACLI-043 (guided selection + schema contract), ACLI-032 (integration/planner patterns), ACLI-044 (verification patterns), ACLI-006/ACLI-033 (testing conventions), documentation/ADR rules in AGENTS.md.
+  - **Scope hints:** Evaluate candidate libraries (Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, Decompose; add/remove candidates based on evidence) for license compatibility, maintenance, Compose/KMP support, version pinning compatible with the generated-project baseline (`compileSdk`/`targetSdk` 36, `minSdk` 24, AGP `9.5.3`, Gradle `9.6.0`, Kotlin `2.4.10`), and interaction with Hilt/Koin/Room/Retrofit/Ktor. Define the extended catalogue (for example `acli-structure-catalogue/2` or an additive versioned catalogue) with: single-select or multi-select semantics for `stateManagement`, generated files/dependencies per option (e.g., `viewmodel`, `orbit`, `circuit`, `molecule`, `mvikotlin`, `mavericks`, `ballast`, `decompose` — only those validated/approved), shared dependency reuse, conflicts, unsupported-combination rules, and removal/reconfiguration rules (unmodified generated output only; hand-edit conflicts refuse). Decide schema impact: whether `stateManagement` enum grows additively or requires an `acli.yaml` schema bump/migration (loader support + `acli migrate` step). Document explicit rejected/not-supported candidates with reasons; no speculative or unvalidated options.
+  - **Acceptance criteria:**
+    - A documented, versioned extended catalogue lists only supported state-management options with pinned versions, licenses, generated files/dependencies, shared-dependency reuse, conflicts, removal/reconfiguration rules, and explicit rejected candidates with reasons.
+    - Each option's deterministic generation spec is defined (files, dependencies, scaffolds, package placement, conflicts) and mapped to existing `GenerationChangePlan`/integration planner primitives.
+    - Schema/migration decisions are documented (`acli.yaml` representation, loader compatibility, migration path if schema bumps); existing `viewmodel` behavior remains unchanged.
+    - Baseline compatibility is verified with real builds or explicitly gated with a decision before implementation; no guesswork or AI-generated code.
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-046 — Implement extended state-management options in `acli setup`**
+  - **Goal:** Wire the extended state-management catalogue into the setup/reconfiguration flow, interactive menu, explicit flags, schema/loader, and generated-project planner.
+  - **Depends on:** ACLI-045; ACLI-043; ACLI-030; ACLI-034/ACLI-043 (schema/migrations); ACLI-039/ACLI-040 (safe apply/rollback primitives).
+  - **Scope hints:** Extend `StateManagementOption`/catalogue model, `acli.yaml` loader/validator and schema/migration chain as decided in ACLI-045, `StructureSetupPlanner` generation specs (dependencies, scaffolds, removal rules), `SetupCommand` interactive choice list and `--state` choices, and `--json` output. Support reconfiguration switches between state options (for example `viewmodel` -> `orbit` or `orbit` -> `none`), removing only unmodified generated files/dependencies and refusing hand-edited conflicts; keep Kotlin-only structure restrictions, Java behavior, cancellation/no-op semantics, validation rollback, and exit codes per the Phase 7 contract.
+  - **Acceptance criteria:**
+    - The interactive `acli setup` menu lists and validates the extended state-management options; `--state` accepts them non-interactively; invalid values exit `2`.
+    - Generated projects for each supported state-management option (including combinations with Room/DataStore, Retrofit/Ktor, Hilt/Koin) build with `--validate` (`assembleDebug testDebugUnitTest`); `doctor`/`validate` report clean.
+    - Reconfiguration add/change/remove works idempotently; conflicts refuse; failed validation rolls back byte-for-byte; cancellation/no-op writes nothing; existing `viewmodel` behavior and v1/v2/v3 configs remain compatible (or migrate per the documented chain).
+    - `--json` remains a single JSON document; non-interactive flags work without a TTY; non-TTY without flags still exits `2` with guidance.
+  - **Note:** Planned only; no code changes yet.
+
+- [ ] **ACLI-047 — Add extended state-management tests, docs, and verification matrix**
+  - **Goal:** Prove the extended state-management options are deterministic, safe, and compatible across platforms.
+  - **Depends on:** ACLI-045; ACLI-046; ACLI-036; ACLI-044 (PTY smoke pattern); testing conventions from ACLI-006/ACLI-033.
+  - **Scope hints:** Unit tests for each option spec (dependencies/files/scaffold content); service tests for initial setup, reconfiguration switches/removal, conflicts, rollback, idempotence, and schema migration/loading; CLI tests for interactive option list (PTY), explicit flags, JSON, non-TTY refusal; extend `.github/scripts/setup-menu-smoke.py` to exercise an extended option; update docs (`docs/specifications/guided-setup.md`, `cli-commands.md`, `cli-automation.md`, README/TASK/roadmap); real-build verification matrix on macOS and Windows for each supported option and representative combinations.
+  - **Acceptance criteria:**
+    - Automated tests cover every supported option's happy path, option switching/removal, conflicts, rollback, idempotence, JSON/interactive parity, and non-interactive behavior; full suite passes through the Gradle Wrapper.
+    - The PTY menu smoke is updated/extended and passes in CI and release verification.
+    - Docs record the catalogue, pinned versions/licenses, schema/migration behavior, limitations, and real-build evidence; TASK evidence is recorded only after observed verification.
+  - **Note:** Planned only; no code changes yet.
+
+
 ## In Progress
 
 None.
@@ -645,5 +685,7 @@ Known dependencies between tasks:
 10. **Phase 5 exit — Code Generation** — ACLI-029–ACLI-033 complete (ADR-003 accepted; generation change-plan boundary; `acli generate screen`; `acli generate integration` for Room/DataStore/Retrofit/Ktor/Hilt/Koin; validation matrix and documentation). (Reached.)
 11. **Phase 6 exit — Advanced Engineering** — ACLI-034–ACLI-037 complete (migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with Apache-2.0 license, reproducible distribution, checksums, and tag-driven release workflow); v1.0.0 published 2026-12-23 UTC. (Reached.)
 12. **Phase 7 exit — Safe Remediation and Guided Selection** — ACLI-038–ACLI-044 complete: deterministic `doctor --fix` remediation catalogue with dry-run preview, conflict checks, rollback, post-apply validation, tests, and documentation, plus guided selection/reconfiguration (database, networking, DI, state management) with safe re-run changes and non-interactive parity. (Reached 2026-12-25.)
+
+13. **Phase 8 exit — Extended State Management Options** — ACLI-045–ACLI-047 complete: extended state-management catalogue (e.g., Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, Decompose as approved), guided-setup integration, safe reconfiguration, tests, docs, and real-build verification. (Planned; not started.)
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.
