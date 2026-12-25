@@ -77,6 +77,46 @@ class ConfigMigrationEngineTest {
     }
 
     @Test
+    fun `migrates schema version 2 to 3 adding structure before templates preserving comments`() {
+        val original = """
+            # keep header
+            version: 2
+
+            project:
+              name: "Demo App"
+              package: "com.example.demo"
+              namespace: "com.example.demo"
+              applicationId: "com.example.demo"
+              language: kotlin
+              ui: compose
+
+            # keep templates comment
+            templates:
+              set: default
+        """.trimIndent() + "\n"
+
+        val plan = engine.plan(original)
+
+        assertTrue(plan.required)
+        assertEquals(2, plan.currentVersion)
+        assertEquals(3, plan.targetVersion)
+        assertEquals(listOf("config-v2-to-v3-structure"), plan.steps.map { it.id })
+        assertEquals("acli.yaml.v2.bak", plan.backupRelativePath)
+        val migrated = plan.migratedContent
+        assertContains(migrated, "# keep header")
+        assertContains(migrated, "version: 3")
+        assertContains(migrated, "# keep templates comment")
+        assertContains(
+            migrated,
+            "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none\n\ntemplates:",
+        )
+        val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadText(migrated)).configuration
+        assertEquals(3, loaded.version)
+        assertEquals("com.example.demo", loaded.project.namespace)
+        assertTrue(loaded.structure != null)
+    }
+
+    @Test
     fun `refuses newer unknown missing and invalid schema sources`() {
         val v4 = """
             version: 4

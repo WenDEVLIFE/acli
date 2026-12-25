@@ -89,7 +89,7 @@ This catalogue lists the signals ACLI intends to read when inspecting a native A
 | Test source presence | Whether unit/instrumented test sources exist | `src/test`, `src/androidTest` directories and custom source sets | High | Empty directories; tests only in generated source sets |
 | Manifest presence and package | Android manifest files and package attributes | `src/main/AndroidManifest.xml` (per module and build variant), `res`/manifest overlay directories | High | Missing manifest; feature-module manifests; manifest placeholders (`${applicationId}`) |
 | Manifest components | Activities, services, providers, receivers, permissions | `AndroidManifest.xml` elements | Medium | Manifest merging is not performed statically; components only declared in flavor manifests |
-| ACLI configuration | Whether `acli.yaml` exists | Project root `acli.yaml` (see [project-configuration.md](project-configuration.md)) | High | Written by `acli init` (schema version 2, `ACLI-022`); loaded/validated by the schema v1/v2 loader (`ACLI-024`); migrated by `acli migrate` (`ACLI-034`); read by `validate`/`doctor` |
+| ACLI configuration | Whether `acli.yaml` exists | Project root `acli.yaml` (see [project-configuration.md](project-configuration.md)) | High | Written by `acli init` (schema version 3, `ACLI-022`/`ACLI-043`); loaded/validated by the schema v1/v2/v3 loader (`ACLI-024`/`ACLI-043`); migrated by `acli migrate` (`ACLI-034`/`ACLI-043`); read by `validate`/`doctor`/`setup` |
 
 ## Edge cases and failure handling
 

@@ -1,6 +1,6 @@
 # ACLI Project Configuration (`acli.yaml`)
 
-> **Status: Implemented — schema version 2 (current).** `acli init` writes schema version 2; `AcliConfigLoader` validates versions 1 and 2 read-only (`ACLI-024`); `acli migrate` upgrades version 1 files through versioned, previewable migrations (`ACLI-034`); `acli validate`/`acli doctor` compare configuration with detected facts; `acli generate` uses it as a fallback for package/language/UI. The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
+> **Status: Implemented — schema version 3 (current).** `acli init` writes schema version 3; `AcliConfigLoader` validates versions 1, 2, and 3 read-only (`ACLI-024`, `ACLI-043`); `acli migrate` upgrades older files through versioned, previewable migrations (`ACLI-034`, `ACLI-043`); `acli validate`/`acli doctor` compare configuration with detected facts; `acli generate` uses it as a fallback for package/language/UI; `acli setup` persists structure selections (`ACLI-043`). The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
 
 ## Purpose and scope
 
@@ -19,15 +19,15 @@
 | Encoding | UTF-8 |
 | Format | YAML subset parsed by the dependency-free loader (`ACLI-024`, [ADR-004](../decisions/ADR-004-configuration-parsing.md)); no YAML library is added |
 
-`acli init` writes this file and `AcliConfigLoader` validates schema versions 1 and 2 read-only (`ACLI-024`); `acli migrate` explicitly upgrades version 1 files to version 2 (`ACLI-034`); `acli validate`/`acli doctor` consume it for consistency checks ([cli-commands.md](cli-commands.md)). `acli create` does not yet write `acli.yaml`.
+`acli init` writes this file and `AcliConfigLoader` validates schema versions 1, 2, and 3 read-only (`ACLI-024`, `ACLI-043`); `acli migrate` explicitly upgrades version 1 files through `v1 -> v2 -> v3` and version 2 files through `v2 -> v3` (`ACLI-034`, `ACLI-043`); `acli validate`/`acli doctor`/`acli setup` consume it ([cli-commands.md](cli-commands.md)). `acli create` does not yet write `acli.yaml`.
 
 ## File format
 
-The current schema version is 2; version 1 files remain readable by the loader and are upgraded explicitly with `acli migrate`.
+The current schema version is 3; versions 1 and 2 remain readable by the loader and are upgraded explicitly with `acli migrate`.
 
 ```yaml
-# ACLI project configuration (schema version 2).
-version: 2
+# ACLI project configuration (schema version 3).
+version: 3
 
 project:
   name: MyApplication
@@ -48,6 +48,12 @@ android:
   minSdk: "<api-level>"
   targetSdk: "<api-level>"
 
+structure:
+  database: none          # none | room | datastore
+  networking: none        # none | retrofit | ktor
+  di: none                # none | hilt | koin
+  stateManagement: none   # none | viewmodel
+
 templates:
   set: default
 
@@ -61,7 +67,7 @@ All fields are **Implemented** in the schema-v1/v2 loader. "Required" describes 
 
 | Field | Purpose | Required | Status |
 | --- | --- | --- | --- |
-| `version` | Schema version for this configuration format | Yes (integer; supported: `1`, `2`) | **Implemented** |
+| `version` | Schema version for this configuration format | Yes (integer; supported: `1`, `2`, `3`) | **Implemented** |
 | `project.name` | Human-readable project name | Yes for generated projects; populated by `init` | **Implemented** |
 | `project.package` | Base package for generated code | Yes for generation | **Implemented** |
 | `project.namespace` | Android namespace used for resources/generated imports | Yes in schema version 2; absent in version 1 (v1 used `project.package` as the namespace proxy) | **Implemented** |
@@ -75,6 +81,10 @@ All fields are **Implemented** in the schema-v1/v2 loader. "Required" describes 
 | `android.compileSdk` | Android compile SDK level | Optional; detected when omitted | **Implemented** |
 | `android.minSdk` | Android minimum SDK level | Optional; detected when omitted | **Implemented** |
 | `android.targetSdk` | Android target SDK level | Optional; detected when omitted | **Implemented** |
+| `structure.database` | Structure selection for local database | Required in schema version 3 (`none\|room\|datastore`) | **Implemented (`ACLI-043`)** |
+| `structure.networking` | Structure selection for networking | Required in schema version 3 (`none\|retrofit\|ktor`) | **Implemented (`ACLI-043`)** |
+| `structure.di` | Structure selection for dependency injection | Required in schema version 3 (`none\|hilt\|koin`) | **Implemented (`ACLI-043`)** |
+| `structure.stateManagement` | Structure selection for state management | Required in schema version 3 (`none\|viewmodel`) | **Implemented (`ACLI-043`)** |
 | `templates.set` | Named template set used by generation commands | Optional (default: `default`) | **Implemented** |
 | `generation.tests` | Whether generated features include tests where supported | Optional (default: `true`) | **Implemented** |
 
@@ -103,10 +113,11 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 
 ## Versioning and migration
 
-- The top-level `version` field identifies the schema version. Schema version 1 was the initial format; version 2 is current and requires `project.namespace` (copied from `project.package` by migration when absent).
-- Additive, backward-compatible fields may keep the same schema version if old files remain valid; breaking changes require a new schema version. The loader accepts versions `1` and `2`; newer versions are rejected without modification.
-- `acli migrate [path] [--dry-run] [--list]` (`ACLI-034`, implemented) runs versioned, contiguous migration steps from the file's declared version to the latest supported version. The current catalogue contains:
+- The top-level `version` field identifies the schema version. Schema version 1 was the initial format; version 2 added required `project.namespace`; version 3 adds the required `structure` selection block.
+- Additive, backward-compatible fields may keep the same schema version if old files remain valid; breaking changes require a new schema version. The loader accepts versions `1`, `2`, and `3`; newer versions are rejected without modification, and v1/v2 reject a `structure` block as unknown.
+- `acli migrate [path] [--dry-run] [--list]` (`ACLI-034`, `ACLI-043`, implemented) runs versioned, contiguous migration steps from the file's declared version to the latest supported version. The current catalogue contains:
   - `config-v1-to-v2-namespace` — `v1 -> v2`, "Add project.namespace": inserts `project.namespace` after `project.package` (preserving comments/order) and bumps `version` to `2`.
+  - `config-v2-to-v3-structure` — `v2 -> v3`, "Add structure selections": inserts the all-`none` `structure` block before `templates:` (or appends it), preserving comments/unrelated content, and bumps `version` to `3`.
 - Migrations are explicit and previewable (`--dry-run` and `--list`), applied through the ACLI-030 change-plan/applier boundary with conflict detection, and create a pre-migration backup (`acli.yaml.v<from-version>.bak`) atomically with the migrated file. An existing backup path is a conflict and blocks the migration without writes.
 - After applying, the migrated file is validated against the schema; validation failure restores `acli.yaml` and removes the backup. Already-current files are a no-op (idempotent). Newer/unknown schema versions and invalid source files are refused with clear errors and no changes.
 - ACLI never silently upgrades or rewrites a user's configuration: migrations are explicit, previewable, and backed up.
@@ -115,23 +126,21 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 
 | Command | Relationship to `acli.yaml` |
 | --- | --- |
-| `acli init` | **Implemented**: creates schema version 2 configuration from detected project facts (including `project.namespace`) and user overrides; refuses to overwrite an existing file unless `--force`. |
-| `acli migrate` | **Implemented**: lists/previews/applies versioned configuration migrations (currently v1 -> v2); backup, validation, and rollback. |
-| `acli create` | Does not write `acli.yaml` yet; planned to generate initial configuration for a new project. |
-| `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. `validate`/`doctor` accept schema versions 1 and 2; newer/invalid versions produce `config-invalid` findings. |
+| `acli init` | **Implemented**: creates schema version 3 configuration from detected project facts (including `project.namespace` and all-`none` structure defaults) and user overrides; refuses to overwrite an existing file unless `--force`. |
+| `acli migrate` | **Implemented**: lists/previews/applies versioned configuration migrations (`v1 -> v2 -> v3` chain or `v2 -> v3`); backup, validation, and rollback. |
+| `acli create` | Does not write `acli.yaml`; `acli setup` creates schema-v3 configuration for new projects. |
+| `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. `validate`/`doctor` accept schema versions 1, 2, and 3; newer/invalid versions produce `config-invalid` findings. |
 | `acli deps` / `acli generate` | Read configuration as a fallback for defaults/target conventions (for example package/language/UI/namespace); they do not modify `acli.yaml`. |
-| `acli setup` | **Planned (`ACLI-042`–`ACLI-044`)**: guided structure selection/reconfiguration; reads/persists schema-v3 `structure` selections and requires current schema or creates v3 when absent. Contract: [guided-setup.md](guided-setup.md). |
+| `acli setup` | **Implemented (`ACLI-043`)**: guided structure selection/reconfiguration; reads/persists schema-v3 `structure` selections and requires current schema or creates v3 when absent. Contract: [guided-setup.md](guided-setup.md). |
 
-`acli init` writes schema version 2; the loader (`ACLI-024`) validates versions 1 and 2 read-only; `acli migrate` (`ACLI-034`) upgrades version 1 files explicitly; `acli validate`/`acli doctor` report mismatches between configured `project.namespace` (or `project.package` for v1 files) and detected facts ([cli-commands.md](cli-commands.md)).
+`acli init` writes schema version 3; the loader (`ACLI-024`, `ACLI-043`) validates versions 1, 2, and 3 read-only; `acli migrate` (`ACLI-034`, `ACLI-043`) upgrades older files explicitly; `acli validate`/`acli doctor` report mismatches between configured `project.namespace` (or `project.package` for v1 files) and detected facts ([cli-commands.md](cli-commands.md)).
 
-## Planned schema version 3 (ACLI-042/ACLI-043)
+## Schema version 3 structure selections (`ACLI-042`/`ACLI-043`)
 
-Phase 7 guided setup defines a planned schema version 3 (design contract: [guided-setup.md](guided-setup.md); implementation tracked by `ACLI-043`/`ACLI-044`; not implemented yet):
+Schema version 3 adds the required top-level `structure` mapping with single-select groups (defaults `none`): `database` (`none|room|datastore`), `networking` (`none|retrofit|ktor`), `di` (`none|hilt|koin`), `stateManagement` (`none|viewmodel`). Full selection/reconfiguration contract: [guided-setup.md](guided-setup.md).
 
-- Adds a required top-level `structure` mapping with single-select groups (defaults `none`):
-  `database` (`none|room|datastore`), `networking` (`none|retrofit|ktor`), `di` (`none|hilt|koin`), `stateManagement` (`none|viewmodel`).
-- The loader will accept versions `1`, `2`, and `3`; version 3 requires the complete valid `structure` block and rejects unknown fields, while v1/v2 continue to reject `structure`.
-- Migration chain adds `config-v2-to-v3-structure` (`v2 -> v3`, "Add structure selections") inserting all-`none` defaults while preserving comments/unrelated content; `acli init` will write version `3`.
+- The loader accepts versions `1`, `2`, and `3`; version 3 requires the complete valid `structure` block and rejects unknown fields; v1/v2 continue to reject `structure`.
+- Migration `config-v2-to-v3-structure` inserts all-`none` defaults while preserving comments/unrelated content; `acli init` writes version `3`.
 - `acli setup` requires the current schema version (v1/v2 must run `acli migrate` first) or creates v3 when config is absent; selections are persisted on apply after confirmation.
 
 ## Open questions

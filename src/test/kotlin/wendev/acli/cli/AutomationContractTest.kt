@@ -185,6 +185,61 @@ class AutomationContractTest {
     }
 
     @Test
+    fun `setup json reports dry run apply and no-op deterministically and refuses missing flags`() = withTempDir { temp ->
+        val target = newProject(temp.resolve("setup"))
+        initializer.initialize(InitProjectRequest(target))
+        val cliPath = target.toCliPath()
+
+        val dryRun = runJson("setup \"$cliPath\" --database room --di hilt --dry-run --json")
+        assertEquals(0, dryRun.statusCode)
+        assertEquals("", dryRun.stderr.trim())
+        assertMachineReadable(dryRun, "setup dry-run")
+        val dryBody = assertNotNull(dryRun.body)
+        assertEquals("setup", dryBody.string("command"))
+        assertEquals("reconfigure", dryBody.string("mode"))
+        assertEquals("dry-run", dryBody.string("result"))
+        assertEquals(true, dryBody["dryRun"])
+        assertEquals("none", dryBody.obj("currentSelections").string("database"))
+        assertEquals("room", dryBody.obj("selections").string("database"))
+        assertEquals("hilt", dryBody.obj("selections").string("di"))
+        assertEquals("none", dryBody.obj("selections").string("networking"))
+        assertEquals(6, dryBody.array("changes").size)
+        assertFalse(Files.exists(target.resolve("app/src/main/kotlin/com/example/demo/data/local/AppDatabase.kt")))
+        val dryAgain = runJson("setup \"$cliPath\" --database room --di hilt --dry-run --json")
+        assertEquals(dryRun.stdout, dryAgain.stdout)
+
+        val applied = runJson("setup \"$cliPath\" --database room --di hilt --json")
+        assertEquals(0, applied.statusCode)
+        assertEquals("", applied.stderr.trim())
+        assertMachineReadable(applied, "setup apply")
+        val appliedBody = assertNotNull(applied.body)
+        assertEquals("applied", appliedBody.string("result"))
+        assertEquals(false, appliedBody["rolledBack"])
+        assertEquals(6, appliedBody.array("changes").size)
+        assertEquals("room", appliedBody.obj("selections").string("database"))
+        assertContains(Files.readString(target.resolve("acli.yaml")), "  database: room")
+        assertTrue(Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/demo/data/local/AppDatabase.kt")))
+
+        val noOp = runJson("setup \"$cliPath\" --database room --json")
+        assertEquals(0, noOp.statusCode)
+        assertMachineReadable(noOp, "setup no-op")
+        val noOpBody = assertNotNull(noOp.body)
+        assertEquals("no-op", noOpBody.string("result"))
+        assertEquals("hilt", noOpBody.obj("selections").string("di"))
+        assertTrue(noOpBody.array("changes").isEmpty())
+
+        val missingFlags = runJson("setup \"$cliPath\" --json")
+        assertEquals(2, missingFlags.statusCode)
+        assertEquals("", missingFlags.stdout)
+        assertContains(missingFlags.stderr, "explicit selection flags")
+
+        val validate = runJson("validate \"$cliPath\" --json")
+        assertEquals(0, validate.statusCode)
+        assertMachineReadable(validate, "validate after setup")
+        assertEquals(true, assertNotNull(validate.body)["valid"])
+    }
+
+    @Test
     fun `deps report and edit commands emit structured output and errors stay on stderr`() = withTempDir { temp ->
         val target = newProject(temp.resolve("deps"))
         val report = runJson("deps \"${target.toCliPath()}\" --json")

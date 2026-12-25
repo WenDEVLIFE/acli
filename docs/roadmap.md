@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–6 are complete: foundation, inspection, creation, engineering features, code generation, and advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts). **v1.0.1** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (first release v1.0.0, 2026-12-23 UTC). Phase 7 (Safe Remediation and Guided Selection) is planned and not started (`ACLI-038`–`ACLI-044` in [TASK.md](../TASK.md)).
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–7 are complete: foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), and Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`). **v1.0.1** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (first release v1.0.0, 2026-12-23 UTC).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -14,7 +14,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 4 | Engineering Features (complete; `acli.yaml` loader, `acli validate`, `acli deps` report + safe edits, `acli doctor`) | **Implemented** |
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
 | Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
-| Phase 7 | Safe Remediation and Guided Selection (planned; deterministic `doctor --fix` remediation catalogue plus guided selection/reconfiguration for database, networking, DI, state management, etc. with safe re-run changes) | **Planned** |
+| Phase 7 | Safe Remediation and Guided Selection (complete; deterministic `doctor --fix` remediation catalogue, guided selection/reconfiguration for database, networking, DI, state management, schema v3, safe re-run changes) | **Implemented** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -210,8 +210,16 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 7 — Safe Remediation and Guided Selection
 
-**Status: In progress — plan finalized 2026-12-25; `ACLI-038`–`ACLI-043` complete** (safe remediation design/implementation/verification/docs, guided setup contract, and guided setup/schema-v3 implementation); `ACLI-044` (guided selection test/doc closeout and verification matrix) planned, not started. macOS validation completed 2026-12-24.
+**Status: Implemented and verified (`ACLI-038`–`ACLI-044`, 2026-12-25).** `acli doctor [path] --fix [--dry-run]` and `acli setup [path]` are implemented; view the verification matrices in [safe-remediation.md](specifications/safe-remediation.md) and [guided-setup.md](specifications/guided-setup.md).
 
+**Delivered:**
+
+- `acli doctor [path] --fix [--dry-run]` with `acli-remediation-catalogue/1`: deterministic supported `config-mismatch` scalar `acli.yaml` fixes, comment/quote/line-ending preservation, conflict refusal, atomic apply, byte-for-byte rollback, post-apply re-diagnosis, additive JSON `remediation` object, and explicit not-auto-fixable reporting (`ACLI-038`–`ACLI-041`).
+- `acli setup [path]` with `acli-structure-catalogue/1`: guided/reconfigurable single-select `database`/`networking`/`di`/`stateManagement` (Room/DataStore, Retrofit/Ktor, Hilt/Koin, ViewModel+StateFlow), TTY prompts/confirm/cancel with explicit-flag non-interactive parity, cwd routing (existing/new-project/non-Android refusal), shared KSP/plugin reuse, safe unmodified-output removals and hand-edit conflict refusal, validation rollback, idempotent rerun, and deterministic JSON (`ACLI-042`–`ACLI-044`).
+- `acli.yaml` schema version 3 with required `structure` block, loader support for versions 1/2/3, `config-v2-to-v3-structure` migration, and `acli init` v3 output (`ACLI-043`).
+- Verification: 244 automated tests, 0 failures; real builds on Windows/JDK 21/Android SDK for new setup-generated projects and reconfigure switches with `--validate`, `doctor`/`validate` clean; docs/verification matrices in [safe-remediation.md](specifications/safe-remediation.md) and [guided-setup.md](specifications/guided-setup.md) (`ACLI-040`, `ACLI-044`).
+
+**Remaining:** none for Phase 7.
 **Outcome:** `doctor` findings can be converted into deterministic, safe fixes without weakening the read-only default or the explicit change boundary, and users can choose project structure options (database, networking, DI, state management) in one guided flow and re-run the CLI to change them safely.
 
 **Finalized scope (2026-12-25):**

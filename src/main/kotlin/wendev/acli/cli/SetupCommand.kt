@@ -30,7 +30,11 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 /** `acli setup` — guided project structure selection and safe reconfiguration. */
-class SetupCommand(private val service: SetupService) : CliktCommand(name = "setup") {
+class SetupCommand(
+    private val service: SetupService,
+    private val interactiveOverride: Boolean? = null,
+    private val readLine: (() -> String?)? = null,
+) : CliktCommand(name = "setup") {
 
     override fun help(context: Context): String =
         "Configure or reconfigure project structure (database, networking, DI, state management) safely."
@@ -61,7 +65,7 @@ class SetupCommand(private val service: SetupService) : CliktCommand(name = "set
     override fun run() {
         val target = Paths.get(path)
         val hasExplicitSelections = database != null || networking != null || di != null || state != null
-        val interactiveTerminal = terminal.terminalInfo.interactive
+        val interactiveTerminal = interactiveOverride ?: terminal.terminalInfo.interactive
         val interactiveMode = interactiveTerminal && !json && !hasExplicitSelections
 
         val state = try {
@@ -175,7 +179,7 @@ class SetupCommand(private val service: SetupService) : CliktCommand(name = "set
     private fun promptChoice(label: String, options: List<String>, default: String): String {
         while (true) {
             echo("$label [default: $default]: ${options.mapIndexed { index, option -> "${index + 1}) $option" }.joinToString("  ")}")
-            val input = (terminal.readLineOrNull(false) ?: throw CliktError("Interactive input unavailable.", statusCode = 2)).trim()
+            val input = (readInput() ?: throw CliktError("Interactive input unavailable.", statusCode = 2)).trim()
             if (input.isEmpty()) {
                 return default
             }
@@ -221,14 +225,15 @@ class SetupCommand(private val service: SetupService) : CliktCommand(name = "set
         )
     }
 
-    private fun interactiveModeForNewProject(): Boolean = terminal.terminalInfo.interactive && !json && !(
-        database != null || networking != null || di != null || state != null
-    )
+    private fun interactiveModeForNewProject(): Boolean = (interactiveOverride ?: terminal.terminalInfo.interactive) &&
+        !json && !(database != null || networking != null || di != null || state != null)
+
+    private fun readInput(): String? = readLine?.invoke() ?: terminal.readLineOrNull(false)
 
     private fun promptRequired(label: String, default: String): String {
         while (true) {
             echo(if (default.isBlank()) "$label:" else "$label [default: $default]:")
-            val input = (terminal.readLineOrNull(false) ?: throw CliktError("Interactive input unavailable.", statusCode = 2)).trim()
+            val input = (readInput() ?: throw CliktError("Interactive input unavailable.", statusCode = 2)).trim()
             val value = if (input.isEmpty()) default else input
             if (value.isNotBlank()) {
                 return value
@@ -239,13 +244,13 @@ class SetupCommand(private val service: SetupService) : CliktCommand(name = "set
 
     private fun promptDefault(label: String, default: String): String {
         echo("$label [default: $default]:")
-        val input = (terminal.readLineOrNull(false) ?: throw CliktError("Interactive input unavailable.", statusCode = 2)).trim()
+        val input = (readInput() ?: throw CliktError("Interactive input unavailable.", statusCode = 2)).trim()
         return if (input.isEmpty()) default else input
     }
 
     private fun confirmApply(): Boolean {
         echo("Apply these setup changes? [y/N]:")
-        val input = (terminal.readLineOrNull(false) ?: return false).trim().lowercase()
+        val input = (readInput() ?: return false).trim().lowercase()
         return input == "y" || input == "yes"
     }
 

@@ -1,6 +1,6 @@
 # Guided Setup and Reconfiguration Contract
 
-> **Status: Planned (design accepted in `ACLI-042`; implementation tracked by `ACLI-043`–`ACLI-044`).** `acli setup` does not exist in code yet; this document defines the catalogue, UX, routing, persistence, safety, and verification contract to implement.
+> **Status: Implemented and verified (`ACLI-042`–`ACLI-044`).** `acli setup [path]`, schema-v3 `structure` persistence/migration, guided selection/reconfiguration, ViewModel scaffold, and verification coverage are implemented; default `doctor` remains read-only.
 
 ## Purpose
 
@@ -170,6 +170,38 @@ Human output includes current structure, target structure, deterministic change 
 - **CLI tests**: simulated interactive input; explicit flag parity; `--dry-run`/`--json`; `--validate` PASSED/FAILED/NOT_RUN; exit codes `0`/`1`/`2`; stdout/stderr separation; no ANSI in JSON.
 - **Automation contract**: one-line deterministic JSON document shape for setup; no prompts in non-interactive mode; help lists all flags.
 - **Real-build verification**: representative selected combinations on macOS and Windows where feasible (at least Room+Hilt+ViewModel Compose, Retrofit+Koin, DataStore+ViewModel XML, and a reconfigure add/change/remove scenario); `doctor`/`validate` clean after apply; generated projects build with `assembleDebug testDebugUnitTest`.
+
+## Verification matrix and evidence (`ACLI-044`)
+
+Environment: Windows, JDK 21 (`%USERPROFILE%\.jdks\temurin-21`), Android SDK `E:\Android`, Gradle Wrapper `9.6.0` in generated projects; verification date 2026-12-25. Implementation/latest commits: feature `89a3861`, CI smoke fix `78ce1e7`, closeout commit follows.
+
+| Behaviour / case | Automated coverage | Result |
+| --- | --- | --- |
+| Existing-project reconfigure add room+hilt (shared single KSP/alias), idempotent rerun, switch room → datastore keeping hilt/KSP | `SetupServiceTest`, `SetupCommandTest` | PASS: deterministic plan, generated files/catalog/build/manifest/config updated, unmodified Room files/catalog entries removed safely |
+| ViewModel state-management add/remove (catalog/deps/`AppViewModel.kt`) | `SetupServiceTest` | PASS: added and removed cleanly |
+| Validation failure rollback (existing project and new project cleanup) | `SetupServiceTest` | PASS: pre-change files restored byte-for-byte / created files removed |
+| Routing/refusals: non-Android non-empty, Java existing, outdated schema (v2), hand-edited generated file conflict | `SetupServiceTest`, `SetupCommandTest` | PASS: safe refusal or conflict, no partial writes |
+| Interactive prompt/confirm/cancel with deterministic input seam | `SetupCommandTest` | PASS: cancel writes nothing; confirm applies |
+| Non-interactive/JSON behavior: missing explicit flags exit `2`, `--dry-run` no writes, apply, no-op rerun, single-line deterministic no-ANSI JSON, `setup --help` | `SetupCommandTest`, `AutomationContractTest` | PASS |
+| Schema v3 loader/init/migration chain (`v1 -> v2 -> v3`, `config-v2-to-v3-structure`, v1/v2/v3 validation, CLI migrate) | `AcliConfigLoaderTest`, `ConfigMigrationEngineTest`, `InitProjectServiceTest`, `InitCommandTest`, `MigrateProjectServiceTest`, `MigrateCommandTest`, `AutomationContractTest` | PASS |
+| New-project create flow with selections + schema-v3 config + Java restrictions | `SetupServiceTest`, `SetupCommandTest` | PASS |
+| Real build: new Kotlin+Compose project with DataStore + Ktor + ViewModel | Local Windows/JDK 21/Android SDK (`acli setup`, then `assembleDebug testDebugUnitTest`) | **BUILD SUCCESSFUL** |
+| Real build: new Kotlin+Compose project with Room + Retrofit + Hilt + ViewModel via `setup --validate`; `doctor`/`validate` JSON clean | Local Windows/JDK 21/Android SDK | **Build validation PASSED**; `doctor`/`validate` valid, 0 findings |
+| Real build: reconfigure that project to DataStore + Ktor + Koin + ViewModel via `setup --validate` (removals + additions) | Local Windows/JDK 21/Android SDK | **Build validation PASSED**; `doctor`/`validate` clean, 0 findings |
+| Docs link integrity | repository link scan | `LINKS_OK` |
+
+Commands verified on Windows/JDK 21:
+
+```powershell
+.\gradlew.bat clean test --rerun-tasks --console=plain
+.\gradlew.bat build installDist --console=plain
+.\build\install\acli\bin\acli.bat setup <new-project> --name ... --package ... --language kotlin --ui compose --database room --networking retrofit --di hilt --state viewmodel --validate
+.\build\install\acli\bin\acli.bat setup <existing-project> --database datastore --networking ktor --di koin --validate
+.\build\install\acli\bin\acli.bat doctor <project> --json
+.\build\install\acli\bin\acli.bat validate <project> --json
+```
+
+Platform limitation: setup-specific real builds and verification ran on Windows only; macOS/Linux execution of the setup feature was not available in this environment (baseline macOS validation was completed 2026-12-24). No Android build/device execution is involved in setup itself unless `--validate` is requested.
 
 ## Non-goals / limitations (v1)
 

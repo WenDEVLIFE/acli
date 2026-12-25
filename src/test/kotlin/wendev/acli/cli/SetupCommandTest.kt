@@ -6,6 +6,7 @@ import wendev.acli.core.application.CreateProjectRequest
 import wendev.acli.core.application.CreateProjectService
 import wendev.acli.core.application.InitProjectRequest
 import wendev.acli.core.application.InitProjectService
+import wendev.acli.core.application.SetupService
 import wendev.acli.core.common.BuildValidator
 import wendev.acli.core.common.ProjectFileWriter
 import wendev.acli.core.domain.ProjectLanguage
@@ -114,6 +115,38 @@ class SetupCommandTest {
         assertContains(config, "version: 3")
         assertContains(config, "  database: datastore")
         assertContains(config, "  stateManagement: viewmodel")
+    }
+
+    @Test
+    fun `interactive setup confirms or cancels without writing on cancel`() = withTempDir { temp ->
+        val cancelTarget = newProject(temp.resolve("cancel"))
+        val cancelInput = ArrayDeque(listOf("2", "", "", "", "n"))
+        val cancelCommand = SetupCommand(
+            SetupService(inspector = ProjectInspector(), buildValidator = BuildValidator { error("unused") }),
+            interactiveOverride = true,
+            readLine = { cancelInput.removeFirstOrNull() },
+        )
+        val cancelled = cancelCommand.test("\"${cancelTarget.toCliPath()}\"")
+
+        assertEquals(0, cancelled.statusCode)
+        assertContains(cancelled.stdout, "Apply these setup changes?")
+        assertContains(cancelled.stdout, "Setup cancelled; no changes were written.")
+        assertFalse(Files.exists(cancelTarget.resolve("app/src/main/kotlin/com/example/demo/data/local/AppDatabase.kt")))
+        assertContains(Files.readString(cancelTarget.resolve("acli.yaml")), "  database: none")
+
+        val applyTarget = newProject(temp.resolve("apply"))
+        val applyInput = ArrayDeque(listOf("2", "", "", "", "y"))
+        val applyCommand = SetupCommand(
+            SetupService(inspector = ProjectInspector(), buildValidator = BuildValidator { error("unused") }),
+            interactiveOverride = true,
+            readLine = { applyInput.removeFirstOrNull() },
+        )
+        val applied = applyCommand.test("\"${applyTarget.toCliPath()}\"")
+
+        assertEquals(0, applied.statusCode)
+        assertContains(applied.stdout, "Applied 4 change(s):")
+        assertTrue(Files.isRegularFile(applyTarget.resolve("app/src/main/kotlin/com/example/demo/data/local/AppDatabase.kt")))
+        assertContains(Files.readString(applyTarget.resolve("acli.yaml")), "  database: room")
     }
 
     @Test
