@@ -19,7 +19,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 | --- | --- |
 | Project | ACLI — Android Command Line Interface |
 | Repository | `acli` (`https://github.com/WenDEVLIFE/acli.git`) |
-| Phase | Phases 1–6 complete (`ACLI-001`–`ACLI-037`); release engineering `ACLI-037` complete; `v1.0.1` published 2026-12-24 UTC (first release `v1.0.0` 2026-12-23 UTC); Phase 7 Safe Remediation and Guided Selection in progress (`ACLI-038`–`ACLI-040` complete; `ACLI-041`–`ACLI-044` planned) |
+| Phase | Phases 1–6 complete (`ACLI-001`–`ACLI-037`); release engineering `ACLI-037` complete; `v1.0.1` published 2026-12-24 UTC (first release `v1.0.0` 2026-12-23 UTC); Phase 7 Safe Remediation and Guided Selection in progress (`ACLI-038`–`ACLI-041` complete; `ACLI-042`–`ACLI-044` planned) |
 | Usable as a CLI? | Implemented for the planned scope — root `AcliCommand` (`--help`, `-h`, `--version`), read-only `inspect`, `validate`, `deps` (report + safe edits), `doctor`, `create` (with optional `--validate`), `init` (`acli.yaml` schema v2 generation), `migrate` (`acli.yaml` versioned migrations), `generate screen` (Compose/XML screens), and `generate integration` (room, datastore, retrofit, ktor, hilt, koin), with `--json` on all commands and normalized automation exit codes; reproducible `zip`/`tar` distributions with checksums and tag-driven release workflow; broader feature catalogue beyond TASK.md does not exist |
 | Build | Gradle build, `test`, `run`, and `installDist` succeed via wrapper (`gradlew.bat build --console=plain`, 230 tests pass) |
 | Tests | **230 tests**: `AcliHelpTest` (4), `ProjectInspectorTest` (12), `InspectCommandTest` (2), `ProjectGeneratorTest` (4), `CreateProjectServiceTest` (10), `CreateCommandTest` (9), `InitProjectServiceTest` (6), `InitCommandTest` (5), `WrapperBuildValidatorTest` (13), `AcliConfigLoaderTest` (10), `ConfigConsistencyCheckerTest` (3), `CompatibilityValidatorTest` (8), `ValidateProjectServiceTest` (4), `ValidateCommandTest` (5), `DependencyReportBuilderTest` (8), `DependenciesReportServiceTest` (2), `DepsCommandTest` (4), `ProjectFileEditorTest` (5), `ProjectFileWriterTest` (3), `DependencyEditServiceTest` (9), `DepsEditCommandTest` (6), `DoctorServiceTest` (5), `DoctorCommandTest` (12), `RemediationServiceTest` (5), `GenerationPlanBuilderTest` (5), `GenerationPlanApplierTest` (7), `IntegrationPlannerTest` (2), `ConfigMigrationEngineTest` (5), `MultiModuleDiagnosticsTest` (5), `AutomationContractTest` (6), `GenerateFeatureServiceTest` (9), `GenerateCommandTest` (6), `GenerateIntegrationServiceTest` (11), `GenerateIntegrationCommandTest` (5), `GenerationMatrixTest` (4), `MigrateProjectServiceTest` (6), `MigrateCommandTest` (5); deterministic, temp directories, no network |
@@ -57,7 +57,7 @@ This file is the **operational task tracker** for ACLI. It holds concrete, actio
 
 **Phase 6 — Advanced Engineering complete. Phases 1–6 are complete (`ACLI-001`–`ACLI-037`). v1.0.1 is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (2026-12-24 UTC; first release v1.0.0, 2026-12-23 UTC).**
 
-**Phase 7 — Safe Remediation and Guided Selection is in progress (`ACLI-038`–`ACLI-040` complete; `ACLI-041`–`ACLI-044` planned/not started).** Plan finalized 2026-12-25; macOS validation completed 2026-12-24 (see the macOS validation status row). Guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24: users select database, networking, DI, and state management in one guided `acli setup` flow instead of running per-option commands manually, and can re-run the CLI later to change the project structure safely. The guided entry point defaults to the current working directory: if it is an existing Android project it opens setup/reconfiguration; otherwise it offers to create a new project and run setup. Finalized decisions are recorded in the Phase 7 section below.
+**Phase 7 — Safe Remediation and Guided Selection is in progress (`ACLI-038`–`ACLI-041` complete; `ACLI-042`–`ACLI-044` planned/not started).** Plan finalized 2026-12-25; macOS validation completed 2026-12-24 (see the macOS validation status row). Safe remediation (`ACLI-038`–`ACLI-041`) is complete. Guided selection/reconfiguration tasks (`ACLI-042`–`ACLI-044`) were added 2026-12-24: users select database, networking, DI, and state management in one guided `acli setup` flow instead of running per-option commands manually, and can re-run the CLI later to change the project structure safely. The guided entry point defaults to the current working directory: if it is an existing Android project it opens setup/reconfiguration; otherwise it offers to create a new project and run setup. Finalized decisions are recorded in the Phase 7 section below.
 
 Phase 6 progress:
 
@@ -249,7 +249,7 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
 
 ## Phase 7 — Safe Remediation and Guided Selection Tasks
 
-**In progress: `ACLI-038`–`ACLI-040` complete (2026-12-25); `ACLI-041`–`ACLI-044` planned, not started.** macOS validation completed 2026-12-24. Task IDs continue after `ACLI-037` (`ACLI-038`–`ACLI-044`).
+**In progress: `ACLI-038`–`ACLI-041` complete (2026-12-25); `ACLI-042`–`ACLI-044` planned, not started.** macOS validation completed 2026-12-24. Task IDs continue after `ACLI-037` (`ACLI-038`–`ACLI-044`).
 
 **Finalized plan decisions (2026-12-25):**
 
@@ -305,7 +305,7 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Verification (2026-12-25, Windows/JDK 21): `gradlew.bat clean test --rerun-tasks --console=plain` -> 230 tests, 0 failures; `gradlew.bat build installDist --console=plain` -> `BUILD SUCCESSFUL`; docs link check `LINKS_OK`. Remediation-specific execution on macOS/Linux was not available in this Windows environment; baseline macOS validation was completed 2026-12-24.
   - **Note:** Verification complete; docs/verification-matrix closeout remains `ACLI-041`.
 
-- [ ] **ACLI-041 — Document Phase 7 remediation behavior, limitations, and verification matrix**
+- [x] **ACLI-041 — Document Phase 7 remediation behavior, limitations, and verification matrix**
   - **Goal:** Make the remediation scope discoverable and honest about what is and is not auto-fixable.
   - **Depends on:** ACLI-038–ACLI-040; docs rules in AGENTS.md.
   - **Scope hints:** Finalize `docs/specifications/safe-remediation.md`, update `docs/specifications/cli-commands.md` (`doctor --fix` syntax/behavior), automation JSON contract notes, README/TASK/status/limitations, roadmap status, and record real verification evidence (macOS/Windows where available).
@@ -313,7 +313,10 @@ All Phase 4 tasks (`ACLI-024`–`ACLI-028`) are complete; see Completed Tasks.
     - Docs explain the remediation catalogue, `--dry-run`/`--fix` safety semantics, exit codes/JSON, rollback, and explicit non-goals (no compatibility/dependency auto-fixes in v1).
     - README and TASK reflect implemented status only after evidence is recorded; limitations remain explicit.
     - Documentation link check passes and `TASK.md` task evidence is recorded when executed.
-  - **Note:** Planned only; no code changes yet.
+  - **Evidence:**
+    - Finalized `docs/specifications/safe-remediation.md` with verification matrix/evidence (`ACLI-040`/`ACLI-041`), commands/results (230 tests/0 failures; build/installDist success; docs `LINKS_OK`; temp Compose smoke dry-run/apply/no-op), platform limitation (Windows remediation verification; baseline macOS validation 2026-12-24), and explicit non-goals.
+    - Updated `docs/specifications/cli-commands.md` (`doctor --fix`/`--dry-run` syntax, behavior, exit codes, safety), `docs/specifications/cli-automation.md` (exit codes, additive `remediation` JSON shape, doctor row, styling/limitations, related links), `README.md` (status/row/limitations/docs table), `docs/roadmap.md` status, `docs/development/testing.md` remediation coverage note, and `TASK.md`.
+  - **Note:** Documentation and verification matrix complete; remediation track `ACLI-038`–`ACLI-041` complete.
 
 - [ ] **ACLI-042 — Define the guided selection and reconfiguration catalogue/UX contract**
   - **Goal:** Let users choose project structure options (database, networking, DI, state management) in one guided flow instead of running `acli generate integration ...` per feature, and re-run the CLI later to change the structure safely.
@@ -627,6 +630,6 @@ Known dependencies between tasks:
 9. **Phase 4 exit** — ACLI-024–ACLI-028 complete (`acli.yaml` loader/validator, `acli validate`, `acli deps` report + safe edits, `acli doctor`). (Reached.)
 10. **Phase 5 exit — Code Generation** — ACLI-029–ACLI-033 complete (ADR-003 accepted; generation change-plan boundary; `acli generate screen`; `acli generate integration` for Room/DataStore/Retrofit/Ktor/Hilt/Koin; validation matrix and documentation). (Reached.)
 11. **Phase 6 exit — Advanced Engineering** — ACLI-034–ACLI-037 complete (migration engine, advanced multi-module diagnostics, CI/automation contract, and release engineering with Apache-2.0 license, reproducible distribution, checksums, and tag-driven release workflow); v1.0.0 published 2026-12-23 UTC. (Reached.)
-12. **Phase 7 exit — Safe Remediation and Guided Selection (in progress)** — ACLI-038–ACLI-044: deterministic `doctor --fix` remediation catalogue with dry-run preview, conflict checks, rollback, post-apply validation, tests, and documentation, plus guided selection/reconfiguration (database, networking, DI, state management) with safe re-run changes and non-interactive parity. (`ACLI-038`–`ACLI-040` complete 2026-12-25; `ACLI-041`–`ACLI-044` not started.)
+12. **Phase 7 exit — Safe Remediation and Guided Selection (in progress)** — ACLI-038–ACLI-044: deterministic `doctor --fix` remediation catalogue with dry-run preview, conflict checks, rollback, post-apply validation, tests, and documentation, plus guided selection/reconfiguration (database, networking, DI, state management) with safe re-run changes and non-interactive parity. (`ACLI-038`–`ACLI-041` complete 2026-12-25; `ACLI-042`–`ACLI-044` not started.)
 
 Each milestone is reached only when the corresponding tasks are checked in "Completed Tasks" with recorded evidence.

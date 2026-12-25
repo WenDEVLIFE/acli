@@ -7,16 +7,16 @@
 - Commands never prompt for input and never read stdin in normal operation. All choices, confirmations, and destructive operations are explicit options/flags (`--force`, `--dry-run`, `--validate`, etc.).
 - Refusals (existing files, conflicts, unsupported projects) fail with a non-zero exit code and a concise stderr message; ACLI never waits for a human response.
 - No secrets or credentials are printed; environment variables are not dumped.
-- Human-readable output remains plain text on stdout and stable for scripts. `--json` is opt-in and changes only the normal success/finding output of the command.
+- Command output goes to stdout and errors/diagnostic summaries to stderr. Human output uses Mordant styling on interactive terminals (shared `TerminalUi`) and degrades to plain text without ANSI when redirected/captured; `--json` is opt-in and changes only the normal success/finding output of the command.
 
 ## Exit-code contract
 
 | Exit code | Meaning | Streams |
 | --- | --- | --- |
 | `0` | Success, including `--help`, `--version`, dry-run results, already-current migrations, and findings that are WARNING/INFO only | command output (human or JSON) on stdout; stderr empty unless validation/doctor emitted a summary for blocking findings |
-| `1` | Operational failure: missing/unreadable target, unsupported project, conflict/duplicate, invalid/unmigratable source, build validation `FAILED`, migration validation rollback | concise error on stderr; stdout empty unless a command prints its JSON result before exiting (see JSON contract) |
-| `2` | Usage error: invalid or missing arguments/options, invalid names/packages/values, unsupported language/UI combinations; Clikt parse/usage errors are normalized to `2` | usage/error message on stderr; stdout empty |
-| `3` | Blocking findings from `acli validate` or `acli doctor` (one or more `ERROR` findings) | report (human or JSON) on stdout; short summary on stderr |
+| `1` | Operational failure: missing/unreadable target, unsupported project, conflict/duplicate, invalid/unmigratable source, build validation `FAILED`, migration validation rollback, remediation conflict/apply failure/rollback | concise error on stderr; stdout empty unless a command prints its JSON result before exiting (see JSON contract) |
+| `2` | Usage error: invalid or missing arguments/options, invalid names/packages/values, unsupported language/UI combinations, `--dry-run` without `--fix`; Clikt parse/usage errors are normalized to `2` | usage/error message on stderr; stdout empty |
+| `3` | Blocking findings from `acli validate` or `acli doctor` (one or more `ERROR` findings, including remaining findings after `doctor --fix`) | report (human or JSON) on stdout; short summary on stderr |
 | `4` | Unexpected internal exception | concise `Error: unexpected failure: ...` on stderr without a stack trace by default |
 
 ## Machine-readable output (`--json`)
@@ -51,13 +51,21 @@ Every command/subcommand supports an explicit `--json` flag (documented in `--he
 
 **Build validation** (null when not requested): `{"status":"PASSED|FAILED|NOT_RUN","command":["gradlew.bat","..."],"exitCode":0,"reason":null}`
 
+**Remediation result** (additive `remediation` object on `doctor --fix --json`):
+
+```json
+{"enabled":true,"dryRun":false,"catalogueVersion":"acli-remediation-catalogue/1","applied":true,"rolledBack":false,"failureMessage":null,"actions":[{"ruleId":"config-mismatch","field":"project.name","configured":"Wrong App","detected":"Demo App","detectedSource":"settings.gradle.kts","status":"applied","reason":null}],"changes":["update acli.yaml: align project.name to 'Demo App' (was 'Wrong App')"]}
+```
+
+`status` is one of `fixable`, `applied`, `skipped`, `not-auto-fixable`; `changes` are deterministic `GenerationChangePlan.preview()` strings. `rolledBack: true` includes `failureMessage` and exits `1` after printing JSON.
+
 ### Commands
 
 | Command | JSON fields |
 | --- | --- |
 | `inspect` | `schemaVersion`, `command:"inspect"`, `target`, `projectName` (string Fact), `androidProject` (boolean Fact), `gradleWrapperVersion`/`agpVersion`/`kotlinPluginVersion` (string Facts), `versionCatalog` (`present` boolean Fact, `versions` sorted object, `libraries`/`plugins` sorted by alias), `modules` (`name`, `directory`, `buildScript`, `pluginIds`, `pluginVersions` sorted object, `applicationId`, `namespace`, `languages` (`kotlin`/`java` boolean Facts), `ui` (`compose` boolean Fact, `xmlLayoutCount` integer Fact), `androidSdk` (`compileSdk`/`minSdk`/`targetSdk` integer Facts), `manifest`, `jdkVersion`, `dependencies` (`configuration`, `declaration`, `coordinate` string Fact)), `diagnostics` (`severity`, `code`, `message`, `source` (`path`, `detail`), `remediation`). |
 | `validate` | `schemaVersion`, `command:"validate"`, `target`, `valid` (boolean: no ERROR findings), `summary`, `findings`. With ERROR findings: JSON is printed on stdout, stderr gets `Validation failed with N blocking finding(s).`, exit `3`. |
-| `doctor` | `schemaVersion`, `command:"doctor"`, `target`, `summary`, `findings`. With ERROR findings: JSON is printed on stdout, stderr gets `Doctor found N blocking finding(s).`, exit `3`. |
+| `doctor` | `schemaVersion`, `command:"doctor"`, `target`, `summary`, `findings`. With `--fix`, adds `remediation` (`enabled`, `dryRun`, `catalogueVersion`, `applied`, `rolledBack`, `failureMessage`, `actions`, `changes`). With ERROR findings: JSON is printed on stdout, stderr gets `Doctor found N blocking finding(s).`, exit `3`; rollback prints JSON then exits `1` with a stderr summary. |
 | `deps` (report) | `schemaVersion`, `command:"deps"`, `target`, `catalog` (same shape as inspect `versionCatalog`), `modules` (`name`, `directory`, `buildScript`, `dependencies`), `findings`. Exit `0` even with findings. |
 | `deps add\|remove\|update`, `deps catalog add\|update\|remove` | `schemaVersion`, `command` (e.g. `"deps add"`, `"deps catalog add"`), `result` (`dry-run`/`applied`/`rolled-back`), `dryRun`, `applied`, `rolledBack`, `changes` (`path`, `description`), `buildValidation`. Validation failure prints the rolled-back JSON then exits `1` with a stderr summary. |
 | `create` | `schemaVersion`, `command:"create"`, `target`, `result` (`created`/`dry-run`), `dryRun`, `files` (relative paths), `buildValidation`. Validation `FAILED` prints JSON then exits `1`. |
@@ -125,8 +133,9 @@ The smoke check requires no Android SDK or network; `validate`/`doctor` operate 
 ## Limitations
 
 - JSON is the only structured format; a `--format` option or JSON schema files are not provided.
-- Human output remains plain text without a stability guarantee for exact wording; scripts should use `--json` and exit codes.
-- Non-interactive behavior relies on explicit options; ACLI has no interactive prompt mode.
+- Human output uses Mordant styling on interactive terminals and plain text when captured/redirected; exact wording is not a stability guarantee for scripts (use `--json` and exit codes).
+- Non-interactive behavior relies on explicit options; ACLI has no interactive prompt mode (Phase 7 guided setup is planned, not implemented).
+- `doctor --fix` is limited to catalogue-v1 supported `config-mismatch` scalar edits in `acli.yaml`; compatibility, dependency, build, manifest, and source findings are never auto-fixed. Default `doctor` remains read-only.
 - Unexpected internal exceptions exit `4` with a concise message and no stack trace by default; no verbose stack-trace flag is implemented yet.
 
 ## Related documents
@@ -134,5 +143,6 @@ The smoke check requires no Android SDK or network; `validate`/`doctor` operate 
 - [cli-commands.md](cli-commands.md) — command syntax and behavior
 - [compatibility-rules.md](compatibility-rules.md) — validation/doctor rule catalogue
 - [multi-module-diagnostics.md](multi-module-diagnostics.md) — multi-module diagnostic rules
+- [safe-remediation.md](safe-remediation.md) — `doctor --fix`, `acli-remediation-catalogue/1`, and safety contract
 - [docs/development/testing.md](../development/testing.md) — automated coverage and CI
-- [TASK.md](../../TASK.md) — task evidence (`ACLI-036`)
+- [TASK.md](../../TASK.md) — task evidence (`ACLI-036`, `ACLI-038`–`ACLI-041`)

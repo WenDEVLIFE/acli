@@ -1,6 +1,6 @@
 # Safe Remediation Contract and Catalogue
 
-> **Status: Implemented (`ACLI-039`) and verified (`ACLI-040`); closeout docs tracked by `ACLI-041`.** `acli doctor [path] --fix [--dry-run]` applies catalogue-v1 supported `config-mismatch` scalar edits to `acli.yaml`; default `doctor` remains read-only.
+> **Status: Implemented and verified (`ACLI-038`–`ACLI-041`).** `acli doctor [path] --fix [--dry-run]` applies catalogue-v1 supported `config-mismatch` scalar edits to `acli.yaml`; default `doctor` remains read-only.
 
 ## Purpose
 
@@ -173,6 +173,36 @@ Existing `doctor --json` fields remain unchanged (`schemaVersion` stays `1`; add
 - CLI tests: default `doctor` unchanged; `--fix`, `--dry-run`, `--json`, help text, exit codes (`0`/`1`/`3`/`2`), unsupported/non-Android/missing targets.
 - Automation tests: single-line deterministic JSON with no ANSI, stderr separation, exit-code mapping.
 - Representative fixture tests: v1/v2 `acli.yaml` with supported mismatches, ambiguous/multi-module mismatches, invalid config, and unfixable compatibility/dependency findings.
+
+## Verification matrix and evidence (`ACLI-040`/`ACLI-041`)
+
+Environment: Windows, JDK 21 (`%USERPROFILE%\.jdks\temurin-21`), Gradle Wrapper `9.3.0`; verification date 2026-12-25. Commits: implementation `0ba69a2`, verification coverage `dd4ed48`.
+
+| Behaviour / case | Automated coverage | Result |
+| --- | --- | --- |
+| All catalogue-v1 scalar fields (name, namespace, applicationId, language, ui, build.gradle/agp/kotlin, compileSdk/minSdk/targetSdk) | `RemediationServiceTest` (`applies all catalogue v1 scalar fields...`) | PASS: all applied, quoted/unquoted style preserved, post-fix findings empty |
+| Dry-run preview writes nothing | `RemediationServiceTest`, `DoctorCommandTest`, `AutomationContractTest` | PASS: deterministic preview, file unchanged |
+| Apply updates only mismatched scalar fields; comments/line endings/unrelated content preserved | `RemediationServiceTest` | PASS: exact expected content; comments and inline comment preserved |
+| Remaining blocking finding exits `3` after applying supported fixes | `DoctorCommandTest` (`doctor fix applies supported mismatch but exits 3...`) | PASS: config fixed, blocking compatibility finding reported |
+| Schema v1 `project.package` mismatch / unsupported finding reporting | `RemediationServiceTest` | PASS: `not-auto-fixable` with migrate guidance, no writes |
+| Conflict after planning refuses apply | `RemediationServiceTest` + `GenerationPlanApplierTest` | PASS: `GenerationConflictException`, concurrent edit untouched |
+| Post-apply validation failure rolls back byte-for-byte | `RemediationServiceTest` (post-apply validator seam) | PASS: original bytes restored, actions `skipped`, findings retained |
+| Rerun idempotence / clean no-op | `RemediationServiceTest`, `DoctorCommandTest`, `AutomationContractTest` | PASS: no changes, exit `0` |
+| `doctor --fix --json` additive shape, one-line deterministic JSON, no ANSI | `AutomationContractTest` | PASS: dry-run/apply/no-op JSON fields and ordering verified |
+| Default `doctor` read-only behavior unchanged | Existing `DoctorCommandTest`, `AutomationContractTest`, `DoctorServiceTest` | PASS |
+| `--dry-run` without `--fix` usage error | `DoctorCommandTest` | PASS: exit `2`, no writes |
+| Docs link integrity | repository link scan | `LINKS_OK` |
+
+Commands verified on Windows/JDK 21:
+
+```powershell
+.\gradlew.bat clean test --rerun-tasks --console=plain   # 230 tests, 0 failures
+.\gradlew.bat build installDist --console=plain          # BUILD SUCCESSFUL
+```
+
+Runtime smoke on a temporary Kotlin+Compose project: `doctor --fix --dry-run` previewed `update acli.yaml: align project.name to 'Demo App' (was 'Wrong App')` without writes; `doctor --fix` updated `acli.yaml`, re-diagnosed with no findings, exit `0`; rerun `doctor --fix --json` emitted a single-line JSON no-op with empty `actions`/`changes`.
+
+Platform limitation: remediation-specific runtime verification was executed on Windows only; macOS/Linux remediation execution was not available in this environment (baseline project macOS validation was completed 2026-12-24). Verification changes only `acli.yaml`; no Android build/device execution is involved.
 
 ## Explicit non-goals
 
