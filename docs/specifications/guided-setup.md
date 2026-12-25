@@ -1,0 +1,190 @@
+# Guided Setup and Reconfiguration Contract
+
+> **Status: Planned (design accepted in `ACLI-042`; implementation tracked by `ACLI-043`–`ACLI-044`).** `acli setup` does not exist in code yet; this document defines the catalogue, UX, routing, persistence, safety, and verification contract to implement.
+
+## Purpose
+
+`acli setup [path]` is the guided entry point for choosing project structure options in one flow instead of running several `acli generate integration` commands manually. Running the same command again on an existing project shows the current structure and applies only the requested safe changes.
+
+Structure options are catalogue-backed and deterministic; there is no speculative or AI-generated code. Explicit flags provide automation parity, and non-interactive/CI/`--json` modes never prompt.
+
+## Command shape
+
+```text
+acli setup [path]
+  [--database <none|room|datastore>]
+  [--networking <none|retrofit|ktor>]
+  [--di <none|hilt|koin>]
+  [--state <none|viewmodel>]
+  [--name <name>] [--package <package>] [--application-id <id>]
+  [--language <kotlin|java>] [--ui <compose|xml>]
+  [--dry-run] [--validate] [--json]
+```
+
+- `path` defaults to the current working directory.
+- The primary entry point is **`acli setup`**; there is no `acli create --interactive` mode.
+- Interactive prompts appear only when running on an interactive TTY with no explicit structure-selection flags and without `--json`. Invoking `acli setup` is itself the explicit opt-in.
+- Explicit selection flags (or `--json`) select non-interactive mode: no prompts are shown, and the selected options are planned/applied deterministically.
+- `--dry-run` prints the deterministic plan preview and writes nothing.
+- `--validate` runs the project's own Gradle wrapper (`assembleDebug testDebugUnitTest --console=plain`) after apply, with the existing `BuildValidator` semantics: `PASSED` keeps changes; `FAILED` restores pre-change files and exits `1`; `NOT RUN` keeps changes and exits `0` with the reason reported.
+
+## Selection catalogue v1
+
+Catalogue identifier: `acli-structure-catalogue/1`.
+
+All groups are **single-select**, with default `none`. Group order is fixed: `database`, `networking`, `di`, `stateManagement`.
+
+| Group / CLI flag | Options (default first) | Generated behavior |
+| --- | --- | --- |
+| `database` / `--database` | `none`, `room`, `datastore` | `room`: existing Room integration — catalog `room-runtime`/`room-ktx`/`room-compiler` `2.8.5`, KSP plugin `2.3.16`, `data/local/AppDatabase.kt`. `datastore`: `androidx-datastore-preferences` `1.3.0`, `data/local/UserPreferences.kt`. |
+| `networking` / `--networking` | `none`, `retrofit`, `ktor` | `retrofit`: `retrofit`/`retrofit-converter-gson` `3.0.0`, `data/remote/ApiClient.kt`. `ktor`: Ktor client core/okhttp/content-negotiation/kotlinx-json `3.5.4`, `data/remote/HttpClientFactory.kt`. |
+| `di` / `--di` | `none`, `hilt`, `koin` | `hilt`: `hilt-android`/`hilt-compiler` `2.61`, KSP `2.3.16` + Hilt plugin `2.61`, `AppApplication.kt`, manifest `android:name="<package>.AppApplication"`. `koin`: `koin-android` `4.2.2`, `koin-androidx-compose` `4.2.2` for Compose, `di/AppModule.kt`. |
+| `stateManagement` / `--state` | `none`, `viewmodel` | `viewmodel`: add `androidx-lifecycle-viewmodel-ktx` `2.9.4` and `kotlinx-coroutines-android` `1.10.2` to the Version Catalog/module, and generate `presentation/AppViewModel.kt` with a deterministic `AppUiState` + `StateFlow` ViewModel scaffold (Kotlin only). |
+
+All generated source paths are under `app/src/main/kotlin/<packagePath>/` (existing integration conventions apply). Versions are pinned deterministically; they must be validated by the real-build matrix when implemented and changed only with new evidence.
+
+### Combination rules
+
+- Groups combine freely (for example `room` + `retrofit` + `hilt` + `viewmodel`), reusing shared KSP plugin/catalog entries exactly as the existing integration planner does.
+- Single-select means switching an option (for example `room` → `datastore`, `hilt` → `koin`) requires removing the previous option and adding the new one through the reconfiguration rules below; both cannot be active in the same group.
+- Structure options are **Kotlin-only**:
+  - Existing Java Android projects are refused for reconfiguration with exit `2` and guidance to use Kotlin or XML/manual setup.
+  - New `java` + `xml` projects may be created only when all four groups are `none`; any non-`none` structure option is rejected (exit `2`).
+  - `java` + `compose` remains rejected by the existing create rules.
+- Kernel/default versions are pinned to the existing template/integration versions (Gradle `9.6.0`, AGP `9.5.3`, Kotlin `2.4.10`, compile/target SDK `36`, min SDK `24`); setup never rewrites project toolchain versions.
+
+## Routing (target defaults to cwd)
+
+Before any write, `acli setup [path]` classifies the target:
+
+| Target state | Behavior |
+| --- | --- |
+| Existing recognized native Android project | Guided reconfiguration: inspect facts, load `acli.yaml`, show current structure, collect changes, plan, confirm (interactive) / apply (explicit flags), validate/re-diagnose. |
+| Missing or empty directory | Guided create-new-project flow: collect `name`, `package` (with optional `application-id`), `language`, `ui` if not provided, then run selection flow. Apply creates the project through the existing `CreateProjectService` boundary and persists schema-v3 `acli.yaml`. |
+| Non-empty non-Android directory | Safe refusal (`exit 1`) with guidance; no writes. |
+| Missing/unreadable path permissions or invalid flags | Operational error (`exit 1`) / usage error (`exit 2`) respectively; no writes. |
+
+Additional routing details:
+
+- Existing project with `acli.yaml` schema **v1/v2**: refuse with clear guidance to run `acli migrate` first (exit `1`); setup never migrates implicitly.
+- Existing project without `acli.yaml`: allowed; apply may create `acli.yaml` schema v3 with the selected structure after confirmation (interactive) or with explicit flags (non-interactive). `--dry-run` previews the config creation without writing.
+- Non-interactive selection defaults: for an **existing** project, unspecified structure flags preserve the current `acli.yaml` selections (`none` if no config exists); for a **new** project, unspecified groups default to `none`.
+- Non-TTY/`--json` without explicit selection flags (or missing required create inputs for a new project) exits `2` with guidance and never prompts.
+- `acli setup` never runs Gradle unless `--validate` is passed.
+
+## Interactive UX
+
+- Prompts use Clikt/Mordant terminal interaction and appear only on an interactive TTY without explicit flags/`--json`.
+- Flow: show target/current structure (if existing) → select each group (keyboard multi/single-select; single-select per group with `none` first) → for new projects collect name/package/language/UI → show deterministic summary and change-plan preview → ask confirmation → apply or cancel.
+- Cancellation is explicit: no files are written, no config is created/modified, and the command reports cancellation with exit `0`.
+- Non-interactive `--json` output follows the automation contract: one compact deterministic JSON object on stdout, no ANSI, errors on stderr, never prompts.
+
+## `acli.yaml` schema version 3 and migration
+
+Schema version 3 adds a required top-level `structure` mapping:
+
+```yaml
+version: 3
+
+structure:
+  database: none          # none | room | datastore
+  networking: none        # none | retrofit | ktor
+  di: none                # none | hilt | koin
+  stateManagement: none   # none | viewmodel
+```
+
+Rules:
+
+- The loader accepts schema versions `1`, `2`, and `3`; version 3 requires the complete `structure` block with valid enum values and no unknown fields.
+- Version 1/2 files reject a `structure` block (existing strict unknown-field policy); v3 remains strict.
+- `acli init` writes schema version `3` with all structure groups `none` (no detection of existing integrations in this scope).
+- Migration catalogue adds contiguous step **`config-v2-to-v3-structure`** (`v2 -> v3`, "Add structure selections"): bumps `version` to `3` and inserts the `structure` block with all values `none` before `templates:` when present (otherwise appends it), preserving comments/unrelated content. The full chain becomes `v1 -> v2 -> v3`.
+- `acli setup` requires the current schema version (`3`); older files are refused with a clear `acli migrate` guidance and no writes. New config creation (existing project without `acli.yaml`) writes v3 directly.
+- `acli validate`/`acli doctor` treat v3 structure values as configuration to persist; they do not derive authoritative project state from them when project files disagree (existing integration findings remain the source of truth).
+
+## Selection persistence and re-run semantics
+
+The `structure` block records the last applied selections. Setup computes the target selections, then diffs:
+
+1. **Load current state**: `acli.yaml` structure selections (or all `none` + absent config) and live project state (catalog/build/source/manifest).
+2. **Compute additions/changes**: map target selections to existing integration/state generation operations through `GenerationChangePlan` (deterministic order: database, networking, di, stateManagement; combined KSP/plugin reuse).
+3. **Compute removals** for deselected options (switching or setting `none`):
+   - Remove generated source files only when they exactly match the deterministic template content for the previous package/language/UI (unmodified generated output).
+   - Remove catalog entries, module dependency/plugin lines, and manifest `android:name` registrations only when they exactly match the previously generated entries and are not referenced elsewhere.
+   - If any generated file was hand-edited, or an entry/file cannot be proven to be ACLI-generated/unmodified, refuse the whole reconfiguration with a conflict message and exit `1`; write nothing. The user can resolve manually and rerun.
+4. **No-op**: target equals current selections and project state matches generated expectations → no writes, exit `0`, deterministic no-change output.
+5. **Apply**: build one combined change plan (source/catalog/build/manifest/config), preflight all conflicts before writing, apply atomically via `GenerationPlanApplier`, re-diagnose (`doctor`/`validate` heuristics) after apply. If `--validate` is requested and fails, restore every changed/created/deleted file including `acli.yaml` and exit `1`.
+6. **Idempotence**: rerunning the same selections after a successful apply produces no changes and exits `0`. Cancellation and dry-run never write.
+7. **Never overwrite user code**: existing generated paths that do not match the expected template or manual edits are conflicts; setup never silently overwrites, deletes, or rewrites unrelated files.
+
+The `acli.yaml` structure update is part of the same change plan; it is written only after all target operations are composed and preflight checks pass.
+
+## Preview, confirmation, and JSON output
+
+Human output includes current structure, target structure, deterministic change preview (`create`/`update`/`delete` lines), validation result, and next-step guidance. On cancellation/no-op it says so explicitly and writes nothing.
+
+`acli setup --json` emits one compact deterministic JSON object (schema version `1`, additive new command shape):
+
+```json
+{
+  "schemaVersion": 1,
+  "command": "setup",
+  "target": "/abs/path",
+  "mode": "reconfigure",
+  "result": "applied",
+  "dryRun": false,
+  "currentSelections": {"database": "none", "networking": "none", "di": "none", "stateManagement": "none"},
+  "selections": {"database": "room", "networking": "retrofit", "di": "hilt", "stateManagement": "viewmodel"},
+  "changes": ["update gradle/libs.versions.toml: ..."],
+  "rolledBack": false,
+  "failureMessage": null,
+  "configFile": "acli.yaml",
+  "buildValidation": null
+}
+```
+
+- `mode`: `reconfigure` for existing Android projects, `create` for new/missing/empty directories.
+- `result`: `applied`, `dry-run`, `no-op`, `cancelled`, or `rolled-back`.
+- `changes`: deterministic `GenerationChangePlan.preview()` strings.
+- Non-TTY/`--json` without explicit selection flags or missing create inputs: exit `2`, stdout empty, guidance on stderr.
+
+## Exit codes and automation contract
+
+| Condition | Exit code |
+| --- | --- |
+| Applied, dry-run preview, no-op, or interactive cancellation | `0` |
+| Conflict, apply/validation failure/rollback, unsafe non-Android non-empty target, outdated `acli.yaml` schema requiring migration | `1` |
+| Usage errors, missing required create inputs, non-TTY/`--json` without explicit selection flags, Java existing project reconfiguration, Java+Compose, Java with non-`none` structure selection | `2` |
+| Unexpected exception | `4` (global mapping) |
+
+- Interactive prompting only on explicit invocation in a TTY; `--json`, CI, piped output, and non-interactive flags never prompt or read stdin.
+- `--validate` uses the project's own Gradle wrapper only when explicitly requested; missing SDK/reason -> `NOT RUN` (kept, exit `0`); wrapper failure -> rollback, exit `1`.
+- `--dry-run` writes nothing even if `--validate` is present (validation reports `NOT RUN`/not executed).
+- No secrets or sensitive values in output; target paths normalized to `/` in JSON.
+
+## Verification and test plan (`ACLI-044`)
+
+- **Catalogue/planner unit tests**: every group/option generates deterministic expected operations; `viewmodel` scaffold/deps; single-select mapping; Kotlin-only enforcement; no speculative changes.
+- **Config v3 tests**: loader accepts v1/v2/v3, rejects unknown/invalid `structure` fields; `acli init` writes v3; `config-v2-to-v3-structure` migration preserves comments/order, round-trips v1→v2→v3, backs up/validates/rolls back.
+- **Service/flow tests**: existing-project reconfiguration add/change/remove; missing/empty create-new + setup; non-empty non-Android refusal; non-TTY refusal; cancellation/no-op; conflict refusal for hand-edited files; combined multi-group generation with shared KSP; rollback on write/validation failure; rerun idempotence.
+- **CLI tests**: simulated interactive input; explicit flag parity; `--dry-run`/`--json`; `--validate` PASSED/FAILED/NOT_RUN; exit codes `0`/`1`/`2`; stdout/stderr separation; no ANSI in JSON.
+- **Automation contract**: one-line deterministic JSON document shape for setup; no prompts in non-interactive mode; help lists all flags.
+- **Real-build verification**: representative selected combinations on macOS and Windows where feasible (at least Room+Hilt+ViewModel Compose, Retrofit+Koin, DataStore+ViewModel XML, and a reconfigure add/change/remove scenario); `doctor`/`validate` clean after apply; generated projects build with `assembleDebug testDebugUnitTest`.
+
+## Non-goals / limitations (v1)
+
+- No multi-group multi-select within a group; no additional groups beyond database/networking/DI/stateManagement in v1.
+- No Groovy DSL, custom catalog paths, multi-module generation (setup targets the primary app module), or Java structure options.
+- No automatic removal of hand-edited generated code; conflicts refuse and require manual resolution.
+- No device/emulator runtime tests, release/minified builds, or arbitrary third-party template mutation.
+- No implicit schema migration of existing `acli.yaml`; the user runs `acli migrate` explicitly.
+- No AI-generated code or prose-driven edits; every operation comes from the pinned catalogue.
+
+## Related documents
+
+- [cli-commands.md](cli-commands.md) — command syntax/exit-code contract
+- [cli-automation.md](cli-automation.md) — JSON/stream/non-interactive contract
+- [project-configuration.md](project-configuration.md) — `acli.yaml` schema and migrations
+- [generation-matrix.md](generation-matrix.md) — existing integration generation catalogue and real-build validation
+- [safe-remediation.md](safe-remediation.md) — Phase 7 remediation catalogue/safety contract
+- [TASK.md](../../TASK.md) — Phase 7 tasks (`ACLI-042`–`ACLI-044`)

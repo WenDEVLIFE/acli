@@ -210,7 +210,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 7 — Safe Remediation and Guided Selection
 
-**Status: In progress — plan finalized 2026-12-25; `ACLI-038`–`ACLI-041` complete** (safe remediation design, implementation, verification, and docs); `ACLI-042`–`ACLI-044` (guided selection/reconfiguration) planned, not started. macOS validation completed 2026-12-24.
+**Status: In progress — plan finalized 2026-12-25; `ACLI-038`–`ACLI-042` complete** (safe remediation design/implementation/verification/docs and guided setup catalogue/UX contract); `ACLI-043`–`ACLI-044` (guided selection/reconfiguration implementation and verification) planned, not started. macOS validation completed 2026-12-24.
 
 **Outcome:** `doctor` findings can be converted into deterministic, safe fixes without weakening the read-only default or the explicit change boundary, and users can choose project structure options (database, networking, DI, state management) in one guided flow and re-run the CLI to change them safely.
 

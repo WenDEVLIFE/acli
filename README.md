@@ -188,6 +188,7 @@ In short: keep changes focused, add tests for behavior, run the wrapper build be
 | [docs/specifications/cli-commands.md](docs/specifications/cli-commands.md) | CLI command surface, behavior, and exit-code contract |
 | [docs/specifications/cli-automation.md](docs/specifications/cli-automation.md) | Implemented non-interactive, exit-code, stream, and `--json` automation contract + CI smoke usage (`ACLI-036`) |
 | [docs/specifications/safe-remediation.md](docs/specifications/safe-remediation.md) | Implemented and verified safe remediation contract and `acli-remediation-catalogue/1` for `doctor --fix` (`ACLI-038`–`ACLI-041`) |
+| [docs/specifications/guided-setup.md](docs/specifications/guided-setup.md) | Planned guided selection/reconfiguration catalogue and UX contract for `acli setup` (`ACLI-042`; implementation `ACLI-043`–`ACLI-044`) |
 | [docs/specifications/project-configuration.md](docs/specifications/project-configuration.md) | `acli.yaml` schema versions 1/2, validation rules, and versioned migrations (`ACLI-024`, `ACLI-034`) |
 | [docs/specifications/android-support.md](docs/specifications/android-support.md) | Android technology support matrix (implemented/partial/planned) |
 | [docs/specifications/generation-matrix.md](docs/specifications/generation-matrix.md) | Implemented generation catalogue, automated matrix coverage, real-build validation results, and limitations (`ACLI-031`–`ACLI-033`) |

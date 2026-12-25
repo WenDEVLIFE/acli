@@ -191,6 +191,18 @@ Only `acli`, `acli --help`, `acli --version`, `acli inspect [path]`, `acli valid
 - **Multi-module diagnostics (`ACLI-035`):** `doctor` also reports cross-module consistency findings (duplicate/missing namespaces, SDK/JDK/plugin version mismatches, and `conflicting-module-dependency-version` from the dependency report) with severity, evidence, and remediation; `acli doctor` exits `3` when any ERROR finding exists. See [multi-module-diagnostics.md](multi-module-diagnostics.md).
 - **Safe remediation (`ACLI-038`–`ACLI-039`):** catalogue `acli-remediation-catalogue/1` auto-fixes only supported `config-mismatch` fields backed by HIGH-confidence detected facts; compatibility/dependency findings and unsafe/ambiguous mismatches remain not auto-fixable. Contract and safety details: [safe-remediation.md](safe-remediation.md).
 
+## Planned guided setup (`ACLI-042`–`ACLI-044`)
+
+`acli setup [path]` is designed but not implemented yet. It guides single-select structure choices (`database`, `networking`, `di`, `stateManagement`) for new or existing Kotlin Android projects, re-runs safely to reconfigure, supports TTY-only interactive prompts with explicit automation flags, and persists selections in `acli.yaml` schema version 3. See [guided-setup.md](guided-setup.md) for the full catalogue, routing/UX, migration, safety, JSON, exit-code, and verification contract.
+
+```bash
+# Planned, not runnable yet:
+acli setup
+acli setup path/to/project --dry-run
+acli setup path/to/project --database room --networking retrofit --di hilt --state viewmodel
+acli setup path/to/project --json
+```
+
 ## Planned examples (not runnable)
 
 The following illustrate the intended command shape. `acli --help`, `acli --version`, `acli inspect [path]`, `acli validate [path]`, `acli deps [path]`, `acli doctor [path]`, `acli create ...`, `acli init [path]`, `acli migrate [path]`, `acli generate screen <Name>`, and `acli generate integration <name>` are runnable today (for example through `gradlew.bat run --args="inspect ."`). The remaining commands are **planned examples; not runnable**, and command names, arguments, and options may change before implementation.

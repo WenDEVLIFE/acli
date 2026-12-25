@@ -120,8 +120,19 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 | `acli create` | Does not write `acli.yaml` yet; planned to generate initial configuration for a new project. |
 | `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. `validate`/`doctor` accept schema versions 1 and 2; newer/invalid versions produce `config-invalid` findings. |
 | `acli deps` / `acli generate` | Read configuration as a fallback for defaults/target conventions (for example package/language/UI/namespace); they do not modify `acli.yaml`. |
+| `acli setup` | **Planned (`ACLI-042`–`ACLI-044`)**: guided structure selection/reconfiguration; reads/persists schema-v3 `structure` selections and requires current schema or creates v3 when absent. Contract: [guided-setup.md](guided-setup.md). |
 
 `acli init` writes schema version 2; the loader (`ACLI-024`) validates versions 1 and 2 read-only; `acli migrate` (`ACLI-034`) upgrades version 1 files explicitly; `acli validate`/`acli doctor` report mismatches between configured `project.namespace` (or `project.package` for v1 files) and detected facts ([cli-commands.md](cli-commands.md)).
+
+## Planned schema version 3 (ACLI-042/ACLI-043)
+
+Phase 7 guided setup defines a planned schema version 3 (design contract: [guided-setup.md](guided-setup.md); implementation tracked by `ACLI-043`/`ACLI-044`; not implemented yet):
+
+- Adds a required top-level `structure` mapping with single-select groups (defaults `none`):
+  `database` (`none|room|datastore`), `networking` (`none|retrofit|ktor`), `di` (`none|hilt|koin`), `stateManagement` (`none|viewmodel`).
+- The loader will accept versions `1`, `2`, and `3`; version 3 requires the complete valid `structure` block and rejects unknown fields, while v1/v2 continue to reject `structure`.
+- Migration chain adds `config-v2-to-v3-structure` (`v2 -> v3`, "Add structure selections") inserting all-`none` defaults while preserving comments/unrelated content; `acli init` will write version `3`.
+- `acli setup` requires the current schema version (v1/v2 must run `acli migrate` first) or creates v3 when config is absent; selections are persisted on apply after confirmation.
 
 ## Open questions
 
