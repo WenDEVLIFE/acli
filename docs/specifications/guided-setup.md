@@ -1,6 +1,6 @@
 # Guided Setup and Reconfiguration Contract
 
-> **Status: Implemented and verified (`ACLI-042`–`ACLI-047`).** `acli setup [path]`, schema-v3 `structure` persistence/migration, guided selection/reconfiguration, ViewModel and extended state-management scaffolds (catalogue v2: `orbit`, `molecule`, `ballast`), and verification coverage are implemented; default `doctor` remains read-only. Extended state-management contract and verification matrix: [state-management-options.md](state-management-options.md).
+> **Status: Implemented and verified (`ACLI-042`–`ACLI-047`).** `acli setup [path]`, schema-v3 `structure` persistence/migration, guided selection/reconfiguration, ViewModel and extended state-management scaffolds (catalogue v2: `orbit`, `molecule`, `ballast`), and verification coverage are implemented; default `doctor` remains read-only. Extended state-management contract and verification matrix: [state-management-options.md](state-management-options.md). Planned next: catalogue v3 `backend` group (`none|firebase|supabase`) and schema v4 — contract only, not implemented ([backend-options.md](backend-options.md)).
 
 ## Purpose
 
@@ -46,6 +46,10 @@ All generated source paths are under `app/src/main/kotlin/<packagePath>/` (exist
 ### Extended state management (catalogue v2, implemented `ACLI-045`–`ACLI-047`)
 
 Catalogue v2 (`acli-structure-catalogue/2`, documentation-only identifier like v1, not stored in `acli.yaml` or JSON) keeps `stateManagement` single-select and adds `orbit` (Orbit MVI `12.0.1`), `molecule` (Molecule `2.3.0`), and `ballast` (Ballast `5.1.0`; BSD-3-Clause) after `viewmodel`, in the fixed order `none`, `viewmodel`, `orbit`, `molecule`, `ballast`. The extension is additive in schema version 3 (no schema bump or new migration step; v1/v2 still reject `structure`; `acli init` and `config-v2-to-v3-structure` stay all-`none`). `--state`, the interactive prompt (`State management (none, viewmodel, orbit, molecule, ballast)`), and schema-v3 values accept all five ids. `molecule` requires Kotlin+Compose (refused with exit `2` on Kotlin+XML, no writes). Shared dependencies (`lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android`) follow final-selection retention/release rules; exclusive scaffolds/dependencies switch in one deterministic plan; conflicts, rollback, no-op, and JSON behavior match Phase 7. Full contract, scaffold shapes, and verification matrix: [state-management-options.md](state-management-options.md).
+
+### Backend options (catalogue v3, planned `ACLI-048`–`ACLI-050`)
+
+**Planned only — not implemented yet.** Catalogue v3 (`acli-structure-catalogue/3`, documentation-only like v1/v2) appends a single-select `backend` group (`none|firebase|supabase`) after `stateManagement`, so group order becomes `database`, `networking`, `di`, `stateManagement`, `backend`. Local database options are unchanged. It requires **schema version 4** (`structure.backend` required; `config-v3-to-v4-backend` migration adds `backend: none`); existing schema-v3 behavior above remains current until `ACLI-049` implements v4. Initial depth is a client/provider client plus one sample repository per provider under `data/backend/` (`FirebaseProvider.kt`/`FirebaseSampleRepository.kt`, `SupabaseProvider.kt`/`SupabaseSampleRepository.kt`), Kotlin-only but valid for both Compose and XML projects, with zero-secret configuration (Firebase user-supplied `app/google-services.json`; Supabase URL/anon key read from gitignored `local.properties` into `BuildConfig` with empty defaults). The interactive prompt appends `Backend (none, firebase, supabase)`, the planned explicit flag is `--backend <none|firebase|supabase>`, and `--json` gains additive `selections.backend`/`currentSelections.backend`. Full contract, compatibility gate, and rejected/deferred candidates: [backend-options.md](backend-options.md).
 
 ### Combination rules
 
@@ -209,7 +213,7 @@ Platform limitation: setup-specific real builds and verification ran on Windows 
 
 ## Non-goals / limitations (v1)
 
-- No multi-group multi-select within a group; no additional groups beyond database/networking/DI/stateManagement. Catalogue v2 state management is implemented (`none|viewmodel|orbit|molecule|ballast` — see [state-management-options.md](state-management-options.md)); custom versions and additional state-management options beyond the pinned catalogue are not supported.
+- No multi-group multi-select within a group; no additional groups beyond database/networking/DI/stateManagement in the implemented v1/v2 catalogue. Catalogue v2 state management is implemented (`none|viewmodel|orbit|molecule|ballast` — see [state-management-options.md](state-management-options.md)); custom versions and additional state-management options beyond the pinned catalogue are not supported. A `backend` group (catalogue v3) and schema v4 are **planned** ([backend-options.md](backend-options.md)); they are not implemented yet.
 - No Groovy DSL, custom catalog paths, multi-module generation (setup targets the primary app module), or Java structure options.
 - No automatic removal of hand-edited generated code; conflicts refuse and require manual resolution.
 - No device/emulator runtime tests, release/minified builds, or arbitrary third-party template mutation.
@@ -222,6 +226,7 @@ Platform limitation: setup-specific real builds and verification ran on Windows 
 - [cli-automation.md](cli-automation.md) — JSON/stream/non-interactive contract
 - [project-configuration.md](project-configuration.md) — `acli.yaml` schema and migrations
 - [state-management-options.md](state-management-options.md) — implemented extended state-management catalogue v2 and verification matrix (`ACLI-045`–`ACLI-047`)
+- [backend-options.md](backend-options.md) — planned catalogue v3 `backend` group, schema v4, zero-secret contract, and compatibility gate (`ACLI-048`–`ACLI-050`)
 - [generation-matrix.md](generation-matrix.md) — existing integration generation catalogue and real-build validation
 - [safe-remediation.md](safe-remediation.md) — Phase 7 remediation catalogue/safety contract
 - [TASK.md](../../TASK.md) — Phase 7 and Phase 8 tasks (`ACLI-042`–`ACLI-047`)

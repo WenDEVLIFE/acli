@@ -1,6 +1,6 @@
 # ACLI Project Configuration (`acli.yaml`)
 
-> **Status: Implemented — schema version 3 (current).** `acli init` writes schema version 3; `AcliConfigLoader` validates versions 1, 2, and 3 read-only (`ACLI-024`, `ACLI-043`, `ACLI-046`); `acli migrate` upgrades older files through versioned, previewable migrations (`ACLI-034`, `ACLI-043`); `acli validate`/`acli doctor` compare configuration with detected facts; `acli generate` uses it as a fallback for package/language/UI; `acli setup` persists structure selections including the extended state-management options implemented in catalogue v2 (`ACLI-043`, `ACLI-046`). The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
+> **Status: Implemented — schema version 3 (current).** `acli init` writes schema version 3; `AcliConfigLoader` validates versions 1, 2, and 3 read-only (`ACLI-024`, `ACLI-043`, `ACLI-046`); `acli migrate` upgrades older files through versioned, previewable migrations (`ACLI-034`, `ACLI-043`); `acli validate`/`acli doctor` compare configuration with detected facts; `acli generate` uses it as a fallback for package/language/UI; `acli setup` persists structure selections including the extended state-management options implemented in catalogue v2 (`ACLI-043`, `ACLI-046`). **Planned next (not implemented):** schema version 4 adds required `structure.backend` (`none|firebase|supabase`) with migration step `config-v3-to-v4-backend` — contract in [backend-options.md](backend-options.md) (`ACLI-048`); implementation is tracked by `ACLI-049`/`ACLI-050`, and current behavior remains schema v3 until then. The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
 
 ## Purpose and scope
 
@@ -85,6 +85,7 @@ All fields are **Implemented** in the schema-v1/v2 loader. "Required" describes 
 | `structure.networking` | Structure selection for networking | Required in schema version 3 (`none\|retrofit\|ktor`) | **Implemented (`ACLI-043`)** |
 | `structure.di` | Structure selection for dependency injection | Required in schema version 3 (`none\|hilt\|koin`) | **Implemented (`ACLI-043`)** |
 | `structure.stateManagement` | Structure selection for state management | Required in schema version 3 (`none\|viewmodel\|orbit\|molecule\|ballast` — [state-management-options.md](state-management-options.md)) | **Implemented (`ACLI-043`, `ACLI-046`)** |
+| `structure.backend` | Structure selection for backend provider | Planned: required in schema version 4 (`none\|firebase\|supabase` — [backend-options.md](backend-options.md)); rejected as an unknown field in schema v3 | **Planned (`ACLI-048` contract; `ACLI-049` implementation)** |
 | `templates.set` | Named template set used by generation commands | Optional (default: `default`) | **Implemented** |
 | `generation.tests` | Whether generated features include tests where supported | Optional (default: `true`) | **Implemented** |
 
@@ -144,6 +145,28 @@ Schema version 3 adds the required top-level `structure` mapping with single-sel
 - Migration `config-v2-to-v3-structure` inserts all-`none` defaults while preserving comments/unrelated content; `acli init` writes version `3`.
 - `acli setup` requires the current schema version (v1/v2 must run `acli migrate` first) or creates v3 when config is absent; selections are persisted on apply after confirmation.
 
+## Planned schema version 4 (`structure.backend`, `ACLI-048` contract; not implemented)
+
+**Status: Planned.** Contract: [backend-options.md](backend-options.md). Current implemented behavior remains schema version 3 (loader accepts 1/2/3, `acli init` writes 3, migrations end at 3) until `ACLI-049` implements the following:
+
+```yaml
+version: 4
+
+structure:
+  database: none
+  networking: none
+  di: none
+  stateManagement: none
+  backend: none           # none | firebase | supabase
+```
+
+- **Schema:** `ConfigSchema.VERSION_4`, `CURRENT_VERSION = VERSION_4`, supported versions `1, 2, 3, 4`. `structure.backend` is a required field in v4 (`none|firebase|supabase`).
+- **Loader rules:** v1/v2 continue to reject `structure`; v3 requires the existing 4-field `structure` and rejects `backend` as an unknown field (strict); v4 requires the complete 5-field `structure` (`database`, `networking`, `di`, `stateManagement`, `backend`) with valid ids. `acli validate`/`acli doctor` will accept versions 1–4.
+- **`acli init`:** writes schema version 4 with all structure groups `none` (`backend: none` included).
+- **Migration step (planned):** `config-v3-to-v4-backend` (`v3 -> v4`, "Add backend selection") inserts `  backend: none` inside the existing `structure:` block (after `stateManagement`, preserving comments/unrelated content) and bumps `version` to `4`; the chain becomes `v1 -> v2 -> v3 -> v4`, with the existing backup (`acli.yaml.v3.bak` for v3→v4), validation, rollback, and idempotence rules unchanged.
+- **`acli setup`:** will require schema v4; v1/v2/v3 files must run `acli migrate` first (explicit, never implicit). Existing v3 files remain readable by the loader until migrated.
+- **Forward compatibility:** older CLI releases reject schema v4 as a newer unsupported version and reject `structure.backend` in v3 as an unknown field.
+
 ## Open questions
 
 - Whether multi-module projects need per-module configuration sections or only root-level settings.
@@ -157,5 +180,6 @@ Schema version 3 adds the required top-level `structure` mapping with single-sel
 - [ADR-004 — Configuration Parsing](../decisions/ADR-004-configuration-parsing.md) — dependency-free strict YAML-subset parser
 - [docs/specifications/cli-commands.md](cli-commands.md) — command behavior (`init`, `migrate`, `validate`, `doctor`)
 - [docs/specifications/state-management-options.md](state-management-options.md) — implemented extended `structure.stateManagement` values and verification matrix (`ACLI-045`–`ACLI-047`)
+- [docs/specifications/backend-options.md](backend-options.md) — planned catalogue v3 `backend` group, schema v4, and zero-secret configuration contract (`ACLI-048`–`ACLI-050`)
 - [docs/specifications/android-support.md](android-support.md) — managed project support
 - [docs/requirements.md](../requirements.md) — FR-009

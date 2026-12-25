@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Phases 1–8 are complete (all planned tasks `ACLI-001`–`ACLI-047` implemented); **Phase 9 (Firebase, Supabase, and Backend Support) is planned** (`ACLI-048`–`ACLI-050`, not started). The completed phases cover foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`), and Extended State Management Options (`ACLI-045`–`ACLI-047`). **v1.1.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (first release v1.0.0, 2026-12-23 UTC).
+> **Status: strategic plan.** Phases 1–8 are complete (all planned tasks `ACLI-001`–`ACLI-047` implemented); **Phase 9 (Firebase, Supabase, and Backend Support) is in progress** — contract defined 2026-12-25 (`ACLI-048`, [specifications/backend-options.md](specifications/backend-options.md)), implementation planned (`ACLI-049`–`ACLI-050`, not implemented). The completed phases cover foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`), and Extended State Management Options (`ACLI-045`–`ACLI-047`). **v1.1.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (first release v1.0.0, 2026-12-23 UTC).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -16,7 +16,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
 | Phase 7 | Safe Remediation and Guided Selection (complete; deterministic `doctor --fix` remediation catalogue, guided selection/reconfiguration for database, networking, DI, state management, schema v3, safe re-run changes) | **Implemented** |
 | Phase 8 | Extended State Management Options (complete; catalogue v2 adds Orbit MVI, Molecule, and Ballast beyond `viewmodel`; Circuit rejected; MVIKotlin, Mavericks, and Decompose deferred; automated tests, PTY smoke, docs/matrix, and Windows real builds verified; macOS real builds for catalogue v2 not executed) | **Implemented** |
-| Phase 9 | Firebase, Supabase, and Backend Support (planned; `backend` group `none`/`firebase`/`supabase`, zero-secret config, client + sample repository, contract-first) | **Planned** |
+| Phase 9 | Firebase, Supabase, and Backend Support (in progress; contract defined 2026-12-25 `ACLI-048`: catalogue v3 `backend` group `none`/`firebase`/`supabase`, schema v4 + `config-v3-to-v4-backend`, zero-secret config, real-build gate; implementation planned `ACLI-049`–`ACLI-050`) | **In progress (contract defined; not implemented)** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -279,7 +279,9 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 9 — Firebase, Supabase, and Backend Support
 
-**Status: Planned — not started (`ACLI-048`–`ACLI-050`, approved direction 2026-12-25).** No implementation exists yet and no backend contract document exists yet; `ACLI-048` defines the versioned catalogue and compatibility contract before any code is written.
+**Status: In progress — contract defined (`ACLI-048`, 2026-12-25); implementation planned (`ACLI-049`–`ACLI-050`).** The versioned catalogue and compatibility contract is defined in [specifications/backend-options.md](specifications/backend-options.md); no implementation exists yet. `ACLI-049` implements the contract and `ACLI-050` adds tests, docs, and real-build verification.
+
+**Contract summary (`ACLI-048`, 2026-12-25):** catalogue v3 (`acli-structure-catalogue/3`, documentation-only) appends single-select `backend` (`none`, `firebase`, `supabase`) after `stateManagement` in schema version 4 (`structure.backend` required; migration `config-v3-to-v4-backend` adds `backend: none`; `acli init` writes v4; `acli setup` requires v4). Firebase (Firestore + Auth) uses Firebase Android BoM `35.3.0` (`firebase-auth` `25.0.0`, `firebase-firestore` `27.3.0`) and Google Services plugin `4.6.0` with `missingGoogleServicesStrategy = WARN` and user-supplied `app/google-services.json` (never generated/committed; preflight-refusal fallback gate if WARN fails with AGP `9.5.3`). Supabase pins `supabase-kt` `3.8.0` (MIT; `auth-kt`, `postgrest-kt`), Ktor `3.5.4` engine (shared with `networking=ktor` or added), Kotlin serialization plugin `2.4.10`, and core library desugaring `desugar_jdk_libs` `2.1.5` (docs `minSdk` floor 26 vs baseline 24), with URL + anon key read from gitignored `local.properties` (`supabase.url`, `supabase.anonKey`) into `BuildConfig` with empty defaults. Each provider generates two files under `data/backend/` (client/provider client + one sample repository). `supabase-kt 3.9.0` is deferred (Ktor `3.6.0`/OkHttp `5.5.0` `minCompileSdk=37`; stdlib `2.4.21` > baseline Kotlin `2.4.10`), `4.0.0-alpha-2` rejected, Firebase Storage deferred, Crashlytics/Analytics/Performance out of scope, and other database/backend providers out of Phase 9. Compatibility research (2026-12-25) is gated to mandatory `--validate` real builds in `ACLI-049`/`ACLI-050`; no Gradle builds were run for the contract.
 
 **Outcome:** `acli setup` offers a single-select `backend` structure group (`none|firebase|supabase`) alongside `database`/`networking`/`di`/`stateManagement`, generating a client/provider client plus one sample repository/service scaffold per provider with zero-secret configuration. Local database options are unchanged; other database/backend options (for example SQLDelight, Realm, ObjectBox, or other providers) are evaluated later and are not in Phase 9.
 
@@ -292,7 +294,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 **Intended scope (planned):**
 
-- `ACLI-048`: Firebase/Supabase backend catalogue and compatibility contract (`acli-structure-catalogue/3` or next) with the `backend` group, pinned versions, generated files/dependencies/scaffolds, shared-dependency reuse, conflicts/removal/reconfiguration rules, schema decision (`structure.backend` field — likely schema v4 + `config-v3-to-v4-backend` migration, or additive optional decision), zero-secret configuration contract, real-build verification strategy/gate, and rejected candidates with reasons.
+- `ACLI-048` (complete 2026-12-25): Firebase/Supabase backend catalogue and compatibility contract — catalogue v3 (`acli-structure-catalogue/3`) with the `backend` group, pinned versions, generated files/dependencies/scaffolds, shared-dependency reuse, conflicts/removal/reconfiguration rules, schema v4 + `config-v3-to-v4-backend`, zero-secret configuration contract, real-build verification strategy/gate, and rejected candidates with reasons ([backend-options.md](specifications/backend-options.md)).
 - `ACLI-049`: implementation across enum/loader/migration, `StructureSetupPlanner`, `SetupService`, and `SetupCommand` interactive prompt plus explicit `--backend` flag and `--json`; preflight/guidance for `google-services.json` and `local.properties`; safe add/switch/remove, conflicts, rollback, idempotence; real `--validate` build gate per the contract.
 - `ACLI-050`: tests (unit/service/CLI/JSON/PTY smoke), docs (`backend-options.md` or the contract doc, guided setup, project configuration, CLI commands/automation, README/TASK/roadmap), and real-build verification matrix on Windows (and macOS where feasible) with platform limitations recorded.
 
@@ -327,7 +329,7 @@ Phase 3 Project Creation             Phase 5 Code Generation
                                      Phase 8 Extended State Management Options
                                           |
                                           v
-                                     Phase 9 Firebase, Supabase, and Backend Support (planned)
+                                     Phase 9 Firebase, Supabase, and Backend Support (in progress — contract defined)
 ```
 
 - **Inspection precedes safe modification.** Dependency management, validation, generation, and migration depend on understanding the target project first.
