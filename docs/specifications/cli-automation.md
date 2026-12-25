@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | `0` | Success, including `--help`, `--version`, dry-run results, already-current migrations, and findings that are WARNING/INFO only | command output (human or JSON) on stdout; stderr empty unless validation/doctor emitted a summary for blocking findings |
 | `1` | Operational failure: missing/unreadable target, unsupported project, conflict/duplicate, invalid/unmigratable source, build validation `FAILED`, migration validation rollback, remediation conflict/apply failure/rollback, setup conflict/apply failure/validation rollback/unsafe target/outdated schema | concise error on stderr; stdout empty unless a command prints its JSON result before exiting (see JSON contract) |
-| `2` | Usage error: invalid or missing arguments/options, invalid names/packages/values, unsupported language/UI combinations, `--dry-run` without `--fix`, setup non-TTY/`--json` without explicit selection flags or missing create inputs, unsupported Java/setup combinations; Clikt parse/usage errors are normalized to `2` | usage/error message on stderr; stdout empty |
+| `2` | Usage error: invalid or missing arguments/options, invalid names/packages/values (including invalid `--state` values), unsupported language/UI combinations, `--dry-run` without `--fix`, setup non-TTY/`--json` without explicit selection flags or missing create inputs, unsupported Java/setup combinations (`molecule` on Kotlin+XML, Java structure selections); Clikt parse/usage errors are normalized to `2` | usage/error message on stderr; stdout empty |
 | `3` | Blocking findings from `acli validate` or `acli doctor` (one or more `ERROR` findings, including remaining findings after `doctor --fix`) | report (human or JSON) on stdout; short summary on stderr |
 | `4` | Unexpected internal exception | concise `Error: unexpected failure: ...` on stderr without a stack trace by default |
 
@@ -73,7 +73,7 @@ Every command/subcommand supports an explicit `--json` flag (documented in `--he
 | `generate screen` / `generate integration` | `schemaVersion`, `command` (`"generate screen"`/`"generate integration"`), `result` (`dry-run`/`applied`/`rolled-back`), `dryRun`, `applied`, `rolledBack`, `changes` (`action` `create|update|delete`, `path`, `description`), `buildValidation`. Validation `FAILED` prints rolled-back JSON then exits `1`. |
 | `migrate --list --json` | `schemaVersion`, `command:"migrate"`, `action:"list"`, `latestVersion`, `steps` (`id`, `fromVersion`, `toVersion`, `title`, `description`). |
 | `migrate --json` | `schemaVersion`, `command:"migrate"`, `result` (`already-current`/`dry-run`/`applied`/`rolled-back`), `alreadyCurrent`, `dryRun`, `applied`, `rolledBack`, `currentVersion`, `targetVersion`, `steps`, `changes` (`action`, `path`, `description`), `backup` (`acli.yaml.v<from>.bak` or null), `validationErrors`. Rollback prints JSON then exits `1` with a stderr summary. |
-| `setup --json` | `schemaVersion`, `command:"setup"`, `target`, `mode` (`reconfigure`/`create`), `result` (`applied`/`dry-run`/`no-op`/`rolled-back`), `dryRun`, `currentSelections`, `selections` (`database`, `networking`, `di`, `stateManagement`), `changes` (deterministic preview strings), `rolledBack`, `failureMessage`, `configFile`, `buildValidation`. Non-interactive requires explicit selection flags (and create inputs for new projects); rollback prints JSON then exits `1`; remaining pre-plan conflicts/refusals leave stdout empty with stderr guidance. |
+| `setup --json` | `schemaVersion`, `command:"setup"`, `target`, `mode` (`reconfigure`/`create`), `result` (`applied`/`dry-run`/`no-op`/`rolled-back`), `dryRun`, `currentSelections`, `selections` (`database`, `networking`, `di`, `stateManagement` — state ids `none|viewmodel|orbit|molecule|ballast`), `changes` (deterministic preview strings), `rolledBack`, `failureMessage`, `configFile`, `buildValidation`. Non-interactive requires explicit selection flags (and create inputs for new projects); rollback prints JSON then exits `1`; remaining pre-plan conflicts/refusals leave stdout empty with stderr guidance. |
 
 ### JSON examples
 
@@ -137,7 +137,7 @@ The smoke check requires no Android SDK or network; `validate`/`doctor` operate 
 - Human output uses Mordant styling on interactive terminals and plain text when captured/redirected; exact wording is not a stability guarantee for scripts (use `--json` and exit codes).
 - Non-interactive behavior relies on explicit options; ACLI has no interactive prompt mode for arbitrary scripts. `acli setup` prompts only on an interactive TTY when no explicit selection flags/`--json` are supplied; non-interactive/`--json` invocation without explicit selection flags exits `2` with guidance.
 - `doctor --fix` is limited to catalogue-v1 supported `config-mismatch` scalar edits in `acli.yaml`; compatibility, dependency, build, manifest, and source findings are never auto-fixed. Default `doctor` remains read-only.
-- `acli setup` implements `acli-structure-catalogue/1` (single-select `database`/`networking`/`di`/`stateManagement`, Kotlin-only structure options, schema-v3 `structure` persistence, safe reconfigure/rollback); non-catalogue groups, multi-module/Groovy generation, and automatic removal of hand-edited generated files are not supported.
+- `acli setup` implements `acli-structure-catalogue/2` (single-select `database`/`networking`/`di`/`stateManagement`, adding `orbit`/`molecule`/`ballast` state management; `molecule` is Kotlin+Compose only; Kotlin-only structure options; schema-v3 `structure` persistence; safe reconfigure/rollback); non-catalogue groups, multi-module/Groovy generation, and automatic removal of hand-edited generated files are not supported.
 - Unexpected internal exceptions exit `4` with a concise message and no stack trace by default; no verbose stack-trace flag is implemented yet.
 
 ## Related documents
@@ -146,6 +146,7 @@ The smoke check requires no Android SDK or network; `validate`/`doctor` operate 
 - [compatibility-rules.md](compatibility-rules.md) — validation/doctor rule catalogue
 - [multi-module-diagnostics.md](multi-module-diagnostics.md) — multi-module diagnostic rules
 - [safe-remediation.md](safe-remediation.md) — `doctor --fix`, `acli-remediation-catalogue/1`, and safety contract
-- [guided-setup.md](guided-setup.md) — `acli setup`, `acli-structure-catalogue/1`, schema-v3 structure persistence, and reconfiguration contract
+- [guided-setup.md](guided-setup.md) — `acli setup`, `acli-structure-catalogue/1` and `/2`, schema-v3 structure persistence, and reconfiguration contract
+- [state-management-options.md](state-management-options.md) — catalogue v2 extended state-management options and verification matrix (`ACLI-045`–`ACLI-047`)
 - [docs/development/testing.md](../development/testing.md) — automated coverage and CI
-- [TASK.md](../../TASK.md) — task evidence (`ACLI-036`, `ACLI-038`–`ACLI-044`)
+- [TASK.md](../../TASK.md) — task evidence (`ACLI-036`, `ACLI-038`–`ACLI-047`)

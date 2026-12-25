@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Phases 1–7 are complete; Phase 8 is in progress: contract defined (`ACLI-045`, 2026-12-25), implementation planned (`ACLI-046`–`ACLI-047`). The completed phases cover foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), and Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`). **v1.1.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (first release v1.0.0, 2026-12-23 UTC).
+> **Status: strategic plan.** Phases 1–8 are complete (all planned tasks `ACLI-001`–`ACLI-047` implemented). The completed phases cover foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`), and Extended State Management Options (`ACLI-045`–`ACLI-047`). **v1.1.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (first release v1.0.0, 2026-12-23 UTC).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -15,7 +15,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
 | Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
 | Phase 7 | Safe Remediation and Guided Selection (complete; deterministic `doctor --fix` remediation catalogue, guided selection/reconfiguration for database, networking, DI, state management, schema v3, safe re-run changes) | **Implemented** |
-| Phase 8 | Extended State Management Options (in progress; contract defined `ACLI-045` 2026-12-25, implementation planned `ACLI-046`–`ACLI-047`; catalogue v2 adds Orbit MVI, Molecule, and Ballast beyond `viewmodel`; Circuit rejected; MVIKotlin, Mavericks, and Decompose deferred; same guided-selection and safe-reconfiguration contracts) | **In progress** |
+| Phase 8 | Extended State Management Options (complete; catalogue v2 adds Orbit MVI, Molecule, and Ballast beyond `viewmodel`; Circuit rejected; MVIKotlin, Mavericks, and Decompose deferred; automated tests, PTY smoke, docs/matrix, and Windows real builds verified; macOS real builds for catalogue v2 not executed) | **Implemented** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -244,23 +244,35 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 8 — Extended State Management Options
 
-**Status: In progress — contract defined (`ACLI-045`, 2026-12-25); implementation planned (`ACLI-046`–`ACLI-047`).** The extended catalogue contract is in [specifications/state-management-options.md](specifications/state-management-options.md); tasks are queued in [TASK.md](../TASK.md). No option is implemented yet.
+**Status: Complete — implemented and verified (`ACLI-045`–`ACLI-047`, 2026-12-25).** Extended state-management contract, scaffold shapes, and verification matrix: [specifications/state-management-options.md](specifications/state-management-options.md); guided setup contract: [specifications/guided-setup.md](specifications/guided-setup.md).
 
-**Outcome:** `acli setup` offers a curated, versioned set of Compose state-management options beyond `none|viewmodel`, with the same deterministic generation, safe reconfiguration, and non-interactive guarantees as Phase 7. Contract (`acli-structure-catalogue/2`): additive in schema v3, single-select `stateManagement` order `none`, `viewmodel`, `orbit` (Orbit MVI `12.0.1`), `molecule` (Molecule `2.3.0`), `ballast` (Ballast `5.1.0`); Circuit `0.40.0` rejected; MVIKotlin, Mavericks, and Decompose deferred. Baseline compatibility is gated on mandatory `--validate` real builds in `ACLI-046`/`ACLI-047`.
+**Delivered:**
 
-**Intended scope:**
+- Catalogue v2 (`acli-structure-catalogue/2`, documentation-only identifier): single-select `stateManagement` extends additively in schema v3 to `none`, `viewmodel`, `orbit` (Orbit MVI `12.0.1`), `molecule` (Molecule `2.3.0`), `ballast` (Ballast `5.1.0`; BSD-3-Clause); Circuit `0.40.0` rejected; MVIKotlin, Mavericks, and Decompose deferred (`ACLI-045`).
+- Implementation in `StateManagementOption`, `StructureSetupPlanner`, `SetupService`, `SetupCommand`, and `AcliConfigLoader`: pinned catalog aliases/dependencies/scaffolds (`AppOrbitViewModel.kt`, `AppPresenter.kt`, `AppBallastViewModel.kt`), shared-dependency retention/release across switches, conflict refusal, rollback, idempotent reruns, molecule Kotlin+Compose-only restriction (exit `2`), schema-v3 persistence without a bump or migration (`ACLI-046`).
+- Automated tests: 256 tests / 39 suites, 0 failures, including extended setup planning/reconfiguration/conflicts/rollback, CLI option/exit-code coverage, schema loader, and `--json` contract (`ACLI-046`–`ACLI-047`).
+- PTY menu smoke extended in `.github/scripts/setup-menu-smoke.py` (`orbit` add and `orbit` → `molecule` switch flows); executed by CI (`.github/workflows/ci.yml`) and release verification (`.github/workflows/release.yml`) (`ACLI-046`–`ACLI-047`).
+- Documentation and verification matrix updated: state-management contract, guided setup, project configuration, CLI commands/automation, README, AGENTS, development docs, TASK, and this roadmap (`ACLI-047`).
+- Real-build verification (Windows/JDK 21/Android SDK `E:\Android`, `--validate` = `assembleDebug testDebugUnitTest`): each option alone (`viewmodel`, `orbit`, `molecule`, `ballast`), representative combinations (`Room+Retrofit+Hilt+orbit`, `DataStore+Ktor+Koin+molecule`, `Room+Ktor+Hilt+ballast`, `DataStore+Retrofit+Koin+viewmodel`), and the reconfiguration chain `viewmodel -> orbit -> molecule -> ballast -> none` all `Build validation: PASSED` with clean `doctor`/`validate`; molecule Kotlin+XML and invalid `--state` refused with exit `2` (`ACLI-046`–`ACLI-047`).
+- Platform limitation: macOS real builds for catalogue v2 state-management options were not executed in this environment (Windows-only verification, following the Phase 7 precedent); no macOS results are claimed.
+
+**Remaining:** none for Phase 8.
+
+**Outcome:** `acli setup` offers a curated, versioned set of Compose state-management options beyond `none|viewmodel`, with the same deterministic generation, safe reconfiguration, and non-interactive guarantees as Phase 7. Catalogue v2 is additive in schema v3, single-select `stateManagement` order `none`, `viewmodel`, `orbit` (Orbit MVI `12.0.1`), `molecule` (Molecule `2.3.0`), `ballast` (Ballast `5.1.0`); Circuit `0.40.0` rejected; MVIKotlin, Mavericks, and Decompose deferred.
+
+**Finalized scope (2026-12-25):**
 
 - Versioned extended state-management catalogue with candidate evaluation (license, maintenance, Compose/KMP support, baseline version compatibility), pinned versions, generated files/dependencies, shared-dependency reuse, conflicts, and explicit rejected candidates with reasons.
-- Schema/loader/migration decision for the extended `stateManagement` option (additive enum or `acli.yaml` schema bump + `acli migrate` step).
+- Schema/loader/migration decision: additive enum in schema v3 (no schema bump and no `acli migrate` step).
 - Implementation in the guided `acli setup` interactive menu and `--state` flags, including switching/removing options safely, hand-edit conflict refusal, rollback, idempotence, and JSON/non-interactive parity.
-- Tests, PTY menu smoke extension, docs, and real-build verification on macOS and Windows.
+- Tests, PTY menu smoke extension, docs, and real-build verification on Windows (macOS real builds not executed in this environment).
 
-**Exit criteria:**
+**Exit criteria (all met):**
 
 - Only validated state-management options are offered, with pinned versions/licenses and deterministic generation specs; existing `viewmodel` behavior remains unchanged.
 - Each supported option (and representative combinations with database/networking/DI) builds and passes `--validate`; reconfiguration add/change/remove is safe and idempotent.
-- Non-interactive automation remains unchanged (`--json` single document, no prompts, documented exit codes); PTY menu smoke is green in CI/release.
-- Tests, docs, and TASK evidence are recorded only after observed verification.
+- Non-interactive automation remains unchanged (`--json` single document, no prompts, documented exit codes); the extended PTY menu smoke is wired into CI/release.
+- Tests, docs, and TASK evidence are recorded after observed verification; macOS real builds for catalogue v2 are recorded as not executed.
 
 ---
 

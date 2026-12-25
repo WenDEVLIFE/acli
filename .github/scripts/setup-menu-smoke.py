@@ -7,6 +7,7 @@ Verifies the guided menu works without a terminal dependency:
 - create-new-project flow via prompts (selections, preview, confirm y)
 - cancel path writes nothing
 - re-run reconfiguration removes a selection safely
+- extended state-management option selection/switch (`orbit` add, `orbit` -> `molecule`)
 - non-TTY invocation refuses instead of prompting
 """
 
@@ -144,6 +145,37 @@ def main():
         assert not os.path.exists(view_model), "reconfigure flow kept AppViewModel.kt"
         assert "stateManagement: none" in read(os.path.join(target, "acli.yaml")), "reconfigure flow did not update acli.yaml"
         print("interactive reconfigure apply (remove selection): PASS")
+
+        orbit_steps = [
+            ("Database (none, room, datastore)", b"\n"),
+            ("Networking (none, retrofit, ktor)", b"\n"),
+            ("Dependency injection (none, hilt, koin)", b"\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"3\n"),
+            ("Apply these setup changes?", b"y\n"),
+        ]
+        code, out, sent = run_pty(cli, ["setup", target], orbit_steps)
+        assert code == 0 and sent == len(orbit_steps), f"orbit add flow answered {sent}:\n{out[-2000:]}"
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=orbit" in out, out[-2000:]
+        assert "stateManagement: orbit" in read(os.path.join(target, "acli.yaml")), "orbit add flow did not update acli.yaml"
+        presentation = os.path.join(target, "app/src/main/kotlin/com/example/menu/presentation")
+        assert os.path.isfile(os.path.join(presentation, "AppOrbitViewModel.kt")), "missing AppOrbitViewModel.kt"
+        assert not os.path.exists(os.path.join(presentation, "AppViewModel.kt")), "orbit add flow kept AppViewModel.kt"
+        print("interactive reconfigure (extended option orbit add): PASS")
+
+        molecule_steps = [
+            ("Database (none, room, datastore)", b"\n"),
+            ("Networking (none, retrofit, ktor)", b"\n"),
+            ("Dependency injection (none, hilt, koin)", b"\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"4\n"),
+            ("Apply these setup changes?", b"y\n"),
+        ]
+        code, out, sent = run_pty(cli, ["setup", target], molecule_steps)
+        assert code == 0 and sent == len(molecule_steps), f"molecule switch flow answered {sent}:\n{out[-2000:]}"
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=molecule" in out, out[-2000:]
+        assert "stateManagement: molecule" in read(os.path.join(target, "acli.yaml")), "molecule switch flow did not update acli.yaml"
+        assert os.path.isfile(os.path.join(presentation, "AppPresenter.kt")), "missing AppPresenter.kt"
+        assert not os.path.exists(os.path.join(presentation, "AppOrbitViewModel.kt")), "molecule switch flow kept AppOrbitViewModel.kt"
+        print("interactive reconfigure (switch orbit -> molecule): PASS")
 
         refused = subprocess.run(
             [cli, "setup", os.path.join(work, "NoTty")],

@@ -1,10 +1,10 @@
 # Extended State Management Options Contract
 
-> **Status: Planned — design contract defined in `ACLI-045` (2026-12-25); implementation tracked by `ACLI-046`–`ACLI-047`. Not implemented yet.** No source, schema, CLI, or test behavior described here exists in the codebase yet; the implemented baseline remains catalogue v1 in [guided-setup.md](guided-setup.md). No Gradle build has been run for these options yet — real-build validation is a mandatory gate in `ACLI-046`/`ACLI-047`.
+> **Status: Implemented and verified (`ACLI-045`–`ACLI-047`, 2026-12-25).** Catalogue v2 (`acli-structure-catalogue/2`) is implemented in `acli setup`, the `acli.yaml` loader, and generated-project planning, and is covered by automated tests and real `--validate` builds on Windows (JDK 21, Android SDK `E:\Android`). macOS real builds for the catalogue v2 options were not executed in this environment; see [Verification matrix and evidence](#verification-matrix-and-evidence-acli-047).
 
 ## Purpose and outcome
 
-Extend the guided-setup `stateManagement` selection beyond `none|viewmodel` with a small, pinned, deterministically generated set of Kotlin state-management options. The extended catalogue keeps the Phase 7 contracts unchanged: single-select groups, `acli.yaml` schema-v3 persistence without a bump, shared dependency/plugin reuse, unmodified-output-only removals, hand-edit conflict refusal, idempotent no-op reruns, byte-for-byte `--validate` rollback, cancellation writing nothing, and non-interactive/`--json` parity.
+Catalogue v2 extends the guided-setup `stateManagement` selection beyond `none|viewmodel` with a small, pinned, deterministically generated set of Kotlin state-management options. The extended catalogue keeps the Phase 7 contracts unchanged: single-select groups, `acli.yaml` schema-v3 persistence without a bump, shared dependency/plugin reuse, unmodified-output-only removals, hand-edit conflict refusal, idempotent no-op reruns, byte-for-byte `--validate` rollback, cancellation writing nothing, and non-interactive/`--json` parity.
 
 The outcome is that `acli setup` can select `orbit`, `molecule`, or `ballast` in addition to `viewmodel`, add or remove the option through the normal change-plan boundary, and switch between options safely while keeping `viewmodel` behavior unchanged.
 
@@ -20,9 +20,9 @@ All scaffold files live under `app/src/main/kotlin/<packagePath>/presentation/` 
 | --- | --- | --- | --- | --- | --- | --- |
 | `none` | — | — | — | — | — | — |
 | `viewmodel` | AndroidX Lifecycle ViewModel + kotlinx.coroutines | `2.9.4` / `1.10.2` | Apache-2.0 | `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppViewModel.kt` | `AppUiState(message = "Ready")` via `StateFlow` (unchanged) |
-| `orbit` | Orbit MVI | `12.0.1` (2026-08-28) | Apache-2.0 | `orbit-viewmodel`, `orbit-compose`; plus shared `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppOrbitViewModel.kt` | `AppState(message = "Ready")` via an AndroidX-ViewModel-backed Orbit container |
-| `molecule` | Molecule | `2.3.0` (2026-12-02) | Apache-2.0 | `molecule-runtime`; plus shared `kotlinx-coroutines-android` | `presentation/AppPresenter.kt` | `AppUiState(message = "Ready")` via `@Composable` presenter adapters and `launchMolecule` returning `StateFlow` |
-| `ballast` | Ballast | `5.1.0` (2026-06-10) | **BSD-3-Clause** | `ballast-core`; plus shared `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppBallastViewModel.kt` | `AppUiState(message = "Ready")` via an AndroidX ViewModel-backed Ballast state holder / `StateFlow` |
+| `orbit` | Orbit MVI | `12.0.1` (2026-08-28) | Apache-2.0 | `orbit-viewmodel`, `orbit-compose`; plus shared `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppOrbitViewModel.kt` | `AppState(message = "Ready")` via an AndroidX-ViewModel-backed Orbit container (`OrbitContainerHost`, `orbitContainer(AppState())`, `StateFlow`) |
+| `molecule` | Molecule | `2.3.0` (2026-12-02) | Apache-2.0 | `molecule-runtime`; plus shared `kotlinx-coroutines-android` | `presentation/AppPresenter.kt` | `AppUiState(message = "Ready")` via `@Composable fun AppPresenter(): AppUiState` and `launchMolecule(RecompositionMode.Immediate)` returning `StateFlow` |
+| `ballast` | Ballast | `5.1.0` (2026-06-10) | **BSD-3-Clause** | `ballast-core`; plus shared `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppBallastViewModel.kt` | `AppUiState(message = "Ready")` via an AndroidX `AndroidViewModel`-backed Ballast state holder (`FifoInputStrategy.typed`, `observeStates()`, `StateFlow`) |
 
 Notes:
 
@@ -44,13 +44,13 @@ New options follow the existing `IntegrationPlanner`/`StructureSetupPlanner` con
 | `lifecycle-viewmodel-ktx` | `androidx.lifecycle:lifecycle-viewmodel-ktx` | `2.9.4` | Apache-2.0 | `implementation(libs.lifecycle.viewmodel.ktx)` |
 | `kotlinx-coroutines-android` | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | `1.10.2` | Apache-2.0 | `implementation(libs.kotlinx.coroutines.android)` |
 
-Exact scaffold source text and API symbols are finalized in `ACLI-046` against the pinned library APIs and proven by real `--validate` builds. This contract fixes file paths, primary symbol names, package placement, dependency set, and behavior-level shape; it deliberately avoids unverified API snippets.
+Scaffold source text and API symbols were finalized in `ACLI-046` against the pinned library APIs and are proven by real `--validate` builds. The contract fixes file paths, primary symbol names, package placement, dependency set, and behavior-level shape.
 
 ## Schema, loader, and migration decision
 
 - **Additive in schema version 3 — no schema bump and no new migration step.** `acli.yaml` `structure.stateManagement` keeps the same field and version.
-- `StateManagementOption` gains `ORBIT("orbit")`, `MOLECULE("molecule")`, and `BALLAST("ballast")` after `VIEWMODEL("viewmodel")` in the fixed order above.
-- `AcliConfigLoader` validates `structure.stateManagement` against `StateManagementOption.entries` ids, so the new ids become valid in schema v3 with no format change.
+- `StateManagementOption` includes `ORBIT("orbit")`, `MOLECULE("molecule")`, and `BALLAST("ballast")` after `VIEWMODEL("viewmodel")` in the fixed order above.
+- `AcliConfigLoader` validates `structure.stateManagement` against `StateManagementOption.entries` ids, so the new ids are valid in schema v3 with no format change.
 - All existing v1/v2/v3 files remain valid; v1/v2 continue to reject a `structure` block as unknown fields.
 - `acli init` and migration `config-v2-to-v3-structure` keep writing all-`none` structure values. No migration rewrites an existing selection.
 - **Forward compatibility:** older CLI releases (released before this change) reject `orbit`, `molecule`, or `ballast` as an invalid `structure.stateManagement` value (`config-invalid`). They remain valid for `none|viewmodel` files. Use a CLI version that includes this catalogue to read or modify the new values; ACLI never silently downgrades or rewrites them.
@@ -73,7 +73,7 @@ All new options are **Kotlin-only**. Existing Java behavior is unchanged: existi
   - `orbit-compose` = `org.orbit-mvi:orbit-compose:12.0.1` → `implementation(libs.orbit.compose)` (included for lifecycle-aware Compose state collection)
   - shared `lifecycle-viewmodel-ktx` and `kotlinx-coroutines-android` (see [Shared-dependency reuse](#shared-dependency-reuse))
 - **Plugins / KSP / DI:** no Gradle plugin, no KSP/annotation processor, no special DI artifact. The generated ViewModel works with standard ViewModel factories for Hilt (`hiltViewModel()`) and Koin (`viewModel`).
-- **Scaffold:** `presentation/AppOrbitViewModel.kt` (single file) — state `AppState(message = "Ready")`, AndroidX `ViewModel`-backed Orbit container exposing state, and a simple intent/reduce action to update the message. Primary symbols: `AppState` and `AppOrbitViewModel`; exact container/intent/reduce declarations are finalized in `ACLI-046`.
+- **Scaffold:** `presentation/AppOrbitViewModel.kt` (single file) — `AppState(message = "Ready")` data class; `class AppOrbitViewModel : ViewModel(), OrbitContainerHost<AppState, AppState, Nothing>` with `override val container: OrbitContainer<AppState, AppState, Nothing> = orbitContainer(AppState())`, exposing `val uiState: StateFlow<AppState> get() = container.stateFlow` and `fun updateMessage(message: String)` (an `intent { reduce { state.copy(message = message) } }`). Primary symbols: `AppState` and `AppOrbitViewModel`.
 
 ### `molecule`
 
@@ -83,7 +83,7 @@ All new options are **Kotlin-only**. Existing Java behavior is unchanged: existi
   - shared `kotlinx-coroutines-android`
 - **Plugins / DI:** reuses the baseline Compose compiler plugin already applied to Kotlin+Compose projects; no extra Gradle plugin (the legacy `molecule-gradle-plugin` is **not** needed). Constructor injection only — no DI module or DI artifact is generated.
 - **Compose requirement:** `molecule-runtime` requires `compileSdk` `36` (satisfied by the baseline). The scaffold is a `@Composable` presenter, so `molecule` requires the baseline Compose compiler plugin and is valid only for Kotlin+Compose projects; selecting it on a Kotlin+XML project is refused with exit `2` and guidance, with no writes.
-- **Scaffold:** `presentation/AppPresenter.kt` — `AppUiState(message = "Ready")` data class, `@Composable fun AppPresenter(): AppUiState`, and `fun CoroutineScope.launchAppPresenter(): StateFlow<AppUiState>` exposing state through Molecule's `launchMolecule` flow (`RecompositionMode.Immediate`). Primary symbols: `AppUiState` and `AppPresenter`.
+- **Scaffold:** `presentation/AppPresenter.kt` — `AppUiState(message = "Ready")` data class, `@Composable fun AppPresenter(): AppUiState`, and `fun CoroutineScope.launchAppPresenter(): StateFlow<AppUiState>` using `launchMolecule(mode = RecompositionMode.Immediate) { AppPresenter() }`. Primary symbols: `AppUiState` and `AppPresenter`.
 
 ### `ballast`
 
@@ -92,7 +92,7 @@ All new options are **Kotlin-only**. Existing Java behavior is unchanged: existi
   - `ballast-core` = `io.github.copper-leaf:ballast-core:5.1.0` → `implementation(libs.ballast.core)`
   - shared `lifecycle-viewmodel-ktx` and `kotlinx-coroutines-android`
 - **Plugins / DI:** no plugin, no KSP/annotation processor, no Compose artifact (collect the exposed `StateFlow` with `collectAsState()` in Compose or the project's normal collection mechanism), no DI module. The ViewModel uses normal ViewModel factories / constructor injection.
-- **Scaffold:** `presentation/AppBallastViewModel.kt` — AndroidX `ViewModel`-backed Ballast state holder with a Ballast contract (input/intent + state) exposing state as `StateFlow`, with `message = "Ready"`. Primary symbols: `AppUiState` and `AppBallastViewModel`; exact Ballast contract/input declarations are finalized in `ACLI-046`.
+- **Scaffold:** `presentation/AppBallastViewModel.kt` — `AppUiState(message = "Ready")` data class; `sealed interface AppInput` with `data class UpdateMessage(val message: String)`; and `class AppBallastViewModel : AndroidViewModel<AppInput, Nothing, AppUiState>` configured with `BallastViewModelConfiguration.Builder()`, `inputStrategy = FifoInputStrategy.typed<AppInput, Nothing, AppUiState>()`, `withViewModel(initialState = AppUiState(), inputHandler = AppBallastInputHandler(), name = "AppBallastViewModel")`, and `.build()`. It exposes `val uiState: StateFlow<AppUiState> = observeStates()` and `fun updateMessage(message: String)` (`trySend(AppInput.UpdateMessage(message))`), with a private `InputHandler` updating state. Imports include `com.copperleaf.ballast.build`, `com.copperleaf.ballast.withViewModel`, and `com.copperleaf.ballast.core.AndroidViewModel`. Primary symbols: `AppUiState` and `AppBallastViewModel`.
 
 ## Shared-dependency reuse
 
@@ -126,25 +126,68 @@ All new options are **Kotlin-only**. Existing Java behavior is unchanged: existi
 - **Explicit flag:** `--state` accepts all five ids (`none`, `viewmodel`, `orbit`, `molecule`, `ballast`); any other value is a usage error exiting `2`. Non-TTY/`--json` without explicit selection flags still exits `2` with guidance and never prompts.
 - **JSON:** `selections.stateManagement` (and `currentSelections.stateManagement`) writes the chosen id string. No new JSON fields, no catalogue-version field; the single compact deterministic JSON document contract is unchanged.
 - **Exit codes:** unchanged — `0` applied/dry-run/no-op/cancel; `1` conflict/apply/validation failure/rollback/unsafe target/outdated schema; `2` usage errors, invalid option values, unsupported project/Java/UI combinations, non-TTY without flags; `4` unexpected.
-- **PTY smoke script:** `.github/scripts/setup-menu-smoke.py` currently hardcodes the prompt `State management (none, viewmodel)` and relies on index `2` → `viewmodel` (plus index `1` → `none` for the cancel/apply flows). `ACLI-047` must update the prompt string and menu index mapping and exercise an extended option; it is **not** updated in `ACLI-045`.
+- **PTY smoke script:** `.github/scripts/setup-menu-smoke.py` uses the updated prompt literal and menu indices (fixed order above). In addition to the existing create/cancel/remove flows, it exercises selecting `orbit` through the interactive menu and then switching `orbit` → `molecule` through a second reconfigure run, asserting exit `0`, all prompts answered, selected-structure output, `acli.yaml` updates, and scaffold add/remove (`AppOrbitViewModel.kt` then `AppPresenter.kt`). It runs in CI (`.github/workflows/ci.yml`) and release verification (`.github/workflows/release.yml`).
 
-## Compatibility gate and verification (`ACLI-046`–`ACLI-047`)
+## Compatibility and verification policy
 
 Baseline: Kotlin `2.4.10`, AGP `9.5.3`, Gradle `9.6.0`, `compileSdk`/`targetSdk` `36`, `minSdk` `24`, Compose BOM `2025.06.01`.
 
-- Research on 2026-12-25 (Maven Central metadata/POM/AAR metadata and release docs) indicates that Orbit MVI `12.0.1`, Molecule `2.3.0`, and Ballast `5.1.0` are compatible with the baseline. Compatibility is **gated**: no Gradle build has been run yet.
-- `--validate` real builds (`assembleDebug` + `testDebugUnitTest`, through the project's own Gradle wrapper) are mandatory in `ACLI-046`/`ACLI-047`. If any option fails the baseline build, it must be removed from the catalogue and moved to deferred/rejected in the same change before `ACLI-046` completes; no unvalidated option may ship.
-- Required real-build coverage (Windows and macOS where feasible, matching the Phase 7 verification pattern):
-  - each option alone on a new Kotlin+Compose project: `viewmodel`, `orbit`, `molecule`, `ballast`;
-  - representative combinations with database/networking/DI, for example Room+Retrofit+Hilt+`orbit`, DataStore+Ktor+Koin+`molecule`, Room+Ktor+Hilt+`ballast`, and DataStore+Retrofit+Koin+`viewmodel`;
-  - option switches/reconfiguration (for example `viewmodel` → `orbit`, `orbit` → `molecule`, `molecule` → `ballast`, `ballast` → `none`) proving exclusive dependency/scaffold removal, shared-dependency retention/release, and idempotent reruns;
-  - `--validate` failure rollback byte-for-byte, conflict refusal, and cancellation/no-write checks;
-  - `doctor`/`validate` clean after applied setups.
-- Automated coverage in `ACLI-047`: per-option planner/spec unit tests, service reconfiguration/conflict/rollback/idempotence tests, CLI option/exit-code tests, `--json` single-document tests, non-TTY refusal, and the updated PTY menu smoke.
+- Research on 2026-12-25 (Maven Central metadata/POM/AAR metadata and release docs) indicated that Orbit MVI `12.0.1`, Molecule `2.3.0`, and Ballast `5.1.0` are compatible with the baseline.
+- `--validate` real builds (`assembleDebug` + `testDebugUnitTest`, through the project's own Gradle wrapper) are mandatory for shipping a catalogue option. If any option fails the baseline build, it must be removed from the catalogue and moved to deferred/rejected in the same change; no unvalidated option ships. All five options in catalogue v2 passed real builds on Windows on 2026-12-25 (see below).
+- Automated coverage in `ACLI-046`/`ACLI-047`: per-option planner/spec coverage through `SetupServiceTest` and `SetupCommandTest`, reconfiguration/conflict/rollback/idempotence tests, CLI option/exit-code tests, `--json` single-document tests, non-TTY refusal, schema loader tests, and the extended PTY menu smoke.
+
+## Verification matrix and evidence (ACLI-047)
+
+Environment: Windows, JDK 21 (`temurin-21`), Android SDK `E:\Android`, installed `build/install/acli/bin/acli.bat`; verification date 2026-12-25. `--validate` runs `assembleDebug testDebugUnitTest` through the generated project's own Gradle wrapper.
+
+### Automated coverage
+
+| Behaviour / case | Automated coverage | Result |
+| --- | --- | --- |
+| Each option alone on a new Kotlin+Compose project (`viewmodel`, `orbit`, `molecule`, `ballast`) | `SetupServiceTest`, `SetupCommandTest` | PASS: deterministic scaffold/dependencies; real build `Build validation: PASSED`, `doctor`/`validate` 0 findings |
+| Representative combinations with database/networking/DI (`Room+Retrofit+Hilt+orbit`, `DataStore+Ktor+Koin+molecule`, `Room+Ktor+Hilt+ballast`, `DataStore+Retrofit+Koin+viewmodel`) | `SetupServiceTest`, `SetupCommandTest`, `GenerationMatrixTest` | PASS: deterministic plans; all four real builds `Build validation: PASSED`, `doctor`/`validate` 0 findings |
+| Reconfiguration chain `viewmodel -> orbit -> molecule -> ballast -> none` with shared-dependency retention/release, scaffold swap, `acli.yaml` update, and no-op rerun | `SetupServiceTest` | PASS: exclusive scaffold/catalog/dependency removal, shared `lifecycle-viewmodel-ktx`/`kotlinx-coroutines-android` kept/released correctly, rerun `result: "no-op"` |
+| Hand-edited scaffold refusal, catalog alias/coordinate/build-accessor conflicts, validation rollback on switch | `SetupServiceTest` | PASS: exit `1` conflict/rollback with no partial writes; byte-for-byte restore |
+| Molecule on Kotlin+XML refused (new and existing projects, no writes) | `SetupServiceTest`, `SetupCommandTest` | PASS: exit `2` with Compose guidance, no writes |
+| Invalid `--state` value (for example `circuit`) | `SetupCommandTest` | PASS: exit `2` |
+| Extended ids valid in schema v3, unknown values rejected | `AcliConfigLoaderTest` | PASS |
+| `--state orbit --json` single compact deterministic document with `selections.stateManagement = orbit` and unchanged keys | `AutomationContractTest` | PASS |
+| Interactive menu lists all five options and applies extended selection; cancel writes nothing | `SetupCommandTest` | PASS |
+| PTY menu smoke: create flow, cancel, remove selection, `orbit` add, `orbit -> molecule` switch, non-TTY refusal | `.github/scripts/setup-menu-smoke.py` (CI `ci.yml`, release `release.yml`) | Script extended and syntax-checked; runs in CI and release verification |
+| Full suite | `.\gradlew.bat test --rerun-tasks --console=plain` | **256 tests, 39 suites, 0 failures** (independently re-verified 2026-12-25) |
+
+### Real-build matrix
+
+| Case | Verification | Result |
+| --- | --- | --- |
+| Option alone on new Kotlin+Compose: `viewmodel`, `orbit`, `molecule`, `ballast` | `acli setup <dir> ... --state <option> --validate` | `Build validation: PASSED` for all four; `doctor`/`validate` clean (0 findings) |
+| `Room + Retrofit + Hilt + orbit` | `acli setup ... --validate` | `Build validation: PASSED` |
+| `DataStore + Ktor + Koin + molecule` | `acli setup ... --validate` | `Build validation: PASSED` |
+| `Room + Ktor + Hilt + ballast` | `acli setup ... --validate` | `Build validation: PASSED` |
+| `DataStore + Retrofit + Koin + viewmodel` | `acli setup ... --validate` | `Build validation: PASSED` |
+| Reconfiguration chain on an existing project: `viewmodel -> orbit -> molecule -> ballast -> none` | Repeated `acli setup <dir> --state <next> --validate` | Each step `Build validation: PASSED` with clean `doctor`/`validate` (0 findings) and scaffold/library transitions verified; rerun `--state none --json` reports `no-op` |
+| Molecule on Kotlin+XML (new and existing) | `acli setup ... --state molecule` | Refused exit `2` with guidance; no writes |
+| Invalid `--state` value | `acli setup ... --state circuit` | Exit `2` |
+| Independent re-run of `DataStore + Ktor + Koin + molecule` | Orchestrator re-ran `acli setup ... --validate` | `Build validation: PASSED`; `doctor`/`validate` clean |
+
+Commands verified on Windows/JDK 21:
+
+```powershell
+.\gradlew.bat test --rerun-tasks --console=plain
+.\gradlew.bat build installDist --console=plain
+.\build\install\acli\bin\acli.bat setup <dir> --name <Name> --package <package> --language kotlin --ui compose --state <option> --validate
+.\build\install\acli\bin\acli.bat setup <dir> --database room --networking retrofit --di hilt --state orbit --validate
+.\build\install\acli\bin\acli.bat setup <existing-project> --state molecule --validate
+.\build\install\acli\bin\acli.bat doctor <dir> --json
+.\build\install\acli\bin\acli.bat validate <dir> --json
+python -m py_compile .github/scripts/setup-menu-smoke.py
+```
+
+**Platform limitation:** macOS real builds for catalogue v2 options were **not executed** in this environment (Windows-only verification, following the Phase 7 precedent). No macOS results are claimed for the extended state-management options. The automated suite and the PTY smoke run on Linux CI; real Android builds for these options on macOS/Linux remain unverified.
 
 ## Rejected and deferred candidates
 
-Research date 2026-12-25 (Maven Central metadata/POM/AAR metadata, release notes, and project docs; no builds run). These candidates are **not** offered by catalogue v2.
+Research date 2026-12-25 (Maven Central metadata/POM/AAR metadata, release notes, and project docs; no builds run at research time). These candidates are **not** offered by catalogue v2.
 
 | Candidate | Version | Decision | Reason | Revisit condition | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -153,7 +196,7 @@ Research date 2026-12-25 (Maven Central metadata/POM/AAR metadata, release notes
 | Mavericks (Airbnb) | `3.1.1` | **Defer** | POM still pins Kotlin `1.9.22`, Compose `1.2.1`, Lifecycle `2.6.1`, and Hilt `2.50`; requires app-level `Mavericks.initialize`; Hilt-first with no first-class Koin artifact. | A release aligned with the baseline toolchain and a Koin story. | [Maven Central](https://repo1.maven.org/maven2/com/airbnb/android/mavericks/maven-metadata.xml), [GitHub releases](https://github.com/airbnb/mavericks/releases) |
 | Decompose | `3.7.0` | **Defer** | Full component/navigation architecture, not a state-holder; does not fit the single-file state-management catalogue. | A future navigation/architecture catalogue. | [Maven Central](https://repo1.maven.org/maven2/com/arkivanov/decompose/decompose/maven-metadata.xml), [GitHub releases](https://github.com/arkivanov/Decompose/releases) |
 
-Compatibility and rejection conclusions above come from metadata/docs research and remain subject to the `ACLI-046` build gate for the accepted options.
+The rejected/deferred conclusions above come from metadata/docs research; catalogue v2 ships only the options that passed the `ACLI-046`/`ACLI-047` real-build gate.
 
 ## Non-goals and limitations
 
@@ -166,7 +209,7 @@ Compatibility and rejection conclusions above come from metadata/docs research a
 - No forward compatibility for older CLI releases reading new `stateManagement` ids; they report `config-invalid`.
 - No Groovy DSL, custom catalog paths, or multi-module generation; setup targets the primary app module as in catalogue v1.
 - No automatic removal of hand-edited generated files; conflicts refuse and require manual resolution.
-- Accepted options are not considered shipped until `ACLI-046`/`ACLI-047` real builds pass.
+- Accepted options ship only after `ACLI-046`/`ACLI-047` real builds pass; all five catalogue v2 options passed real builds on Windows on 2026-12-25, and macOS real builds for these options were not executed in this environment.
 
 ## Research evidence and sources
 
@@ -187,7 +230,7 @@ Rejected/deferred candidate sources:
 
 ## Related documents
 
-- [guided-setup.md](guided-setup.md) — implemented catalogue v1, guided setup/reconfiguration contract, and Phase 7 verification
+- [guided-setup.md](guided-setup.md) — implemented guided setup/reconfiguration contract, catalogue v1 and v2, and verification matrices
 - [project-configuration.md](project-configuration.md) — `acli.yaml` schema v3 and migration rules
 - [cli-commands.md](cli-commands.md) — `acli setup` syntax, behavior, and exit codes
 - [cli-automation.md](cli-automation.md) — JSON/non-interactive automation contract

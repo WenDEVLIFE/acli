@@ -1,6 +1,6 @@
 # ACLI Project Configuration (`acli.yaml`)
 
-> **Status: Implemented — schema version 3 (current).** `acli init` writes schema version 3; `AcliConfigLoader` validates versions 1, 2, and 3 read-only (`ACLI-024`, `ACLI-043`); `acli migrate` upgrades older files through versioned, previewable migrations (`ACLI-034`, `ACLI-043`); `acli validate`/`acli doctor` compare configuration with detected facts; `acli generate` uses it as a fallback for package/language/UI; `acli setup` persists structure selections (`ACLI-043`). The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
+> **Status: Implemented — schema version 3 (current).** `acli init` writes schema version 3; `AcliConfigLoader` validates versions 1, 2, and 3 read-only (`ACLI-024`, `ACLI-043`, `ACLI-046`); `acli migrate` upgrades older files through versioned, previewable migrations (`ACLI-034`, `ACLI-043`); `acli validate`/`acli doctor` compare configuration with detected facts; `acli generate` uses it as a fallback for package/language/UI; `acli setup` persists structure selections including the extended state-management options implemented in catalogue v2 (`ACLI-043`, `ACLI-046`). The loader uses the dependency-free strict YAML subset parser recorded in [ADR-004](../decisions/ADR-004-configuration-parsing.md). No `acli.yaml` file exists in this repository.
 
 ## Purpose and scope
 
@@ -52,7 +52,7 @@ structure:
   database: none          # none | room | datastore
   networking: none        # none | retrofit | ktor
   di: none                # none | hilt | koin
-  stateManagement: none   # none | viewmodel (planned additive values: orbit | molecule | ballast; see state-management-options.md)
+  stateManagement: none   # none | viewmodel | orbit | molecule | ballast
 
 templates:
   set: default
@@ -84,7 +84,7 @@ All fields are **Implemented** in the schema-v1/v2 loader. "Required" describes 
 | `structure.database` | Structure selection for local database | Required in schema version 3 (`none\|room\|datastore`) | **Implemented (`ACLI-043`)** |
 | `structure.networking` | Structure selection for networking | Required in schema version 3 (`none\|retrofit\|ktor`) | **Implemented (`ACLI-043`)** |
 | `structure.di` | Structure selection for dependency injection | Required in schema version 3 (`none\|hilt\|koin`) | **Implemented (`ACLI-043`)** |
-| `structure.stateManagement` | Structure selection for state management | Required in schema version 3 (`none\|viewmodel` today; planned additive extension to `none\|viewmodel\|orbit\|molecule\|ballast` in schema v3 — [state-management-options.md](state-management-options.md)) | **Implemented (`ACLI-043`)**; extended options **Planned (`ACLI-045`–`ACLI-047`)** |
+| `structure.stateManagement` | Structure selection for state management | Required in schema version 3 (`none\|viewmodel\|orbit\|molecule\|ballast` — [state-management-options.md](state-management-options.md)) | **Implemented (`ACLI-043`, `ACLI-046`)** |
 | `templates.set` | Named template set used by generation commands | Optional (default: `default`) | **Implemented** |
 | `generation.tests` | Whether generated features include tests where supported | Optional (default: `true`) | **Implemented** |
 
@@ -92,7 +92,7 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 
 ## Validation rules (proposed)
 
-1. **Schema version.** `version` must be present and be one of the supported versions (`1`, `2`). A file declaring a newer, unsupported version (for example `3`) is rejected with a clear error and is **not modified**; `acli migrate` refuses it without writes. Version 1 files remain readable and can be upgraded explicitly to version 2.
+1. **Schema version.** `version` must be present and be one of the supported versions (`1`, `2`, `3`). A file declaring a newer, unsupported version (for example `4`) is rejected with a clear error and is **not modified**; `acli migrate` refuses it without writes. Version 1 files remain readable and can be upgraded explicitly through `v1 -> v2 -> v3`; version 2 files through `v2 -> v3`.
 2. **Structure.** The file must be a valid YAML mapping with the expected top-level keys and value types; duplicate keys and malformed YAML are errors.
 3. **Required fields.** Fields required for the requested operation must be present (with `init` and `create` populating them from input and detection). Missing values are reported with the field path.
 4. **Enumerations.** `project.language` must be one of `kotlin`, `java`; `project.ui` must be one of `compose`, `xml`. All four combinations are intended to be valid.
@@ -131,15 +131,15 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 | `acli create` | Does not write `acli.yaml`; `acli setup` creates schema-v3 configuration for new projects. |
 | `acli inspect` / `acli validate` / `acli doctor` | Read configuration when present and compare it with detected project facts; read-only. `validate`/`doctor` accept schema versions 1, 2, and 3; newer/invalid versions produce `config-invalid` findings. |
 | `acli deps` / `acli generate` | Read configuration as a fallback for defaults/target conventions (for example package/language/UI/namespace); they do not modify `acli.yaml`. |
-| `acli setup` | **Implemented (`ACLI-043`)**: guided structure selection/reconfiguration; reads/persists schema-v3 `structure` selections and requires current schema or creates v3 when absent. Contract: [guided-setup.md](guided-setup.md). |
+| `acli setup` | **Implemented (`ACLI-043`, `ACLI-046`)**: guided structure selection/reconfiguration including extended state-management options (`orbit`, `molecule`, `ballast`); reads/persists schema-v3 `structure` selections and requires current schema or creates v3 when absent. Contract: [guided-setup.md](guided-setup.md), [state-management-options.md](state-management-options.md). |
 
 `acli init` writes schema version 3; the loader (`ACLI-024`, `ACLI-043`) validates versions 1, 2, and 3 read-only; `acli migrate` (`ACLI-034`, `ACLI-043`) upgrades older files explicitly; `acli validate`/`acli doctor` report mismatches between configured `project.namespace` (or `project.package` for v1 files) and detected facts ([cli-commands.md](cli-commands.md)).
 
 ## Schema version 3 structure selections (`ACLI-042`/`ACLI-043`)
 
-Schema version 3 adds the required top-level `structure` mapping with single-select groups (defaults `none`): `database` (`none|room|datastore`), `networking` (`none|retrofit|ktor`), `di` (`none|hilt|koin`), `stateManagement` (`none|viewmodel`). Full selection/reconfiguration contract: [guided-setup.md](guided-setup.md).
+Schema version 3 adds the required top-level `structure` mapping with single-select groups (defaults `none`): `database` (`none|room|datastore`), `networking` (`none|retrofit|ktor`), `di` (`none|hilt|koin`), `stateManagement` (`none|viewmodel|orbit|molecule|ballast`). Full selection/reconfiguration contract: [guided-setup.md](guided-setup.md).
 
-- **Planned additive extension (`ACLI-045`, 2026-12-25; not implemented yet):** `structure.stateManagement` grows in schema version 3 to `none|viewmodel|orbit|molecule|ballast` with no schema bump and no migration step; existing v1/v2/v3 files remain valid, v1/v2 still reject `structure`, and `acli init` / `config-v2-to-v3-structure` stay all-`none`. Contract: [state-management-options.md](state-management-options.md).
+- **Additive extension implemented (`ACLI-045`–`ACLI-046`, 2026-12-25):** `structure.stateManagement` accepts `none|viewmodel|orbit|molecule|ballast` in schema version 3 with no schema bump and no migration step; existing v1/v2/v3 files remain valid, v1/v2 still reject `structure`, and `acli init` / `config-v2-to-v3-structure` stay all-`none`. Contract and verification matrix: [state-management-options.md](state-management-options.md).
 - The loader accepts versions `1`, `2`, and `3`; version 3 requires the complete valid `structure` block and rejects unknown fields; v1/v2 continue to reject `structure`.
 - Migration `config-v2-to-v3-structure` inserts all-`none` defaults while preserving comments/unrelated content; `acli init` writes version `3`.
 - `acli setup` requires the current schema version (v1/v2 must run `acli migrate` first) or creates v3 when config is absent; selections are persisted on apply after confirmation.
@@ -156,6 +156,6 @@ Schema version 3 adds the required top-level `structure` mapping with single-sel
 - [docs/architecture.md](../architecture.md) — `core/configuration` and `engines/migration` responsibilities
 - [ADR-004 — Configuration Parsing](../decisions/ADR-004-configuration-parsing.md) — dependency-free strict YAML-subset parser
 - [docs/specifications/cli-commands.md](cli-commands.md) — command behavior (`init`, `migrate`, `validate`, `doctor`)
-- [docs/specifications/state-management-options.md](state-management-options.md) — planned extended `structure.stateManagement` values and compatibility gate (`ACLI-045`)
+- [docs/specifications/state-management-options.md](state-management-options.md) — implemented extended `structure.stateManagement` values and verification matrix (`ACLI-045`–`ACLI-047`)
 - [docs/specifications/android-support.md](android-support.md) — managed project support
 - [docs/requirements.md](../requirements.md) — FR-009
