@@ -1,6 +1,6 @@
 # Guided Setup and Reconfiguration Contract
 
-> **Status: Implemented and verified (`ACLI-042`–`ACLI-044`).** `acli setup [path]`, schema-v3 `structure` persistence/migration, guided selection/reconfiguration, ViewModel scaffold, and verification coverage are implemented; default `doctor` remains read-only.
+> **Status: Implemented and verified (`ACLI-042`–`ACLI-044`).** `acli setup [path]`, schema-v3 `structure` persistence/migration, guided selection/reconfiguration, ViewModel scaffold, and verification coverage are implemented; default `doctor` remains read-only. **Phase 8 contract (`ACLI-045`, 2026-12-25):** an extended state-management catalogue v2 (`none|viewmodel|orbit|molecule|ballast`, additive in schema v3) is **Planned** — not implemented yet — in [state-management-options.md](state-management-options.md); catalogue v1 below remains the implemented baseline.
 
 ## Purpose
 
@@ -42,6 +42,10 @@ All groups are **single-select**, with default `none`. Group order is fixed: `da
 | `stateManagement` / `--state` | `none`, `viewmodel` | `viewmodel`: add `androidx-lifecycle-viewmodel-ktx` `2.9.4` and `kotlinx-coroutines-android` `1.10.2` to the Version Catalog/module, and generate `presentation/AppViewModel.kt` with a deterministic `AppUiState` + `StateFlow` ViewModel scaffold (Kotlin only). |
 
 All generated source paths are under `app/src/main/kotlin/<packagePath>/` (existing integration conventions apply). Versions are pinned deterministically; they must be validated by the real-build matrix when implemented and changed only with new evidence.
+
+### Extended state management (`ACLI-045` contract, planned)
+
+Catalogue v1 above is the implemented baseline. [state-management-options.md](state-management-options.md) defines the **planned** extended catalogue `acli-structure-catalogue/2` (documentation-only identifier like v1, not stored in `acli.yaml` or JSON): `stateManagement` stays single-select and gains `orbit` (Orbit MVI), `molecule` (Molecule), and `ballast` (Ballast) after `viewmodel`, in the fixed order `none`, `viewmodel`, `orbit`, `molecule`, `ballast`. The extension is additive in schema version 3 (no schema bump or new migration step; v1/v2 still reject `structure`; `acli init` and `config-v2-to-v3-structure` stay all-`none`). It is not implemented yet; `ACLI-046`–`ACLI-047` cover implementation, real-build verification, tests, and docs. Until then, `--state`, the interactive prompt, and the schema comment above accept only `none|viewmodel`.
 
 ### Combination rules
 
@@ -95,7 +99,7 @@ structure:
 
 Rules:
 
-- The loader accepts schema versions `1`, `2`, and `3`; version 3 requires the complete `structure` block with valid enum values and no unknown fields.
+- The loader accepts schema versions `1`, `2`, and `3`; version 3 requires the complete `structure` block with valid enum values and no unknown fields. Planned (`ACLI-045`): `stateManagement` grows additively in schema v3 to accept `orbit`, `molecule`, and `ballast` without a version bump — see [state-management-options.md](state-management-options.md).
 - Version 1/2 files reject a `structure` block (existing strict unknown-field policy); v3 remains strict.
 - `acli init` writes schema version `3` with all structure groups `none` (no detection of existing integrations in this scope).
 - Migration catalogue adds contiguous step **`config-v2-to-v3-structure`** (`v2 -> v3`, "Add structure selections"): bumps `version` to `3` and inserts the `structure` block with all values `none` before `templates:` when present (otherwise appends it), preserving comments/unrelated content. The full chain becomes `v1 -> v2 -> v3`.
@@ -205,7 +209,7 @@ Platform limitation: setup-specific real builds and verification ran on Windows 
 
 ## Non-goals / limitations (v1)
 
-- No multi-group multi-select within a group; no additional groups beyond database/networking/DI/stateManagement in v1.
+- No multi-group multi-select within a group; no additional groups beyond database/networking/DI/stateManagement in v1. Catalogue v1 offers only `none|viewmodel` for state management; additional state-management options are planned in the [extended state management contract](state-management-options.md) (`ACLI-045`).
 - No Groovy DSL, custom catalog paths, multi-module generation (setup targets the primary app module), or Java structure options.
 - No automatic removal of hand-edited generated code; conflicts refuse and require manual resolution.
 - No device/emulator runtime tests, release/minified builds, or arbitrary third-party template mutation.
@@ -217,6 +221,7 @@ Platform limitation: setup-specific real builds and verification ran on Windows 
 - [cli-commands.md](cli-commands.md) — command syntax/exit-code contract
 - [cli-automation.md](cli-automation.md) — JSON/stream/non-interactive contract
 - [project-configuration.md](project-configuration.md) — `acli.yaml` schema and migrations
+- [state-management-options.md](state-management-options.md) — planned extended state-management catalogue v2 contract (`ACLI-045`)
 - [generation-matrix.md](generation-matrix.md) — existing integration generation catalogue and real-build validation
 - [safe-remediation.md](safe-remediation.md) — Phase 7 remediation catalogue/safety contract
 - [TASK.md](../../TASK.md) — Phase 7 tasks (`ACLI-042`–`ACLI-044`)

@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–7 are complete; Phase 8 is planned: foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), and Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`). **v1.0.1** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (first release v1.0.0, 2026-12-23 UTC).
+> **Status: strategic plan.** Phases 1–7 are complete; Phase 8 is in progress: contract defined (`ACLI-045`, 2026-12-25), implementation planned (`ACLI-046`–`ACLI-047`). The completed phases cover foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), and Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`). **v1.1.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (first release v1.0.0, 2026-12-23 UTC).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -15,7 +15,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
 | Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
 | Phase 7 | Safe Remediation and Guided Selection (complete; deterministic `doctor --fix` remediation catalogue, guided selection/reconfiguration for database, networking, DI, state management, schema v3, safe re-run changes) | **Implemented** |
-| Phase 8 | Extended State Management Options (planned; additional Compose state-management options beyond `viewmodel`, e.g., Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, Decompose as evaluated and approved, with the same guided-selection and safe-reconfiguration contracts) | **Planned** |
+| Phase 8 | Extended State Management Options (in progress; contract defined `ACLI-045` 2026-12-25, implementation planned `ACLI-046`–`ACLI-047`; catalogue v2 adds Orbit MVI, Molecule, and Ballast beyond `viewmodel`; Circuit rejected; MVIKotlin, Mavericks, and Decompose deferred; same guided-selection and safe-reconfiguration contracts) | **In progress** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -244,9 +244,9 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 8 — Extended State Management Options
 
-**Status: Planned, not started.** Tasks `ACLI-045`–`ACLI-047` are queued in [TASK.md](../TASK.md). Do not implement yet.
+**Status: In progress — contract defined (`ACLI-045`, 2026-12-25); implementation planned (`ACLI-046`–`ACLI-047`).** The extended catalogue contract is in [specifications/state-management-options.md](specifications/state-management-options.md); tasks are queued in [TASK.md](../TASK.md). No option is implemented yet.
 
-**Outcome:** `acli setup` offers a curated, versioned set of Compose state-management options beyond `none|viewmodel` (evaluating libraries such as Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, and Decompose), with the same deterministic generation, safe reconfiguration, and non-interactive guarantees as Phase 7.
+**Outcome:** `acli setup` offers a curated, versioned set of Compose state-management options beyond `none|viewmodel`, with the same deterministic generation, safe reconfiguration, and non-interactive guarantees as Phase 7. Contract (`acli-structure-catalogue/2`): additive in schema v3, single-select `stateManagement` order `none`, `viewmodel`, `orbit` (Orbit MVI `12.0.1`), `molecule` (Molecule `2.3.0`), `ballast` (Ballast `5.1.0`); Circuit `0.40.0` rejected; MVIKotlin, Mavericks, and Decompose deferred. Baseline compatibility is gated on mandatory `--validate` real builds in `ACLI-046`/`ACLI-047`.
 
 **Intended scope:**
 

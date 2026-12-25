@@ -52,7 +52,7 @@ structure:
   database: none          # none | room | datastore
   networking: none        # none | retrofit | ktor
   di: none                # none | hilt | koin
-  stateManagement: none   # none | viewmodel
+  stateManagement: none   # none | viewmodel (planned additive values: orbit | molecule | ballast; see state-management-options.md)
 
 templates:
   set: default
@@ -84,7 +84,7 @@ All fields are **Implemented** in the schema-v1/v2 loader. "Required" describes 
 | `structure.database` | Structure selection for local database | Required in schema version 3 (`none\|room\|datastore`) | **Implemented (`ACLI-043`)** |
 | `structure.networking` | Structure selection for networking | Required in schema version 3 (`none\|retrofit\|ktor`) | **Implemented (`ACLI-043`)** |
 | `structure.di` | Structure selection for dependency injection | Required in schema version 3 (`none\|hilt\|koin`) | **Implemented (`ACLI-043`)** |
-| `structure.stateManagement` | Structure selection for state management | Required in schema version 3 (`none\|viewmodel`) | **Implemented (`ACLI-043`)** |
+| `structure.stateManagement` | Structure selection for state management | Required in schema version 3 (`none\|viewmodel` today; planned additive extension to `none\|viewmodel\|orbit\|molecule\|ballast` in schema v3 — [state-management-options.md](state-management-options.md)) | **Implemented (`ACLI-043`)**; extended options **Planned (`ACLI-045`–`ACLI-047`)** |
 | `templates.set` | Named template set used by generation commands | Optional (default: `default`) | **Implemented** |
 | `generation.tests` | Whether generated features include tests where supported | Optional (default: `true`) | **Implemented** |
 
@@ -139,6 +139,7 @@ Placeholders such as `"<agp-version>"` in the draft are not valid production val
 
 Schema version 3 adds the required top-level `structure` mapping with single-select groups (defaults `none`): `database` (`none|room|datastore`), `networking` (`none|retrofit|ktor`), `di` (`none|hilt|koin`), `stateManagement` (`none|viewmodel`). Full selection/reconfiguration contract: [guided-setup.md](guided-setup.md).
 
+- **Planned additive extension (`ACLI-045`, 2026-12-25; not implemented yet):** `structure.stateManagement` grows in schema version 3 to `none|viewmodel|orbit|molecule|ballast` with no schema bump and no migration step; existing v1/v2/v3 files remain valid, v1/v2 still reject `structure`, and `acli init` / `config-v2-to-v3-structure` stay all-`none`. Contract: [state-management-options.md](state-management-options.md).
 - The loader accepts versions `1`, `2`, and `3`; version 3 requires the complete valid `structure` block and rejects unknown fields; v1/v2 continue to reject `structure`.
 - Migration `config-v2-to-v3-structure` inserts all-`none` defaults while preserving comments/unrelated content; `acli init` writes version `3`.
 - `acli setup` requires the current schema version (v1/v2 must run `acli migrate` first) or creates v3 when config is absent; selections are persisted on apply after confirmation.
@@ -155,5 +156,6 @@ Schema version 3 adds the required top-level `structure` mapping with single-sel
 - [docs/architecture.md](../architecture.md) — `core/configuration` and `engines/migration` responsibilities
 - [ADR-004 — Configuration Parsing](../decisions/ADR-004-configuration-parsing.md) — dependency-free strict YAML-subset parser
 - [docs/specifications/cli-commands.md](cli-commands.md) — command behavior (`init`, `migrate`, `validate`, `doctor`)
+- [docs/specifications/state-management-options.md](state-management-options.md) — planned extended `structure.stateManagement` values and compatibility gate (`ACLI-045`)
 - [docs/specifications/android-support.md](android-support.md) — managed project support
 - [docs/requirements.md](../requirements.md) — FR-009
