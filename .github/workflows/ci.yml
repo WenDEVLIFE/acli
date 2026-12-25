@@ -78,6 +78,13 @@ jobs:
           grep -q "Error:" "$WORK/usage.err"
           echo "CLI automation smoke passed (JSON output and exit codes)."
 
+      - name: CLI interactive setup menu smoke (PTY)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew installDist --console=plain
+          python3 .github/scripts/setup-menu-smoke.py "$PWD/build/install/acli/bin/acli"
+
       - name: Release artifact smoke (Linux)
         shell: bash
         run: |
@@ -92,4 +99,5 @@ jobs:
           "$EXTRACTED/bin/acli" --help > /dev/null
           test -f "$EXTRACTED/LICENSE"
           test -f "$EXTRACTED/NOTICE"
-          echo "Release artifact smoke passed (checksum, LICENSE/NOTICE, POSIX launcher)."
+          python3 .github/scripts/setup-menu-smoke.py "$EXTRACTED/bin/acli"
+          echo "Release artifact smoke passed (checksum, LICENSE/NOTICE, POSIX launcher, interactive menu)."

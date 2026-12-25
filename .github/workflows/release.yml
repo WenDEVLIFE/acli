@@ -59,7 +59,8 @@ jobs:
           "$EXTRACTED/bin/acli" --help > /dev/null
           test -f "$EXTRACTED/LICENSE"
           test -f "$EXTRACTED/NOTICE"
-          echo "Release artifacts verified (checksums, LICENSE/NOTICE, POSIX launcher)."
+          python3 .github/scripts/setup-menu-smoke.py "$EXTRACTED/bin/acli"
+          echo "Release artifacts verified (checksums, LICENSE/NOTICE, POSIX launcher, interactive menu)."
 
       - name: Publish GitHub release
         shell: bash
