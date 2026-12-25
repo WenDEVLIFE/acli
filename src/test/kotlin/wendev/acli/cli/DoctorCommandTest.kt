@@ -104,6 +104,8 @@ class DoctorCommandTest {
         assertEquals(0, result.statusCode)
         assertContains(result.stdout, "Diagnose project configuration, compatibility, and dependencies (read-only).")
         assertContains(result.stdout, "path")
+        assertContains(result.stdout, "--fix")
+        assertContains(result.stdout, "--dry-run")
     }
 
     @Test

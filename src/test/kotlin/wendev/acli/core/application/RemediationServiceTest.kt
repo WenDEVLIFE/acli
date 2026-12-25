@@ -1,18 +1,26 @@
 package wendev.acli.core.application
 
 import wendev.acli.core.common.BuildValidator
+import wendev.acli.core.common.GenerationPlanApplier
 import wendev.acli.core.common.ProjectFileWriter
+import wendev.acli.core.configuration.AcliConfigLoader
+import wendev.acli.core.configuration.ConfigConsistencyChecker
+import wendev.acli.core.configuration.ConfigLoadResult
+import wendev.acli.core.domain.GenerationConflictException
 import wendev.acli.core.domain.ProjectLanguage
 import wendev.acli.core.domain.ProjectSpec
 import wendev.acli.core.domain.RemediationStatus
 import wendev.acli.core.domain.UiToolkit
 import wendev.acli.engines.generator.ProjectGenerator
+import wendev.acli.engines.generator.TemplateVersions
 import wendev.acli.engines.project.ProjectInspector
+import wendev.acli.engines.remediation.RemediationPlanner
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -124,6 +132,97 @@ class RemediationServiceTest {
         val action = result.actions.single { it.ruleId == "config-mismatch" && it.field == "project.package" }
         assertEquals(RemediationStatus.NOT_AUTO_FIXABLE, action.status)
         assertContains(action.reason.orEmpty(), "acli migrate")
+    }
+
+    @Test
+    fun `applies all catalogue v1 scalar fields while preserving unquoted and quoted styles`() = withTempDir { temp ->
+        val target = newProjectWithConfig(temp)
+        val config = target.resolve("acli.yaml")
+        val wrongConfig = """
+            version: 2
+            project:
+              name: "Wrong App"
+              package: "com.example.demo"
+              namespace: com.example.wrong
+              applicationId: "com.example.wrong"
+              language: java
+              ui: xml
+            build:
+              gradle: "1.0.0"
+              agp: "1.0.0"
+              kotlin: "1.0.0"
+            android:
+              compileSdk: 30
+              minSdk: 21
+              targetSdk: 30
+            templates:
+              set: default
+            generation:
+              tests: true
+        """.trimIndent() + "\n"
+        Files.writeString(config, wrongConfig)
+
+        val result = service.remediate(target)
+
+        assertTrue(result.applied)
+        assertFalse(result.rolledBack)
+        assertTrue(result.findings.isEmpty())
+        val appliedFields = result.actions
+            .filter { it.status == RemediationStatus.APPLIED }
+            .map { it.field }
+            .sorted()
+        assertEquals(
+            listOf(
+                "android.compileSdk",
+                "android.minSdk",
+                "android.targetSdk",
+                "build.agp",
+                "build.gradle",
+                "build.kotlin",
+                "project.applicationId",
+                "project.language",
+                "project.name",
+                "project.namespace",
+                "project.ui",
+            ),
+            appliedFields,
+        )
+        val expected = wrongConfig
+            .replace("name: \"Wrong App\"", "name: \"Demo App\"")
+            .replace("namespace: com.example.wrong", "namespace: com.example.demo")
+            .replace("applicationId: \"com.example.wrong\"", "applicationId: \"com.example.demo\"")
+            .replace("language: java", "language: kotlin")
+            .replace("ui: xml", "ui: compose")
+            .replace("  gradle: \"1.0.0\"", "  gradle: \"${TemplateVersions.GRADLE}\"")
+            .replace("  agp: \"1.0.0\"", "  agp: \"${TemplateVersions.AGP}\"")
+            .replace("  kotlin: \"1.0.0\"", "  kotlin: \"${TemplateVersions.KOTLIN}\"")
+            .replace("compileSdk: 30", "compileSdk: ${TemplateVersions.COMPILE_SDK}")
+            .replace("minSdk: 21", "minSdk: ${TemplateVersions.MIN_SDK}")
+            .replace("targetSdk: 30", "targetSdk: ${TemplateVersions.TARGET_SDK}")
+        assertEquals(expected, Files.readString(config))
+    }
+
+    @Test
+    fun `conflict after planning refuses apply and leaves modified file untouched`() = withTempDir { temp ->
+        val target = newProjectWithConfig(temp)
+        val config = target.resolve("acli.yaml")
+        val mismatched = Files.readString(config).replace("  name: \"Demo App\"", "  name: \"Wrong App\"")
+        Files.writeString(config, mismatched)
+        val root = target.toAbsolutePath().normalize()
+        val snapshot = inspector.inspect(root)
+        val loaded = assertNotNull(AcliConfigLoader().loadFile(config) as? ConfigLoadResult.Valid)
+        val mismatches = ConfigConsistencyChecker().compare(loaded.configuration, snapshot)
+        val findings = doctorService.diagnoseSnapshot(root, snapshot)
+        val plan = RemediationPlanner().plan(root, snapshot, loaded.configuration, mismatches, findings)
+        assertEquals(1, plan.changePlan.changes.size)
+        val concurrentEdit = mismatched.replace("\"Wrong App\"", "\"Edited Meanwhile\"")
+        Files.writeString(config, concurrentEdit)
+
+        assertFailsWith<GenerationConflictException> {
+            GenerationPlanApplier().apply(target, plan.changePlan)
+        }
+
+        assertEquals(concurrentEdit, Files.readString(config))
     }
 
     private fun newProjectWithConfig(temp: Path): Path {

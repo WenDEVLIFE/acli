@@ -1,6 +1,6 @@
 # Safe Remediation Contract and Catalogue
 
-> **Status: Implemented core (`ACLI-039`; design `ACLI-038`); closeout verification and docs tracked by `ACLI-040`–`ACLI-041`.** `acli doctor [path] --fix [--dry-run]` applies catalogue-v1 supported `config-mismatch` scalar edits to `acli.yaml`; default `doctor` remains read-only.
+> **Status: Implemented (`ACLI-039`) and verified (`ACLI-040`); closeout docs tracked by `ACLI-041`.** `acli doctor [path] --fix [--dry-run]` applies catalogue-v1 supported `config-mismatch` scalar edits to `acli.yaml`; default `doctor` remains read-only.
 
 ## Purpose
 

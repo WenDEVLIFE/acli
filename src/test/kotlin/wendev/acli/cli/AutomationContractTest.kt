@@ -7,12 +7,15 @@ import com.github.ajalt.clikt.testing.test
 import wendev.acli.AcliCommand
 import wendev.acli.core.application.CreateProjectRequest
 import wendev.acli.core.application.CreateProjectService
+import wendev.acli.core.application.InitProjectRequest
+import wendev.acli.core.application.InitProjectService
 import wendev.acli.core.common.BuildValidator
 import wendev.acli.core.common.ProjectFileWriter
 import wendev.acli.core.domain.ProjectLanguage
 import wendev.acli.core.domain.ProjectSpec
 import wendev.acli.core.domain.UiToolkit
 import wendev.acli.engines.generator.ProjectGenerator
+import wendev.acli.engines.project.ProjectInspector
 import wendev.acli.automationExitCode
 import java.nio.file.Files
 import java.nio.file.Path
@@ -32,6 +35,7 @@ class AutomationContractTest {
         ProjectFileWriter(),
         BuildValidator { error("validation not used") },
     )
+    private val initializer = InitProjectService(ProjectInspector(), ProjectFileWriter())
 
     @Test
     fun `inspect json is a single deterministic valid document with errors on stderr`() = withTempDir { temp ->
@@ -116,6 +120,68 @@ class AutomationContractTest {
         assertContains(doctorBad.stderr, "Doctor found")
         val doctorFindings = assertNotNull(doctorBad.body).array("findings").map { it.asObject() }
         assertTrue(doctorFindings.any { it["ruleId"] == "gradle-min-for-agp-9.5" })
+    }
+
+    @Test
+    fun `doctor fix json reports dry run, apply and no-op remediation deterministically`() = withTempDir { temp ->
+        val target = newProject(temp.resolve("remediation"))
+        initializer.initialize(InitProjectRequest(target))
+        val config = target.resolve("acli.yaml")
+        val mismatched = Files.readString(config).replace("name: \"Demo App\"", "name: \"Wrong App\"")
+        Files.writeString(config, mismatched)
+
+        val dryRun = runJson("doctor \"${target.toCliPath()}\" --fix --dry-run --json")
+        assertEquals(0, dryRun.statusCode)
+        assertEquals("", dryRun.stderr.trim())
+        assertMachineReadable(dryRun, "doctor fix dry-run")
+        val dryBody = assertNotNull(dryRun.body)
+        assertEquals("doctor", dryBody.string("command"))
+        val dryRemediation = dryBody.obj("remediation")
+        assertEquals(true, dryRemediation["enabled"])
+        assertEquals(true, dryRemediation["dryRun"])
+        assertEquals("acli-remediation-catalogue/1", dryRemediation.string("catalogueVersion"))
+        assertEquals(false, dryRemediation["applied"])
+        assertEquals(false, dryRemediation["rolledBack"])
+        assertEquals(1, dryRemediation.array("changes").size)
+        val dryAction = dryRemediation.array("actions")
+            .map { it.asObject() }
+            .single { it["ruleId"] == "config-mismatch" && it["field"] == "project.name" }
+        assertEquals("fixable", dryAction["status"])
+        assertEquals(mismatched, Files.readString(config))
+
+        val dryRunAgain = runJson("doctor \"${target.toCliPath()}\" --fix --dry-run --json")
+        assertEquals(dryRun.stdout, dryRunAgain.stdout)
+
+        val applied = runJson("doctor \"${target.toCliPath()}\" --fix --json")
+        assertEquals(0, applied.statusCode)
+        assertEquals("", applied.stderr.trim())
+        assertMachineReadable(applied, "doctor fix apply")
+        val appliedBody = assertNotNull(applied.body)
+        assertTrue(appliedBody.array("findings").isEmpty())
+        val appliedRemediation = appliedBody.obj("remediation")
+        assertEquals(true, appliedRemediation["applied"])
+        assertEquals(false, appliedRemediation["dryRun"])
+        assertEquals(false, appliedRemediation["rolledBack"])
+        val appliedAction = appliedRemediation.array("actions")
+            .map { it.asObject() }
+            .single { it["ruleId"] == "config-mismatch" && it["field"] == "project.name" }
+        assertEquals("applied", appliedAction["status"])
+        assertContains(Files.readString(config), "name: \"Demo App\"")
+
+        val noOp = runJson("doctor \"${target.toCliPath()}\" --fix --json")
+        assertEquals(0, noOp.statusCode)
+        assertMachineReadable(noOp, "doctor fix no-op")
+        val noOpRemediation = assertNotNull(noOp.body).obj("remediation")
+        assertEquals(false, noOpRemediation["applied"])
+        assertTrue(noOpRemediation.array("changes").isEmpty())
+        assertTrue(noOpRemediation.array("actions").isEmpty())
+
+        val validateAfterFix = runJson("validate \"${target.toCliPath()}\" --json")
+        assertEquals(0, validateAfterFix.statusCode)
+        assertMachineReadable(validateAfterFix, "validate after fix")
+        val validateBody = assertNotNull(validateAfterFix.body)
+        assertEquals(true, validateBody["valid"])
+        assertTrue(validateBody.array("findings").isEmpty())
     }
 
     @Test
