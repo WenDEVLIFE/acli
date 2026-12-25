@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–7 are complete: foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), and Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`). **v1.0.1** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (first release v1.0.0, 2026-12-23 UTC).
+> **Status: strategic plan.** Every phase below is **Planned**. Phases 1–7 are complete; Phase 8 is planned: foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), and Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`). **v1.0.1** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.1 (first release v1.0.0, 2026-12-23 UTC).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -15,6 +15,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 5 | Code Generation (complete; ADR-003 accepted, change-plan boundary, `acli generate screen`, `acli generate integration`, validation matrix/docs) | **Implemented** |
 | Phase 6 | Advanced Engineering (complete; migrations, multi-module diagnostics, CI/automation contract, Apache-2.0 release engineering) | **Implemented** |
 | Phase 7 | Safe Remediation and Guided Selection (complete; deterministic `doctor --fix` remediation catalogue, guided selection/reconfiguration for database, networking, DI, state management, schema v3, safe re-run changes) | **Implemented** |
+| Phase 8 | Extended State Management Options (planned; additional Compose state-management options beyond `viewmodel`, e.g., Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, Decompose as evaluated and approved, with the same guided-selection and safe-reconfiguration contracts) | **Planned** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -241,6 +242,28 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ---
 
+## Phase 8 — Extended State Management Options
+
+**Status: Planned, not started.** Tasks `ACLI-045`–`ACLI-047` are queued in [TASK.md](../TASK.md). Do not implement yet.
+
+**Outcome:** `acli setup` offers a curated, versioned set of Compose state-management options beyond `none|viewmodel` (evaluating libraries such as Orbit MVI, Circuit, Molecule, MVIKotlin, Mavericks, Ballast, and Decompose), with the same deterministic generation, safe reconfiguration, and non-interactive guarantees as Phase 7.
+
+**Intended scope:**
+
+- Versioned extended state-management catalogue with candidate evaluation (license, maintenance, Compose/KMP support, baseline version compatibility), pinned versions, generated files/dependencies, shared-dependency reuse, conflicts, and explicit rejected candidates with reasons.
+- Schema/loader/migration decision for the extended `stateManagement` option (additive enum or `acli.yaml` schema bump + `acli migrate` step).
+- Implementation in the guided `acli setup` interactive menu and `--state` flags, including switching/removing options safely, hand-edit conflict refusal, rollback, idempotence, and JSON/non-interactive parity.
+- Tests, PTY menu smoke extension, docs, and real-build verification on macOS and Windows.
+
+**Exit criteria:**
+
+- Only validated state-management options are offered, with pinned versions/licenses and deterministic generation specs; existing `viewmodel` behavior remains unchanged.
+- Each supported option (and representative combinations with database/networking/DI) builds and passes `--validate`; reconfiguration add/change/remove is safe and idempotent.
+- Non-interactive automation remains unchanged (`--json` single document, no prompts, documented exit codes); PTY menu smoke is green in CI/release.
+- Tests, docs, and TASK evidence are recorded only after observed verification.
+
+---
+
 ## Sequencing and dependencies
 
 ```text
@@ -254,6 +277,12 @@ Phase 3 Project Creation             Phase 5 Code Generation
                                           |
                                           v
                                      Phase 6 Advanced Engineering
+                                          |
+                                          v
+                                     Phase 7 Safe Remediation and Guided Selection
+                                          |
+                                          v
+                                     Phase 8 Extended State Management Options
 ```
 
 - **Inspection precedes safe modification.** Dependency management, validation, generation, and migration depend on understanding the target project first.
