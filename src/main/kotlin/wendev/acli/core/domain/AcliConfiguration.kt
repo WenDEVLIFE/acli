@@ -41,7 +41,10 @@ enum class DiOption(val id: String) {
 
 enum class StateManagementOption(val id: String) {
     NONE("none"),
-    VIEWMODEL("viewmodel");
+    VIEWMODEL("viewmodel"),
+    ORBIT("orbit"),
+    MOLECULE("molecule"),
+    BALLAST("ballast");
 
     companion object {
         fun fromId(raw: String): StateManagementOption? = entries.firstOrNull { it.id == raw }

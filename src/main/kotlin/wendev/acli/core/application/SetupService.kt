@@ -130,6 +130,12 @@ class SetupService(
                         "Guided structure setup requires a Kotlin project; Java projects are not supported.",
                     )
                 }
+                if (selections.stateManagement == StateManagementOption.MOLECULE && state.ui != UiToolkit.COMPOSE) {
+                    throw SetupUnsupportedException(
+                        "State management 'molecule' requires a Kotlin+Compose project (Compose compiler plugin). " +
+                            "Select a different state management option or migrate the project to Compose.",
+                    )
+                }
                 executeExisting(state, selections, dryRun, validate)
             }
             is SetupTargetState.NewProject -> executeNewProject(state, selections, createSpec, dryRun, validate)
@@ -354,6 +360,12 @@ class SetupService(
                     "Structure options require a Kotlin project; Java projects support only 'none' selections.",
                 )
             }
+        }
+        if (selections.stateManagement == StateManagementOption.MOLECULE && spec.ui != UiToolkit.COMPOSE) {
+            throw SetupUnsupportedException(
+                "State management 'molecule' requires a Kotlin+Compose project (Compose compiler plugin). " +
+                    "Choose --ui compose or select a different state management option.",
+            )
         }
         if (Files.exists(state.root)) {
             val entries = Files.list(state.root).use { stream -> stream.toList() }

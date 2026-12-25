@@ -49,8 +49,10 @@ class SetupCommand(
         .choice("none", "retrofit", "ktor")
     private val di by option("--di", help = "DI option: none, hilt, or koin")
         .choice("none", "hilt", "koin")
-    private val state by option("--state", help = "State management option: none or viewmodel")
-        .choice("none", "viewmodel")
+    private val state by option(
+        "--state",
+        help = "State management option: none, viewmodel, orbit, molecule, or ballast",
+    ).choice("none", "viewmodel", "orbit", "molecule", "ballast")
     private val name by option("--name", help = "New project name (create-new-project flow)")
     private val packageName by option("--package", help = "New project package/namespace (create-new-project flow)")
     private val applicationId by option("--application-id", help = "New project application ID (defaults to --package)")
@@ -164,7 +166,7 @@ class SetupCommand(
             current.di.id,
         )
         val stateChoice = promptChoice(
-            "State management (none, viewmodel)",
+            "State management (${StateManagementOption.entries.joinToString(", ") { it.id }})",
             StateManagementOption.entries.map { it.id },
             current.stateManagement.id,
         )

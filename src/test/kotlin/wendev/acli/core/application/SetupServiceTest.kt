@@ -229,6 +229,314 @@ class SetupServiceTest {
         assertFalse(Files.exists(failedTarget.resolve("settings.gradle.kts")))
     }
 
+    @Test
+    fun `adds each extended state management option to an existing project`() = withTempDir { temp ->
+        for (expectation in STATE_EXPECTATIONS) {
+            val target = newProject(temp.resolve(expectation.option.id))
+            val selections = AcliStructureConfig(stateManagement = expectation.option)
+
+            val result = service.execute(target, selections)
+
+            assertEquals("applied", result.result, expectation.option.id)
+            val source = target.resolve(
+                "app/src/main/kotlin/com/example/demo/presentation/${expectation.className}.kt",
+            )
+            assertTrue(Files.isRegularFile(source), expectation.option.id)
+            val content = Files.readString(source)
+            assertContains(content, "package com.example.demo.presentation")
+            assertContains(content, "message: String = \"Ready\"")
+            assertContains(content, expectation.declaration)
+            expectation.extraSymbol?.let { assertContains(content, it) }
+            val catalog = Files.readString(target.resolve("gradle/libs.versions.toml"))
+            for (line in expectation.catalogLines) {
+                assertContains(catalog, line, message = expectation.option.id)
+            }
+            val build = Files.readString(target.resolve("app/build.gradle.kts"))
+            for (dependency in expectation.dependencies) {
+                assertContains(build, dependency, message = expectation.option.id)
+            }
+            assertContains(
+                Files.readString(target.resolve("acli.yaml")),
+                "  stateManagement: ${expectation.option.id}",
+            )
+            assertEquals(selections, currentSelections(target))
+        }
+    }
+
+    @Test
+    fun `creates new projects with each state management option and reruns as no-op`() = withTempDir { temp ->
+        for (expectation in STATE_EXPECTATIONS) {
+            val packageName = "com.example.${expectation.option.id}"
+            val target = temp.resolve("fresh-${expectation.option.id}")
+            val spec = ProjectSpec(
+                projectName = "Fresh ${expectation.option.id}",
+                packageName = packageName,
+                applicationId = packageName,
+                language = ProjectLanguage.KOTLIN,
+                ui = UiToolkit.COMPOSE,
+            )
+            val selections = AcliStructureConfig(stateManagement = expectation.option)
+
+            val result = service.execute(target, selections, createSpec = spec)
+
+            assertEquals("applied", result.result, expectation.option.id)
+            assertEquals("create", result.mode)
+            val source = target.resolve(
+                "app/src/main/kotlin/${packageName.replace('.', '/')}/presentation/${expectation.className}.kt",
+            )
+            assertTrue(Files.isRegularFile(source), expectation.option.id)
+            assertContains(Files.readString(source), "package $packageName.presentation")
+            val catalog = Files.readString(target.resolve("gradle/libs.versions.toml"))
+            for (line in expectation.catalogLines) {
+                assertContains(catalog, line, message = expectation.option.id)
+            }
+            val build = Files.readString(target.resolve("app/build.gradle.kts"))
+            for (dependency in expectation.dependencies) {
+                assertContains(build, dependency, message = expectation.option.id)
+            }
+            assertContains(
+                Files.readString(target.resolve("acli.yaml")),
+                "  stateManagement: ${expectation.option.id}",
+            )
+            assertEquals(selections, currentSelections(target))
+
+            val before = snapshotTree(target)
+            val rerun = service.execute(target, selections)
+            assertEquals("no-op", rerun.result, expectation.option.id)
+            assertTrue(rerun.changes.isEmpty())
+            assertEquals(before, snapshotTree(target))
+        }
+    }
+
+    @Test
+    fun `switches state management across extended options retaining shared dependencies`() = withTempDir { temp ->
+        val target = newProject(temp)
+        val sourceDir = target.resolve("app/src/main/kotlin/com/example/demo/presentation")
+        val catalogFile = target.resolve("gradle/libs.versions.toml")
+        val buildFile = target.resolve("app/build.gradle.kts")
+
+        fun apply(option: StateManagementOption) =
+            service.execute(target, AcliStructureConfig(stateManagement = option))
+
+        fun summary() = Triple(
+            Files.readString(catalogFile),
+            Files.readString(buildFile),
+            Files.readString(target.resolve("acli.yaml")),
+        )
+
+        assertEquals("applied", apply(StateManagementOption.VIEWMODEL).result)
+        assertTrue(Files.isRegularFile(sourceDir.resolve("AppViewModel.kt")))
+        assertContains(summary().first, "lifecycle-viewmodel-ktx")
+        assertContains(summary().first, "kotlinx-coroutines-android")
+        assertContains(summary().second, "implementation(libs.lifecycle.viewmodel.ktx)")
+        assertContains(summary().second, "implementation(libs.kotlinx.coroutines.android)")
+        assertEquals("no-op", apply(StateManagementOption.VIEWMODEL).result)
+
+        assertEquals("applied", apply(StateManagementOption.ORBIT).result)
+        assertFalse(Files.exists(sourceDir.resolve("AppViewModel.kt")))
+        assertTrue(Files.isRegularFile(sourceDir.resolve("AppOrbitViewModel.kt")))
+        var catalog = summary().first
+        assertContains(catalog, """orbit-viewmodel = { module = "org.orbit-mvi:orbit-viewmodel", version = "12.0.1" }""")
+        assertContains(catalog, """orbit-compose = { module = "org.orbit-mvi:orbit-compose", version = "12.0.1" }""")
+        assertEquals(1, Regex("(?m)^lifecycle-viewmodel-ktx\\s*=").findAll(catalog).count())
+        assertEquals(1, Regex("(?m)^kotlinx-coroutines-android\\s*=").findAll(catalog).count())
+        var build = summary().second
+        assertContains(build, "implementation(libs.orbit.viewmodel)")
+        assertContains(build, "implementation(libs.orbit.compose)")
+        assertContains(build, "implementation(libs.lifecycle.viewmodel.ktx)")
+        assertContains(build, "implementation(libs.kotlinx.coroutines.android)")
+        assertContains(summary().third, "  stateManagement: orbit")
+        assertEquals("no-op", apply(StateManagementOption.ORBIT).result)
+
+        assertEquals("applied", apply(StateManagementOption.MOLECULE).result)
+        assertFalse(Files.exists(sourceDir.resolve("AppOrbitViewModel.kt")))
+        assertTrue(Files.isRegularFile(sourceDir.resolve("AppPresenter.kt")))
+        catalog = summary().first
+        assertFalse(catalog.contains("orbit-viewmodel"))
+        assertFalse(catalog.contains("orbit-compose"))
+        assertFalse(catalog.contains("lifecycle-viewmodel-ktx"))
+        assertContains(catalog, """molecule-runtime = { module = "app.cash.molecule:molecule-runtime", version = "2.3.0" }""")
+        assertContains(catalog, "kotlinx-coroutines-android")
+        build = summary().second
+        assertFalse(build.contains("libs.orbit."))
+        assertFalse(build.contains("libs.lifecycle.viewmodel.ktx"))
+        assertContains(build, "implementation(libs.molecule.runtime)")
+        assertContains(build, "implementation(libs.kotlinx.coroutines.android)")
+        assertContains(summary().third, "  stateManagement: molecule")
+        assertEquals("no-op", apply(StateManagementOption.MOLECULE).result)
+
+        assertEquals("applied", apply(StateManagementOption.BALLAST).result)
+        assertFalse(Files.exists(sourceDir.resolve("AppPresenter.kt")))
+        assertTrue(Files.isRegularFile(sourceDir.resolve("AppBallastViewModel.kt")))
+        catalog = summary().first
+        assertFalse(catalog.contains("molecule-runtime"))
+        assertContains(catalog, """ballast-core = { module = "io.github.copper-leaf:ballast-core", version = "5.1.0" }""")
+        assertContains(catalog, "lifecycle-viewmodel-ktx")
+        assertContains(catalog, "kotlinx-coroutines-android")
+        build = summary().second
+        assertFalse(build.contains("libs.molecule.runtime"))
+        assertContains(build, "implementation(libs.ballast.core)")
+        assertContains(build, "implementation(libs.lifecycle.viewmodel.ktx)")
+        assertContains(build, "implementation(libs.kotlinx.coroutines.android)")
+        assertContains(summary().third, "  stateManagement: ballast")
+        assertEquals("no-op", apply(StateManagementOption.BALLAST).result)
+
+        assertEquals("applied", apply(StateManagementOption.NONE).result)
+        assertFalse(Files.exists(sourceDir.resolve("AppBallastViewModel.kt")))
+        catalog = summary().first
+        assertFalse(catalog.contains("ballast-core"))
+        assertFalse(catalog.contains("lifecycle-viewmodel-ktx"))
+        assertFalse(catalog.contains("kotlinx-coroutines-android"))
+        build = summary().second
+        assertFalse(build.contains("libs.ballast.core"))
+        assertFalse(build.contains("libs.lifecycle.viewmodel.ktx"))
+        assertFalse(build.contains("libs.kotlinx.coroutines.android"))
+        assertContains(summary().third, "  stateManagement: none")
+        assertEquals("no-op", apply(StateManagementOption.NONE).result)
+    }
+
+    @Test
+    fun `refuses to switch when a generated state scaffold was hand edited`() = withTempDir { temp ->
+        val target = newProject(temp)
+        service.execute(target, AcliStructureConfig(stateManagement = StateManagementOption.ORBIT))
+        val scaffold = target.resolve("app/src/main/kotlin/com/example/demo/presentation/AppOrbitViewModel.kt")
+        Files.writeString(scaffold, Files.readString(scaffold) + "// hand-edited\n")
+        val before = snapshotTree(target)
+
+        val switchError = assertFailsWith<GenerationConflictException> {
+            service.execute(target, AcliStructureConfig(stateManagement = StateManagementOption.MOLECULE))
+        }
+        assertContains(switchError.message.orEmpty(), "modified")
+        assertEquals(before, snapshotTree(target))
+
+        assertFailsWith<GenerationConflictException> {
+            service.execute(target, AcliStructureConfig())
+        }
+        assertEquals(before, snapshotTree(target))
+    }
+
+    @Test
+    fun `refuses state options conflicting with existing catalog entries or build accessors`() = withTempDir { temp ->
+        val aliasTarget = newProject(temp.resolve("alias"))
+        val aliasCatalog = aliasTarget.resolve("gradle/libs.versions.toml")
+        Files.writeString(
+            aliasCatalog,
+            Files.readString(aliasCatalog).replace(
+                "[plugins]",
+                "orbit-viewmodel = { module = \"com.example:orbit-viewmodel\", version = \"1.0.0\" }\n\n[plugins]",
+            ),
+        )
+        val aliasBefore = snapshotTree(aliasTarget)
+        val aliasError = assertFailsWith<GenerationConflictException> {
+            service.execute(aliasTarget, AcliStructureConfig(stateManagement = StateManagementOption.ORBIT))
+        }
+        assertContains(aliasError.message.orEmpty(), "orbit-viewmodel")
+        assertEquals(aliasBefore, snapshotTree(aliasTarget))
+
+        val coordinateTarget = newProject(temp.resolve("coordinate"))
+        val coordinateCatalog = coordinateTarget.resolve("gradle/libs.versions.toml")
+        Files.writeString(
+            coordinateCatalog,
+            Files.readString(coordinateCatalog).replace(
+                "[plugins]",
+                "custom-molecule = { module = \"app.cash.molecule:molecule-runtime\", version = \"2.3.0\" }\n\n[plugins]",
+            ),
+        )
+        val coordinateBefore = snapshotTree(coordinateTarget)
+        val coordinateError = assertFailsWith<GenerationConflictException> {
+            service.execute(coordinateTarget, AcliStructureConfig(stateManagement = StateManagementOption.MOLECULE))
+        }
+        assertContains(coordinateError.message.orEmpty(), "custom-molecule")
+        assertEquals(coordinateBefore, snapshotTree(coordinateTarget))
+
+        val sharedTarget = newProject(temp.resolve("shared"))
+        val sharedCatalog = sharedTarget.resolve("gradle/libs.versions.toml")
+        Files.writeString(
+            sharedCatalog,
+            Files.readString(sharedCatalog).replace(
+                "[plugins]",
+                "kotlinx-coroutines-android = { module = \"com.example:coroutines\", version = \"1.0.0\" }\n\n[plugins]",
+            ),
+        )
+        val sharedBefore = snapshotTree(sharedTarget)
+        val sharedError = assertFailsWith<GenerationConflictException> {
+            service.execute(sharedTarget, AcliStructureConfig(stateManagement = StateManagementOption.BALLAST))
+        }
+        assertContains(sharedError.message.orEmpty(), "kotlinx-coroutines-android")
+        assertEquals(sharedBefore, snapshotTree(sharedTarget))
+
+        val buildTarget = newProject(temp.resolve("build"))
+        val buildFile = buildTarget.resolve("app/build.gradle.kts")
+        Files.writeString(
+            buildFile,
+            Files.readString(buildFile).replace(
+                "dependencies {",
+                "dependencies {\n    implementation(libs.ballast.core)",
+            ),
+        )
+        val buildBefore = snapshotTree(buildTarget)
+        val buildError = assertFailsWith<GenerationConflictException> {
+            service.execute(buildTarget, AcliStructureConfig(stateManagement = StateManagementOption.BALLAST))
+        }
+        assertContains(buildError.message.orEmpty(), "libs.ballast.core")
+        assertEquals(buildBefore, snapshotTree(buildTarget))
+    }
+
+    @Test
+    fun `rolls back a state management switch when validation fails`() = withTempDir { temp ->
+        val target = newProject(temp)
+        service.execute(target, AcliStructureConfig(stateManagement = StateManagementOption.VIEWMODEL))
+        val before = snapshotTree(target)
+        validator.result = BuildValidationResult.failed(
+            command = listOf("gradlew.bat", "assembleDebug", "testDebugUnitTest", "--console=plain"),
+            exitCode = 1,
+            reason = "Simulated build failure",
+        )
+
+        val result = service.execute(
+            target,
+            AcliStructureConfig(stateManagement = StateManagementOption.ORBIT),
+            validate = true,
+        )
+
+        assertEquals("rolled-back", result.result)
+        assertTrue(result.rolledBack)
+        assertEquals(BuildValidationStatus.FAILED, result.buildValidation?.status)
+        assertEquals(before, snapshotTree(target))
+        assertEquals(StateManagementOption.VIEWMODEL, currentSelections(target).stateManagement)
+    }
+
+    @Test
+    fun `refuses molecule for Kotlin XML projects without writing`() = withTempDir { temp ->
+        val xmlSpec = ProjectSpec(
+            projectName = "Xml Demo",
+            packageName = "com.example.xmldemo",
+            applicationId = "com.example.xmldemo",
+            language = ProjectLanguage.KOTLIN,
+            ui = UiToolkit.XML,
+        )
+        val newTarget = temp.resolve("new-xml")
+        val newError = assertFailsWith<SetupUnsupportedException> {
+            service.execute(
+                newTarget,
+                AcliStructureConfig(stateManagement = StateManagementOption.MOLECULE),
+                createSpec = xmlSpec,
+            )
+        }
+        assertContains(newError.message.orEmpty(), "Compose")
+        assertFalse(Files.exists(newTarget))
+
+        val existing = temp.resolve("existing-xml")
+        creator.create(CreateProjectRequest(existing, xmlSpec))
+        initializer.initialize(InitProjectRequest(existing))
+        val before = snapshotTree(existing)
+        val existingError = assertFailsWith<SetupUnsupportedException> {
+            service.execute(existing, AcliStructureConfig(stateManagement = StateManagementOption.MOLECULE))
+        }
+        assertContains(existingError.message.orEmpty(), "Compose")
+        assertEquals(before, snapshotTree(existing))
+    }
+
     private fun newProject(temp: Path): Path {
         val target = temp.resolve("demo")
         creator.create(
@@ -281,5 +589,80 @@ class SetupServiceTest {
                 }
             }
         }
+    }
+
+    private data class StateExpectation(
+        val option: StateManagementOption,
+        val className: String,
+        val declaration: String,
+        val extraSymbol: String? = null,
+        val catalogLines: List<String>,
+        val dependencies: List<String>,
+    )
+
+    private companion object {
+        val STATE_EXPECTATIONS = listOf(
+            StateExpectation(
+                option = StateManagementOption.VIEWMODEL,
+                className = "AppViewModel",
+                declaration = "class AppViewModel : ViewModel()",
+                catalogLines = listOf(
+                    """lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version = "2.9.4" }""",
+                    """kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.10.2" }""",
+                ),
+                dependencies = listOf(
+                    "implementation(libs.lifecycle.viewmodel.ktx)",
+                    "implementation(libs.kotlinx.coroutines.android)",
+                ),
+            ),
+            StateExpectation(
+                option = StateManagementOption.ORBIT,
+                className = "AppOrbitViewModel",
+                declaration = "class AppOrbitViewModel : ViewModel(), OrbitContainerHost<AppState, AppState, Nothing>",
+                extraSymbol = "fun updateMessage(message: String)",
+                catalogLines = listOf(
+                    """orbit-viewmodel = { module = "org.orbit-mvi:orbit-viewmodel", version = "12.0.1" }""",
+                    """orbit-compose = { module = "org.orbit-mvi:orbit-compose", version = "12.0.1" }""",
+                    """lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version = "2.9.4" }""",
+                    """kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.10.2" }""",
+                ),
+                dependencies = listOf(
+                    "implementation(libs.orbit.viewmodel)",
+                    "implementation(libs.orbit.compose)",
+                    "implementation(libs.lifecycle.viewmodel.ktx)",
+                    "implementation(libs.kotlinx.coroutines.android)",
+                ),
+            ),
+            StateExpectation(
+                option = StateManagementOption.MOLECULE,
+                className = "AppPresenter",
+                declaration = "fun AppPresenter(): AppUiState",
+                extraSymbol = "launchMolecule(mode = RecompositionMode.Immediate)",
+                catalogLines = listOf(
+                    """molecule-runtime = { module = "app.cash.molecule:molecule-runtime", version = "2.3.0" }""",
+                    """kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.10.2" }""",
+                ),
+                dependencies = listOf(
+                    "implementation(libs.molecule.runtime)",
+                    "implementation(libs.kotlinx.coroutines.android)",
+                ),
+            ),
+            StateExpectation(
+                option = StateManagementOption.BALLAST,
+                className = "AppBallastViewModel",
+                declaration = "class AppBallastViewModel : AndroidViewModel<AppInput, Nothing, AppUiState>",
+                extraSymbol = "fun updateMessage(message: String)",
+                catalogLines = listOf(
+                    """ballast-core = { module = "io.github.copper-leaf:ballast-core", version = "5.1.0" }""",
+                    """lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version = "2.9.4" }""",
+                    """kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.10.2" }""",
+                ),
+                dependencies = listOf(
+                    "implementation(libs.ballast.core)",
+                    "implementation(libs.lifecycle.viewmodel.ktx)",
+                    "implementation(libs.kotlinx.coroutines.android)",
+                ),
+            ),
+        )
     }
 }

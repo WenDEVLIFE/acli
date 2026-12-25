@@ -51,11 +51,14 @@ class StructureSetupPlanner(
             integrationFor(target.di)?.let { addIntegration(project, prefix, packageName, ui, it, operations) }
         }
         if (current.stateManagement != target.stateManagement) {
-            if (current.stateManagement == StateManagementOption.VIEWMODEL) {
-                removeViewModel(project, prefix, packageName, operations)
+            val targetAliases = targetLibraryAliases(target, ui)
+            val oldSpec = stateManagementSpec(current.stateManagement)
+            val newSpec = stateManagementSpec(target.stateManagement)
+            if (oldSpec != null) {
+                removeStateManagement(project, prefix, packageName, oldSpec, targetAliases, operations)
             }
-            if (target.stateManagement == StateManagementOption.VIEWMODEL) {
-                addViewModel(project, prefix, packageName, operations)
+            if (newSpec != null) {
+                addStateManagement(project, prefix, packageName, newSpec, oldSpec, targetAliases, operations)
             }
         }
         return operations
@@ -172,108 +175,168 @@ class StructureSetupPlanner(
         }
     }
 
-    private fun addViewModel(
+    private fun addStateManagement(
         project: VirtualProject,
         prefix: String,
         packageName: String,
+        spec: StateManagementSpec,
+        oldSpec: StateManagementSpec?,
+        targetAliases: Set<String>,
         operations: MutableList<GenerationOperation>,
     ) {
         val catalogRelative = "gradle/libs.versions.toml"
         val catalogText = project.read(catalogRelative)
             ?: throw GenerationConflictException("File not found: $catalogRelative")
         val catalog = GradleFileParser.parseCatalog(catalogText)
-        for (library in VIEWMODEL_LIBRARIES) {
-            val existing = catalog.libraries.firstOrNull { entry ->
-                entry.normalizedAlias == library.accessor ||
-                    (!entry.coordinate.isNullOrBlank() && entry.coordinate == library.module)
-            }
-            if (existing != null) {
-                throw GenerationConflictException(
-                    "State management 'viewmodel' is already present or conflicts with Version Catalog entry " +
-                        "'${existing.alias}' (${existing.coordinate ?: "unknown"}).",
-                )
-            }
-        }
         val buildRelative = "${prefix}build.gradle.kts"
         val buildText = project.read(buildRelative)
             ?: throw GenerationConflictException("File not found: $buildRelative")
-        for (library in VIEWMODEL_LIBRARIES) {
+        val oldAliases = oldSpec?.libraries?.map { it.alias }?.toSet().orEmpty()
+        val librariesToAdd = mutableListOf<CatalogLibrary>()
+        val dependenciesToAdd = mutableListOf<CatalogLibrary>()
+        for (library in spec.libraries) {
             val accessor = "libs.${library.accessor}"
-            if (Regex("""(?<![A-Za-z0-9_.])${Regex.escape(accessor)}(?![A-Za-z0-9_.])""").containsMatchIn(buildText)) {
-                throw GenerationConflictException(
-                    "State management 'viewmodel' appears to be already present in $buildRelative ($accessor is already referenced).",
-                )
+            val dependencyLine = "    implementation($accessor)"
+            val sharedRetention = library.alias in oldAliases && library.alias in targetAliases
+            if (!sharedRetention) {
+                val existing = catalog.libraries.firstOrNull { entry ->
+                    entry.normalizedAlias == library.accessor ||
+                        (!entry.coordinate.isNullOrBlank() && entry.coordinate == library.module)
+                }
+                if (existing != null) {
+                    throw GenerationConflictException(
+                        "State management '${spec.id}' is already present or conflicts with Version Catalog entry " +
+                            "'${existing.alias}' (${existing.coordinate ?: "unknown"}).",
+                    )
+                }
+                if (referencesAccessor(buildText, accessor)) {
+                    throw GenerationConflictException(
+                        "State management '${spec.id}' appears to be already present in $buildRelative " +
+                            "($accessor is already referenced).",
+                    )
+                }
+                librariesToAdd.add(library)
+                dependenciesToAdd.add(library)
+                continue
+            }
+            if (!project.containsLine(catalogRelative, library.tomlLine())) {
+                val modified = catalog.libraries.firstOrNull { entry ->
+                    entry.normalizedAlias == library.accessor ||
+                        (!entry.coordinate.isNullOrBlank() && entry.coordinate == library.module)
+                }
+                if (modified != null) {
+                    throw GenerationConflictException(
+                        "Version Catalog entry '${modified.alias}' (${modified.coordinate ?: "unknown"}) was modified; " +
+                            "cannot safely update state management '${spec.id}'.",
+                    )
+                }
+                librariesToAdd.add(library)
+            }
+            if (!project.containsLine(buildRelative, dependencyLine)) {
+                if (referencesAccessor(buildText, accessor)) {
+                    throw GenerationConflictException(
+                        "$buildRelative references $accessor in an unexpected form; cannot safely update state management '${spec.id}'.",
+                    )
+                }
+                dependenciesToAdd.add(library)
             }
         }
         if (!catalogText.contains("[libraries]")) {
             throw GenerationConflictException("Version Catalog is missing a [libraries] section: $catalogRelative")
         }
         val dependenciesAnchor = findDependenciesAnchor(buildText, buildRelative)
-        val sourceRelative = "${prefix}src/main/kotlin/${packageName.replace('.', '/')}/presentation/AppViewModel.kt"
+        val sourceRelative = "${prefix}src/main/kotlin/${packageName.replace('.', '/')}/${spec.relativePathInPackage}"
         if (project.exists(sourceRelative)) {
             throw GenerationConflictException("File already exists: $sourceRelative")
         }
 
-        val catalogOp = GenerationOperation.InsertAfter(
-            relativePath = catalogRelative,
-            anchor = "[libraries]",
-            text = "\n" + VIEWMODEL_LIBRARIES.joinToString("\n") { it.tomlLine() },
-            description = "Add ViewModel/StateFlow libraries to Version Catalog",
-        )
-        applyAndAdd(project, catalogOp, operations)
-        val buildOp = GenerationOperation.InsertAfter(
-            relativePath = buildRelative,
-            anchor = dependenciesAnchor,
-            text = "\n" + VIEWMODEL_DEPENDENCIES.joinToString("\n") { "    $it" },
-            description = "Add ViewModel/StateFlow dependencies",
-        )
-        applyAndAdd(project, buildOp, operations)
+        if (librariesToAdd.isNotEmpty()) {
+            val catalogOp = GenerationOperation.InsertAfter(
+                relativePath = catalogRelative,
+                anchor = "[libraries]",
+                text = "\n" + librariesToAdd.joinToString("\n") { it.tomlLine() },
+                description = "Add ${spec.displayName} libraries to Version Catalog",
+            )
+            applyAndAdd(project, catalogOp, operations)
+        }
+        if (dependenciesToAdd.isNotEmpty()) {
+            val buildOp = GenerationOperation.InsertAfter(
+                relativePath = buildRelative,
+                anchor = dependenciesAnchor,
+                text = "\n" + dependenciesToAdd.joinToString("\n") { "    implementation(libs.${it.accessor})" },
+                description = "Add ${spec.displayName} dependencies",
+            )
+            applyAndAdd(project, buildOp, operations)
+        }
         val sourceOp = GenerationOperation.CreateFile(
             relativePath = sourceRelative,
-            content = viewModelSource(packageName),
-            description = "Add AppViewModel StateFlow scaffold",
+            content = spec.content(packageName),
+            description = "Add ${spec.className} ${spec.displayName} scaffold",
         )
         applyAndAdd(project, sourceOp, operations)
     }
 
-    private fun removeViewModel(
+    private fun removeStateManagement(
         project: VirtualProject,
         prefix: String,
         packageName: String,
+        spec: StateManagementSpec,
+        targetAliases: Set<String>,
         operations: MutableList<GenerationOperation>,
     ) {
-        val sourceRelative = "${prefix}src/main/kotlin/${packageName.replace('.', '/')}/presentation/AppViewModel.kt"
+        val sourceRelative = "${prefix}src/main/kotlin/${packageName.replace('.', '/')}/${spec.relativePathInPackage}"
         val actualSource = project.read(sourceRelative)
         if (actualSource != null) {
-            if (actualSource != viewModelSource(packageName)) {
+            if (actualSource != spec.content(packageName)) {
                 throw GenerationConflictException(
                     "Generated file was modified; cannot safely remove $sourceRelative. Resolve manually and rerun setup.",
                 )
             }
             applyAndAdd(
                 project,
-                GenerationOperation.DeleteFile(sourceRelative, "Remove ViewModel/StateFlow scaffold"),
+                GenerationOperation.DeleteFile(sourceRelative, "Remove ${spec.className} scaffold"),
                 operations,
             )
         }
         val catalogRelative = "gradle/libs.versions.toml"
-        for (library in VIEWMODEL_LIBRARIES) {
-            removeCatalogLibrary(project, catalogRelative, library, "Remove ViewModel library ${library.alias}", operations)
+        val librariesToRemove = spec.libraries.filter { it.alias !in targetAliases }
+        for (library in librariesToRemove) {
+            removeCatalogLibrary(
+                project,
+                catalogRelative,
+                library,
+                "Remove ${spec.displayName} library ${library.alias}",
+                operations,
+            )
         }
         val buildRelative = "${prefix}build.gradle.kts"
         val buildText = project.read(buildRelative)
             ?: throw GenerationConflictException("File not found: $buildRelative")
-        for (expression in VIEWMODEL_DEPENDENCIES) {
-            val line = "    $expression"
-            val accessor = Regex("""libs\.[A-Za-z0-9_.]+""").find(expression)?.value
+        for (library in librariesToRemove) {
+            val accessor = "libs.${library.accessor}"
+            val line = "    implementation($accessor)"
             if (project.containsLine(buildRelative, line)) {
-                removeLine(project, buildRelative, line, "Remove ViewModel dependency $expression", operations)
-            } else if (accessor != null && Regex("""(?<![A-Za-z0-9_.])${Regex.escape(accessor)}(?![A-Za-z0-9_.])""").containsMatchIn(buildText)) {
+                removeLine(project, buildRelative, line, "Remove ${spec.displayName} dependency $accessor", operations)
+            } else if (referencesAccessor(buildText, accessor)) {
                 throw GenerationConflictException(
-                    "$buildRelative references $accessor in an unexpected form; cannot safely remove ViewModel state management.",
+                    "$buildRelative references $accessor in an unexpected form; cannot safely remove state management '${spec.id}'.",
                 )
             }
         }
+    }
+
+    private fun referencesAccessor(buildText: String, accessor: String): Boolean =
+        Regex("""(?<![A-Za-z0-9_.])${Regex.escape(accessor)}(?![A-Za-z0-9_.])""").containsMatchIn(buildText)
+
+    private fun targetLibraryAliases(target: AcliStructureConfig, ui: UiToolkit?): Set<String> {
+        val integrations = listOfNotNull(
+            integrationFor(target.database),
+            integrationFor(target.networking),
+            integrationFor(target.di),
+        )
+        val integrationAliases = integrations.flatMap { integrationPlanner.specFor(it, ui).libraries }.map { it.alias }
+        val stateAliases = stateManagementSpec(target.stateManagement)?.libraries?.map { it.alias }.orEmpty()
+        return (integrationAliases + stateAliases).toSet()
     }
 
     private fun removeCatalogLibrary(
@@ -420,6 +483,54 @@ class StructureSetupPlanner(
         return count
     }
 
+    private fun stateManagementSpec(option: StateManagementOption): StateManagementSpec? = when (option) {
+        StateManagementOption.NONE -> null
+        StateManagementOption.VIEWMODEL -> StateManagementSpec(
+            id = "viewmodel",
+            displayName = "ViewModel/StateFlow",
+            className = "AppViewModel",
+            libraries = VIEWMODEL_LIBRARIES,
+            relativePathInPackage = "presentation/AppViewModel.kt",
+            content = ::viewModelSource,
+        )
+        StateManagementOption.ORBIT -> StateManagementSpec(
+            id = "orbit",
+            displayName = "Orbit MVI",
+            className = "AppOrbitViewModel",
+            libraries = listOf(
+                CatalogLibrary("orbit-viewmodel", "org.orbit-mvi:orbit-viewmodel", "12.0.1"),
+                CatalogLibrary("orbit-compose", "org.orbit-mvi:orbit-compose", "12.0.1"),
+                LIFECYCLE_VIEWMODEL_KTX,
+                KOTLINX_COROUTINES_ANDROID,
+            ),
+            relativePathInPackage = "presentation/AppOrbitViewModel.kt",
+            content = ::orbitViewModelSource,
+        )
+        StateManagementOption.MOLECULE -> StateManagementSpec(
+            id = "molecule",
+            displayName = "Molecule",
+            className = "AppPresenter",
+            libraries = listOf(
+                CatalogLibrary("molecule-runtime", "app.cash.molecule:molecule-runtime", "2.3.0"),
+                KOTLINX_COROUTINES_ANDROID,
+            ),
+            relativePathInPackage = "presentation/AppPresenter.kt",
+            content = ::moleculePresenterSource,
+        )
+        StateManagementOption.BALLAST -> StateManagementSpec(
+            id = "ballast",
+            displayName = "Ballast",
+            className = "AppBallastViewModel",
+            libraries = listOf(
+                CatalogLibrary("ballast-core", "io.github.copper-leaf:ballast-core", "5.1.0"),
+                LIFECYCLE_VIEWMODEL_KTX,
+                KOTLINX_COROUTINES_ANDROID,
+            ),
+            relativePathInPackage = "presentation/AppBallastViewModel.kt",
+            content = ::ballastViewModelSource,
+        )
+    }
+
     private fun viewModelSource(packageName: String): String =
         """
         package $packageName.presentation
@@ -436,6 +547,108 @@ class StructureSetupPlanner(
         class AppViewModel : ViewModel() {
             private val _uiState = MutableStateFlow(AppUiState())
             val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
+        }
+        """.trimIndent() + "\n"
+
+    private fun orbitViewModelSource(packageName: String): String =
+        """
+        package $packageName.presentation
+
+        import androidx.lifecycle.ViewModel
+        import kotlinx.coroutines.flow.StateFlow
+        import org.orbitmvi.orbit.OrbitContainer
+        import org.orbitmvi.orbit.OrbitContainerHost
+        import org.orbitmvi.orbit.viewmodel.orbitContainer
+
+        data class AppState(
+            val message: String = "Ready",
+        )
+
+        class AppOrbitViewModel : ViewModel(), OrbitContainerHost<AppState, AppState, Nothing> {
+            override val container: OrbitContainer<AppState, AppState, Nothing> = orbitContainer(AppState())
+
+            val uiState: StateFlow<AppState> get() = container.stateFlow
+
+            fun updateMessage(message: String) = intent {
+                reduce { state.copy(message = message) }
+            }
+        }
+        """.trimIndent() + "\n"
+
+    private fun moleculePresenterSource(packageName: String): String =
+        """
+        package $packageName.presentation
+
+        import androidx.compose.runtime.Composable
+        import androidx.compose.runtime.getValue
+        import androidx.compose.runtime.mutableStateOf
+        import androidx.compose.runtime.remember
+        import androidx.compose.runtime.setValue
+        import app.cash.molecule.RecompositionMode
+        import app.cash.molecule.launchMolecule
+        import kotlinx.coroutines.CoroutineScope
+        import kotlinx.coroutines.flow.StateFlow
+
+        data class AppUiState(
+            val message: String = "Ready",
+        )
+
+        @Composable
+        fun AppPresenter(): AppUiState {
+            var message by remember { mutableStateOf("Ready") }
+            return AppUiState(message = message)
+        }
+
+        fun CoroutineScope.launchAppPresenter(): StateFlow<AppUiState> =
+            launchMolecule(mode = RecompositionMode.Immediate) {
+                AppPresenter()
+            }
+        """.trimIndent() + "\n"
+
+    private fun ballastViewModelSource(packageName: String): String =
+        """
+        package $packageName.presentation
+
+        import com.copperleaf.ballast.BallastViewModelConfiguration
+        import com.copperleaf.ballast.InputHandler
+        import com.copperleaf.ballast.InputHandlerScope
+        import com.copperleaf.ballast.build
+        import com.copperleaf.ballast.core.AndroidViewModel
+        import com.copperleaf.ballast.core.FifoInputStrategy
+        import com.copperleaf.ballast.withViewModel
+        import kotlinx.coroutines.flow.StateFlow
+
+        data class AppUiState(
+            val message: String = "Ready",
+        )
+
+        sealed interface AppInput {
+            data class UpdateMessage(val message: String) : AppInput
+        }
+
+        class AppBallastViewModel : AndroidViewModel<AppInput, Nothing, AppUiState>(
+            BallastViewModelConfiguration.Builder()
+                .apply { inputStrategy = FifoInputStrategy.typed<AppInput, Nothing, AppUiState>() }
+                .withViewModel(
+                    initialState = AppUiState(),
+                    inputHandler = AppBallastInputHandler(),
+                    name = "AppBallastViewModel",
+                )
+                .build(),
+        ) {
+            val uiState: StateFlow<AppUiState> = observeStates()
+
+            fun updateMessage(message: String) {
+                trySend(AppInput.UpdateMessage(message))
+            }
+        }
+
+        private class AppBallastInputHandler : InputHandler<AppInput, Nothing, AppUiState> {
+            override suspend fun InputHandlerScope<AppInput, Nothing, AppUiState>.handleInput(input: AppInput) {
+                when (input) {
+                    is AppInput.UpdateMessage -> updateState { it.copy(message = input.message) }
+                }
+            }
         }
         """.trimIndent() + "\n"
 
@@ -561,14 +774,26 @@ class StructureSetupPlanner(
         }
     }
 
+    private data class StateManagementSpec(
+        val id: String,
+        val displayName: String,
+        val className: String,
+        val libraries: List<CatalogLibrary>,
+        val relativePathInPackage: String,
+        val content: (String) -> String,
+    )
+
     private companion object {
-        val VIEWMODEL_LIBRARIES = listOf(
-            CatalogLibrary("lifecycle-viewmodel-ktx", "androidx.lifecycle:lifecycle-viewmodel-ktx", "2.9.4"),
-            CatalogLibrary("kotlinx-coroutines-android", "org.jetbrains.kotlinx:kotlinx-coroutines-android", "1.10.2"),
+        val LIFECYCLE_VIEWMODEL_KTX = CatalogLibrary(
+            "lifecycle-viewmodel-ktx",
+            "androidx.lifecycle:lifecycle-viewmodel-ktx",
+            "2.9.4",
         )
-        val VIEWMODEL_DEPENDENCIES = listOf(
-            "implementation(libs.lifecycle.viewmodel.ktx)",
-            "implementation(libs.kotlinx.coroutines.android)",
+        val KOTLINX_COROUTINES_ANDROID = CatalogLibrary(
+            "kotlinx-coroutines-android",
+            "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+            "1.10.2",
         )
+        val VIEWMODEL_LIBRARIES = listOf(LIFECYCLE_VIEWMODEL_KTX, KOTLINX_COROUTINES_ANDROID)
     }
 }

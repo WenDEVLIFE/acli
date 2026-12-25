@@ -441,6 +441,26 @@ class AcliConfigLoaderTest {
     }
 
     @Test
+    fun `loads extended state management ids in schema version 3 and rejects unknown ids`() {
+        val expected = listOf(
+            "none" to StateManagementOption.NONE,
+            "viewmodel" to StateManagementOption.VIEWMODEL,
+            "orbit" to StateManagementOption.ORBIT,
+            "molecule" to StateManagementOption.MOLECULE,
+            "ballast" to StateManagementOption.BALLAST,
+        )
+        for ((id, option) in expected) {
+            val config = assertIs<ConfigLoadResult.Valid>(loader.loadText(v3Config(id))).configuration
+            assertEquals(option, config.structure?.stateManagement, id)
+        }
+
+        val invalid = assertIs<ConfigLoadResult.Invalid>(loader.loadText(v3Config("circuit")))
+        assertEquals(listOf("structure.stateManagement"), invalid.errors.map { it.path })
+        assertContains(invalid.errors.single().message, "Invalid value 'circuit'")
+        assertContains(invalid.errors.single().message, "ballast")
+    }
+
+    @Test
     fun `rejects invalid enums, identifiers, versions, and api levels`() {
         val invalid = assertIs<ConfigLoadResult.Invalid>(
             loader.loadText(
@@ -526,6 +546,22 @@ class AcliConfigLoaderTest {
         assertContains(unterminated.errors.single().message, "Unterminated quoted string")
         assertEquals("project.name", unterminated.errors.single().path)
     }
+
+    private fun v3Config(stateManagement: String): String = """
+        version: 3
+        project:
+          name: Demo
+          package: com.example.demo
+          namespace: com.example.demo
+          applicationId: com.example.demo
+          language: kotlin
+          ui: compose
+        structure:
+          database: none
+          networking: none
+          di: none
+          stateManagement: $stateManagement
+    """.trimIndent()
 
     private fun withTempDir(block: (Path) -> Unit) {
         val root = Files.createTempDirectory("acli-config-loader-test-")

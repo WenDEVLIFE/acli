@@ -86,7 +86,7 @@ def main():
             ("Database (none, room, datastore)", b"2\n"),
             ("Networking (none, retrofit, ktor)", b"2\n"),
             ("Dependency injection (none, hilt, koin)", b"2\n"),
-            ("State management (none, viewmodel)", b"2\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"2\n"),
             ("Apply these setup changes?", b"y\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], create_steps)
@@ -119,7 +119,7 @@ def main():
             ("Database (none, room, datastore)", b"\n"),
             ("Networking (none, retrofit, ktor)", b"\n"),
             ("Dependency injection (none, hilt, koin)", b"\n"),
-            ("State management (none, viewmodel)", b"1\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"1\n"),
             ("Apply these setup changes?", b"n\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], cancel_steps)
@@ -134,7 +134,7 @@ def main():
             ("Database (none, room, datastore)", b"\n"),
             ("Networking (none, retrofit, ktor)", b"\n"),
             ("Dependency injection (none, hilt, koin)", b"\n"),
-            ("State management (none, viewmodel)", b"1\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"1\n"),
             ("Apply these setup changes?", b"y\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], apply_steps)

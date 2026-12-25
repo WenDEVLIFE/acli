@@ -1,7 +1,10 @@
 package wendev.acli.cli
 
+import com.github.ajalt.clikt.core.UsageError
+import com.github.ajalt.clikt.core.parse
 import com.github.ajalt.clikt.testing.test
 import wendev.acli.AcliCommand
+import wendev.acli.automationExitCode
 import wendev.acli.core.application.CreateProjectRequest
 import wendev.acli.core.application.CreateProjectService
 import wendev.acli.core.application.InitProjectRequest
@@ -19,6 +22,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -175,6 +179,86 @@ class SetupCommandTest {
         val javaRefused = AcliCommand().test("setup \"${javaTarget.toCliPath()}\" --database room")
         assertEquals(2, javaRefused.statusCode)
         assertContains(javaRefused.stderr, "requires a Kotlin project")
+    }
+
+    @Test
+    fun `setup state flag accepts extended ids and rejects invalid values`() = withTempDir { temp ->
+        for (option in listOf("orbit", "molecule", "ballast")) {
+            val target = newProject(temp.resolve(option))
+            val result = AcliCommand().test("setup \"${target.toCliPath()}\" --state $option")
+
+            assertEquals(0, result.statusCode, option)
+            assertContains(result.stdout, "stateManagement=$option")
+            assertContains(Files.readString(target.resolve("acli.yaml")), "  stateManagement: $option")
+            val scaffold = when (option) {
+                "orbit" -> "AppOrbitViewModel"
+                "molecule" -> "AppPresenter"
+                else -> "AppBallastViewModel"
+            }
+            assertTrue(
+                Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/demo/presentation/$scaffold.kt")),
+                option,
+            )
+        }
+
+        val invalidTarget = newProject(temp.resolve("invalid"))
+        val before = snapshotTree(invalidTarget)
+        val invalid = assertFailsWith<UsageError> {
+            AcliCommand().parse(listOf("setup", invalidTarget.toCliPath(), "--state", "circuit"))
+        }
+
+        assertEquals(2, automationExitCode(invalid))
+        assertContains(invalid.message.orEmpty(), "circuit")
+        assertEquals(before, snapshotTree(invalidTarget))
+    }
+
+    @Test
+    fun `interactive setup lists all state management options and applies an extended selection`() = withTempDir { temp ->
+        val target = newProject(temp)
+        val input = ArrayDeque(listOf("", "", "", "4", "y"))
+        val command = SetupCommand(
+            SetupService(inspector = ProjectInspector(), buildValidator = BuildValidator { error("unused") }),
+            interactiveOverride = true,
+            readLine = { input.removeFirstOrNull() },
+        )
+
+        val result = command.test("\"${target.toCliPath()}\"")
+
+        assertEquals(0, result.statusCode)
+        assertContains(result.stdout, "State management (none, viewmodel, orbit, molecule, ballast)")
+        assertContains(result.stdout, "1) none  2) viewmodel  3) orbit  4) molecule  5) ballast")
+        assertContains(result.stdout, "stateManagement=molecule")
+        assertContains(Files.readString(target.resolve("acli.yaml")), "  stateManagement: molecule")
+        assertTrue(Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/demo/presentation/AppPresenter.kt")))
+        assertFalse(Files.exists(target.resolve("app/src/main/kotlin/com/example/demo/presentation/AppViewModel.kt")))
+    }
+
+    @Test
+    fun `setup refuses molecule for Kotlin XML projects with exit 2 and no writes`() = withTempDir { temp ->
+        val spec = ProjectSpec(
+            projectName = "Xml Demo",
+            packageName = "com.example.xmldemo",
+            applicationId = "com.example.xmldemo",
+            language = ProjectLanguage.KOTLIN,
+            ui = UiToolkit.XML,
+        )
+        val newTarget = temp.resolve("new-xml")
+        val newRefused = AcliCommand().test(
+            "setup \"${newTarget.toCliPath()}\" --name \"Xml Demo\" --package com.example.xmldemo " +
+                "--language kotlin --ui xml --state molecule",
+        )
+        assertEquals(2, newRefused.statusCode)
+        assertContains(newRefused.stderr, "Compose")
+        assertFalse(Files.exists(newTarget))
+
+        val existing = temp.resolve("existing-xml")
+        creator.create(CreateProjectRequest(existing, spec))
+        initializer.initialize(InitProjectRequest(existing))
+        val before = snapshotTree(existing)
+        val existingRefused = AcliCommand().test("setup \"${existing.toCliPath()}\" --state molecule")
+        assertEquals(2, existingRefused.statusCode)
+        assertContains(existingRefused.stderr, "Compose")
+        assertEquals(before, snapshotTree(existing))
     }
 
     private fun newProject(temp: Path): Path {

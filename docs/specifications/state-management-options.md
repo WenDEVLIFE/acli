@@ -21,7 +21,7 @@ All scaffold files live under `app/src/main/kotlin/<packagePath>/presentation/` 
 | `none` | — | — | — | — | — | — |
 | `viewmodel` | AndroidX Lifecycle ViewModel + kotlinx.coroutines | `2.9.4` / `1.10.2` | Apache-2.0 | `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppViewModel.kt` | `AppUiState(message = "Ready")` via `StateFlow` (unchanged) |
 | `orbit` | Orbit MVI | `12.0.1` (2026-08-28) | Apache-2.0 | `orbit-viewmodel`, `orbit-compose`; plus shared `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppOrbitViewModel.kt` | `AppState(message = "Ready")` via an AndroidX-ViewModel-backed Orbit container |
-| `molecule` | Molecule | `2.3.0` (2026-12-02) | Apache-2.0 | `molecule-runtime`; plus shared `kotlinx-coroutines-android` | `presentation/AppPresenter.kt` | `AppUiState(message = "Ready")` via `@Composable` presenter returning `StateFlow` |
+| `molecule` | Molecule | `2.3.0` (2026-12-02) | Apache-2.0 | `molecule-runtime`; plus shared `kotlinx-coroutines-android` | `presentation/AppPresenter.kt` | `AppUiState(message = "Ready")` via `@Composable` presenter adapters and `launchMolecule` returning `StateFlow` |
 | `ballast` | Ballast | `5.1.0` (2026-06-10) | **BSD-3-Clause** | `ballast-core`; plus shared `lifecycle-viewmodel-ktx`, `kotlinx-coroutines-android` | `presentation/AppBallastViewModel.kt` | `AppUiState(message = "Ready")` via an AndroidX ViewModel-backed Ballast state holder / `StateFlow` |
 
 Notes:
@@ -83,7 +83,7 @@ All new options are **Kotlin-only**. Existing Java behavior is unchanged: existi
   - shared `kotlinx-coroutines-android`
 - **Plugins / DI:** reuses the baseline Compose compiler plugin already applied to Kotlin+Compose projects; no extra Gradle plugin (the legacy `molecule-gradle-plugin` is **not** needed). Constructor injection only — no DI module or DI artifact is generated.
 - **Compose requirement:** `molecule-runtime` requires `compileSdk` `36` (satisfied by the baseline). The scaffold is a `@Composable` presenter, so `molecule` requires the baseline Compose compiler plugin and is valid only for Kotlin+Compose projects; selecting it on a Kotlin+XML project is refused with exit `2` and guidance, with no writes.
-- **Scaffold:** `presentation/AppPresenter.kt` — `AppUiState(message = "Ready")` data class and `@Composable fun AppPresenter(): StateFlow<AppUiState>` exposing state through Molecule's `launchMolecule` flow. Primary symbols: `AppUiState` and `AppPresenter`.
+- **Scaffold:** `presentation/AppPresenter.kt` — `AppUiState(message = "Ready")` data class, `@Composable fun AppPresenter(): AppUiState`, and `fun CoroutineScope.launchAppPresenter(): StateFlow<AppUiState>` exposing state through Molecule's `launchMolecule` flow (`RecompositionMode.Immediate`). Primary symbols: `AppUiState` and `AppPresenter`.
 
 ### `ballast`
 

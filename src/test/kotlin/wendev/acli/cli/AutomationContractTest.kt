@@ -240,6 +240,57 @@ class AutomationContractTest {
     }
 
     @Test
+    fun `setup json reports extended state management selection as a single deterministic document`() = withTempDir { temp ->
+        val target = newProject(temp.resolve("setup-state"))
+        initializer.initialize(InitProjectRequest(target))
+        val cliPath = target.toCliPath()
+
+        val dryRun = runJson("setup \"$cliPath\" --state orbit --dry-run --json")
+        assertEquals(0, dryRun.statusCode)
+        assertEquals("", dryRun.stderr.trim())
+        assertMachineReadable(dryRun, "setup extended dry-run")
+        val dryBody = assertNotNull(dryRun.body)
+        assertEquals("none", dryBody.obj("currentSelections").string("stateManagement"))
+        assertEquals("orbit", dryBody.obj("selections").string("stateManagement"))
+        assertEquals("none", dryBody.obj("selections").string("database"))
+        assertEquals("none", dryBody.obj("selections").string("networking"))
+        assertEquals("none", dryBody.obj("selections").string("di"))
+        assertEquals(4, dryBody.array("changes").size)
+        assertFalse(Files.exists(target.resolve("app/src/main/kotlin/com/example/demo/presentation/AppOrbitViewModel.kt")))
+        val dryAgain = runJson("setup \"$cliPath\" --state orbit --dry-run --json")
+        assertEquals(dryRun.stdout, dryAgain.stdout)
+
+        val applied = runJson("setup \"$cliPath\" --state orbit --json")
+        assertEquals(0, applied.statusCode)
+        assertEquals("", applied.stderr.trim())
+        assertMachineReadable(applied, "setup extended apply")
+        val appliedBody = assertNotNull(applied.body)
+        assertEquals(
+            setOf(
+                "schemaVersion", "command", "target", "mode", "result", "dryRun", "currentSelections",
+                "selections", "changes", "rolledBack", "failureMessage", "configFile", "buildValidation",
+            ),
+            appliedBody.keys,
+        )
+        assertEquals(
+            setOf("database", "networking", "di", "stateManagement"),
+            appliedBody.obj("selections").keys,
+        )
+        assertEquals("orbit", appliedBody.obj("selections").string("stateManagement"))
+        assertEquals("applied", appliedBody.string("result"))
+        assertContains(Files.readString(target.resolve("acli.yaml")), "  stateManagement: orbit")
+        assertTrue(Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/demo/presentation/AppOrbitViewModel.kt")))
+
+        val noOp = runJson("setup \"$cliPath\" --state orbit --json")
+        assertEquals(0, noOp.statusCode)
+        assertMachineReadable(noOp, "setup extended no-op")
+        val noOpBody = assertNotNull(noOp.body)
+        assertEquals("no-op", noOpBody.string("result"))
+        assertEquals("orbit", noOpBody.obj("selections").string("stateManagement"))
+        assertTrue(noOpBody.array("changes").isEmpty())
+    }
+
+    @Test
     fun `deps report and edit commands emit structured output and errors stay on stderr`() = withTempDir { temp ->
         val target = newProject(temp.resolve("deps"))
         val report = runJson("deps \"${target.toCliPath()}\" --json")
