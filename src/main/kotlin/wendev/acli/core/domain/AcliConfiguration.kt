@@ -4,15 +4,63 @@ package wendev.acli.core.domain
 object ConfigSchema {
     const val VERSION_1 = 1
     const val VERSION_2 = 2
-    const val CURRENT_VERSION = VERSION_2
-    val SUPPORTED_VERSIONS: Set<Int> = linkedSetOf(VERSION_1, VERSION_2)
+    const val VERSION_3 = 3
+    const val CURRENT_VERSION = VERSION_3
+    val SUPPORTED_VERSIONS: Set<Int> = linkedSetOf(VERSION_1, VERSION_2, VERSION_3)
 }
+
+enum class DatabaseOption(val id: String) {
+    NONE("none"),
+    ROOM("room"),
+    DATASTORE("datastore");
+
+    companion object {
+        fun fromId(raw: String): DatabaseOption? = entries.firstOrNull { it.id == raw }
+    }
+}
+
+enum class NetworkingOption(val id: String) {
+    NONE("none"),
+    RETROFIT("retrofit"),
+    KTOR("ktor");
+
+    companion object {
+        fun fromId(raw: String): NetworkingOption? = entries.firstOrNull { it.id == raw }
+    }
+}
+
+enum class DiOption(val id: String) {
+    NONE("none"),
+    HILT("hilt"),
+    KOIN("koin");
+
+    companion object {
+        fun fromId(raw: String): DiOption? = entries.firstOrNull { it.id == raw }
+    }
+}
+
+enum class StateManagementOption(val id: String) {
+    NONE("none"),
+    VIEWMODEL("viewmodel");
+
+    companion object {
+        fun fromId(raw: String): StateManagementOption? = entries.firstOrNull { it.id == raw }
+    }
+}
+
+data class AcliStructureConfig(
+    val database: DatabaseOption = DatabaseOption.NONE,
+    val networking: NetworkingOption = NetworkingOption.NONE,
+    val di: DiOption = DiOption.NONE,
+    val stateManagement: StateManagementOption = StateManagementOption.NONE,
+)
 
 /**
  * Typed representation of `acli.yaml`.
  *
- * Schema version 1 has no `project.namespace` field; schema version 2 requires it. The loader
- * accepts both versions so existing files remain readable until explicitly migrated.
+ * Schema version 1 has no `project.namespace` field; schema version 2 requires it; schema version
+ * 3 additionally requires the `structure` block. The loader accepts all three versions so existing
+ * files remain readable until explicitly migrated.
  */
 data class AcliConfiguration(
     val version: Int,
@@ -21,6 +69,7 @@ data class AcliConfiguration(
     val android: AcliAndroidConfig?,
     val templates: AcliTemplatesConfig,
     val generation: AcliGenerationConfig,
+    val structure: AcliStructureConfig? = null,
 )
 
 data class AcliProjectConfig(

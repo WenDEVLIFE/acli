@@ -35,8 +35,9 @@ class MigrateCommandTest {
         val result = AcliCommand().test("migrate --list")
 
         assertEquals(0, result.statusCode)
-        assertContains(result.stdout, "Available acli.yaml migrations (latest schema version: 2):")
+        assertContains(result.stdout, "Available acli.yaml migrations (latest schema version: 3):")
         assertContains(result.stdout, "config-v1-to-v2-namespace: v1 -> v2 - Add project.namespace")
+        assertContains(result.stdout, "config-v2-to-v3-structure: v2 -> v3 - Add structure selections")
         assertContains(result.stdout, "copied from project.package")
     }
 
@@ -49,34 +50,38 @@ class MigrateCommandTest {
         val dryRun = AcliCommand().test("migrate \"${target.toCliPath()}\" --dry-run")
 
         assertEquals(0, dryRun.statusCode)
-        assertContains(dryRun.stdout, "Dry run: 2 change(s) planned (schema v1 -> v2):")
+        assertContains(dryRun.stdout, "Dry run: 2 change(s) planned (schema v1 -> v3):")
         assertContains(dryRun.stdout, "create acli.yaml.v1.bak: Back up acli.yaml before migration")
-        assertContains(dryRun.stdout, "update acli.yaml: Migrate acli.yaml v1 -> v2 (Add project.namespace)")
+        assertContains(
+            dryRun.stdout,
+            "update acli.yaml: Migrate acli.yaml v1 -> v3 (Add project.namespace, Add structure selections)",
+        )
         assertEquals(V1_CONFIG, Files.readString(config))
         assertFalse(Files.exists(target.resolve("acli.yaml.v1.bak")))
 
         val applied = AcliCommand().test("migrate \"${target.toCliPath()}\"")
 
         assertEquals(0, applied.statusCode)
-        assertContains(applied.stdout, "Applied 2 change(s) (schema v1 -> v2):")
+        assertContains(applied.stdout, "Applied 2 change(s) (schema v1 -> v3):")
         assertContains(applied.stdout, "Validation: PASSED")
         assertContains(applied.stdout, "Backup: acli.yaml.v1.bak")
         val migrated = Files.readString(config)
-        assertContains(migrated, "version: 2")
+        assertContains(migrated, "version: 3")
         assertContains(migrated, "  namespace: \"com.example.demo\"")
+        assertContains(migrated, "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none")
         assertEquals(V1_CONFIG, Files.readString(target.resolve("acli.yaml.v1.bak")))
 
         val rerun = AcliCommand().test("migrate \"${target.toCliPath()}\"")
 
         assertEquals(0, rerun.statusCode)
-        assertContains(rerun.stdout, "acli.yaml is already at schema version 2; no migration needed.")
+        assertContains(rerun.stdout, "acli.yaml is already at schema version 3; no migration needed.")
         assertEquals(migrated, Files.readString(config))
     }
 
     @Test
     fun `migrate reports conflicts unsupported versions and invalid inputs with exit code 1`() = withTempDir { temp ->
         val newerTarget = newProject(temp.resolve("newer"))
-        Files.writeString(newerTarget.resolve("acli.yaml"), "version: 3\nproject:\n  name: Demo\n")
+        Files.writeString(newerTarget.resolve("acli.yaml"), "version: 4\nproject:\n  name: Demo\n")
         val newer = AcliCommand().test("migrate \"${newerTarget.toCliPath()}\"")
         assertEquals(1, newer.statusCode)
         assertContains(newer.stderr, "newer than supported")

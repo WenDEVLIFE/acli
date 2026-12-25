@@ -117,10 +117,19 @@ class RemediationServiceTest {
     fun `schema v1 package mismatch is reported not auto fixable and writes nothing`() = withTempDir { temp ->
         val target = newProjectWithConfig(temp)
         val config = target.resolve("acli.yaml")
-        val v1 = Files.readString(config)
-            .replace("version: 2", "version: 1")
-            .replace("  namespace: \"com.example.demo\"\n", "")
-            .replace("  package: \"com.example.demo\"", "  package: \"com.example.old\"")
+        val v1 = """
+            version: 1
+            project:
+              name: "Demo App"
+              package: "com.example.old"
+              applicationId: "com.example.demo"
+              language: kotlin
+              ui: compose
+            templates:
+              set: default
+            generation:
+              tests: true
+        """.trimIndent() + "\n"
         Files.writeString(config, v1)
 
         val result = service.remediate(target)

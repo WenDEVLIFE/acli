@@ -5,9 +5,14 @@ import wendev.acli.core.domain.AcliBuildConfig
 import wendev.acli.core.domain.AcliConfiguration
 import wendev.acli.core.domain.AcliGenerationConfig
 import wendev.acli.core.domain.AcliProjectConfig
+import wendev.acli.core.domain.AcliStructureConfig
 import wendev.acli.core.domain.AcliTemplatesConfig
 import wendev.acli.core.domain.ConfigSchema
+import wendev.acli.core.domain.DatabaseOption
+import wendev.acli.core.domain.DiOption
+import wendev.acli.core.domain.NetworkingOption
 import wendev.acli.core.domain.ProjectLanguage
+import wendev.acli.core.domain.StateManagementOption
 import wendev.acli.core.domain.UiToolkit
 import java.io.IOException
 import java.nio.file.Files
@@ -335,12 +340,22 @@ private class ConfigSchemaValidator {
     val errors = mutableListOf<ConfigValidationError>()
 
     fun validate(root: Map<String, Any?>): AcliConfiguration? {
-        checkUnknownFields(root, TOP_LEVEL_FIELDS, "")
-
         val version = validateVersion(root)
+        val topLevelFields = if (version != null && version >= ConfigSchema.VERSION_3) {
+            TOP_LEVEL_FIELDS_V3
+        } else {
+            TOP_LEVEL_FIELDS_V1_V2
+        }
+        checkUnknownFields(root, topLevelFields, "")
+
         val project = validateProject(root["project"], version ?: ConfigSchema.VERSION_1)
         val build = validateBuild(root["build"])
         val android = validateAndroid(root["android"])
+        val structure = if (version != null && version >= ConfigSchema.VERSION_3) {
+            validateStructure(root["structure"])
+        } else {
+            null
+        }
         val templates = validateTemplates(root["templates"])
         val generation = validateGeneration(root["generation"])
 
@@ -354,6 +369,7 @@ private class ConfigSchemaValidator {
             android = android,
             templates = templates ?: AcliTemplatesConfig(),
             generation = generation ?: AcliGenerationConfig(),
+            structure = structure,
         )
     }
 
@@ -493,6 +509,58 @@ private class ConfigSchemaValidator {
             minSdk = optionalApiLevel(map, "android", "minSdk"),
             targetSdk = optionalApiLevel(map, "android", "targetSdk"),
         )
+    }
+
+    private fun validateStructure(raw: Any?): AcliStructureConfig? {
+        if (!containsValue(raw)) {
+            errors.add(ConfigValidationError("structure", "Missing required field 'structure'."))
+            return null
+        }
+        val map = asMap(raw)
+        if (map == null) {
+            errors.add(ConfigValidationError("structure", "Expected a mapping for 'structure'."))
+            return null
+        }
+        checkUnknownFields(map, STRUCTURE_FIELDS, "structure")
+        val database = requireStructureValue(map, "database", DatabaseOption.entries.map { it.id }.toSet())
+        val networking = requireStructureValue(map, "networking", NetworkingOption.entries.map { it.id }.toSet())
+        val di = requireStructureValue(map, "di", DiOption.entries.map { it.id }.toSet())
+        val state = requireStructureValue(map, "stateManagement", StateManagementOption.entries.map { it.id }.toSet())
+        if (database == null || networking == null || di == null || state == null) {
+            return null
+        }
+        return AcliStructureConfig(
+            database = DatabaseOption.fromId(database) ?: return null,
+            networking = NetworkingOption.fromId(networking) ?: return null,
+            di = DiOption.fromId(di) ?: return null,
+            stateManagement = StateManagementOption.fromId(state) ?: return null,
+        )
+    }
+
+    private fun requireStructureValue(map: Map<String, Any?>, key: String, allowed: Set<String>): String? {
+        val fieldPath = "structure.$key"
+        if (!map.containsKey(key)) {
+            errors.add(ConfigValidationError(fieldPath, "Missing required field '$fieldPath'."))
+            return null
+        }
+        val raw = map[key]
+        if (raw == null) {
+            return null
+        }
+        if (raw !is String) {
+            errors.add(ConfigValidationError(fieldPath, "Expected a string for '$fieldPath'."))
+            return null
+        }
+        if (raw !in allowed) {
+            errors.add(
+                ConfigValidationError(
+                    fieldPath,
+                    "Invalid value '$raw' for '$fieldPath'; expected one of: ${allowed.joinToString(", ")}.",
+                ),
+            )
+            return null
+        }
+        return raw
     }
 
     private fun validateTemplates(raw: Any?): AcliTemplatesConfig? {
@@ -635,9 +703,11 @@ private class ConfigSchemaValidator {
     }
 
     private companion object {
-        val TOP_LEVEL_FIELDS = setOf("version", "project", "build", "android", "templates", "generation")
+        val TOP_LEVEL_FIELDS_V1_V2 = setOf("version", "project", "build", "android", "templates", "generation")
+        val TOP_LEVEL_FIELDS_V3 = TOP_LEVEL_FIELDS_V1_V2 + "structure"
         val PROJECT_FIELDS_V1 = setOf("name", "package", "applicationId", "language", "ui")
         val PROJECT_FIELDS_V2 = PROJECT_FIELDS_V1 + "namespace"
+        val STRUCTURE_FIELDS = setOf("database", "networking", "di", "stateManagement")
         val BUILD_FIELDS = setOf("gradle", "agp", "kotlin", "jdk")
         val ANDROID_FIELDS = setOf("compileSdk", "minSdk", "targetSdk")
         val TEMPLATES_FIELDS = setOf("set")

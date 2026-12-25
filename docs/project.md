@@ -101,7 +101,7 @@ Status labels: **Implemented** (present and verified), **Planned** (future direc
 | --- | --- | --- |
 | Kotlin/JVM | Implementation language and runtime (Kotlin JVM plugin `2.4.10`, JVM toolchain 21) | **Implemented** |
 | Gradle Kotlin DSL + Gradle Wrapper `9.3.0` | Build and wrapper | **Implemented** |
-| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (230 tests across CLI, automation contract/JSON, inspection, multi-module diagnostics, generation, integrations, generation matrix, initialization, configuration/migrations, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
+| Kotlin Test (`kotlin-test`) + JUnit Platform | Test framework (241 tests across CLI, automation contract/JSON, inspection, multi-module diagnostics, generation, integrations, generation matrix, initialization, configuration/migrations, compatibility, dependency reporting/editing, diagnostics, generation planning, validation reporting) | **Implemented** |
 | Apache License 2.0 + release engineering | License (`LICENSE`/`NOTICE`), reproducible distribution archives, checksums, tag-driven release workflow ([ADR-005](decisions/ADR-005-release-licensing.md), [release.md](development/release.md)) | **Implemented** |
 | Clikt | Command-line parsing and subcommands ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |
 | Mordant | Terminal output and styling ([ADR-001](decisions/ADR-001-cli-technology.md), Accepted) | **Implemented** |

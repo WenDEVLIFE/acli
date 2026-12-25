@@ -19,6 +19,7 @@ import wendev.acli.cli.GenerateCommand
 import wendev.acli.cli.InitCommand
 import wendev.acli.cli.InspectCommand
 import wendev.acli.cli.MigrateCommand
+import wendev.acli.cli.SetupCommand
 import wendev.acli.cli.ValidateCommand
 import wendev.acli.core.application.CreateProjectService
 import wendev.acli.core.application.DependenciesReportService
@@ -29,6 +30,7 @@ import wendev.acli.core.application.InitProjectService
 import wendev.acli.core.application.InspectProjectService
 import wendev.acli.core.application.MigrateProjectService
 import wendev.acli.core.application.RemediationService
+import wendev.acli.core.application.SetupService
 import wendev.acli.core.application.ValidateProjectService
 import wendev.acli.core.common.GenerationPlanApplier
 import wendev.acli.core.common.ProjectFileEditor
@@ -79,6 +81,12 @@ class AcliCommand : CliktCommand(name = "acli") {
                 ),
             ),
             MigrateCommand(MigrateProjectService(GenerationPlanBuilder(), GenerationPlanApplier())),
+            SetupCommand(
+                SetupService(
+                    inspector = inspector,
+                    buildValidator = WrapperBuildValidator(),
+                ),
+            ),
         )
     }
 

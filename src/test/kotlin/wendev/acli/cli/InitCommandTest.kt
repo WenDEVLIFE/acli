@@ -46,7 +46,10 @@ class InitCommandTest {
 
         assertEquals(0, result.statusCode)
         assertContains(result.stdout, "Created ACLI project configuration")
-        assertContains(result.stdout, "version: 2")
+        assertContains(result.stdout, "version: 3")
+        assertContains(result.stdout, "structure:")
+        assertContains(result.stdout, "  database: none")
+        assertContains(result.stdout, "  stateManagement: none")
         assertContains(result.stdout, "namespace: \"com.example.demo\"")
         assertContains(result.stdout, "name: \"Demo App\"")
         val config = target.resolve("acli.yaml")

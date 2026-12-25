@@ -20,7 +20,7 @@ class ConfigMigrationEngineTest {
     private val loader = AcliConfigLoader()
 
     @Test
-    fun `plans schema version 1 to 2 migration preserving comments and unrelated content`() {
+    fun `plans schema version 1 to 3 migration preserving comments and unrelated content`() {
         val original = """
             # ACLI project configuration.
             version: 1 # schema version
@@ -47,38 +47,39 @@ class ConfigMigrationEngineTest {
 
         assertTrue(plan.required)
         assertEquals(1, plan.currentVersion)
-        assertEquals(2, plan.targetVersion)
-        assertEquals(listOf("config-v1-to-v2-namespace"), plan.steps.map { it.id })
+        assertEquals(3, plan.targetVersion)
+        assertEquals(listOf("config-v1-to-v2-namespace", "config-v2-to-v3-structure"), plan.steps.map { it.id })
         assertEquals("acli.yaml.v1.bak", plan.backupRelativePath)
         assertEquals(original, plan.originalContent)
 
         val migrated = plan.migratedContent
         assertContains(migrated, "# ACLI project configuration.")
-        assertContains(migrated, "version: 2 # schema version")
+        assertContains(migrated, "version: 3 # schema version")
         assertContains(migrated, "  # keep this comment\n  name: \"Demo App\"\n  package: \"com.example.demo\"\n  namespace: \"com.example.demo\"\n  applicationId: \"com.example.demo\"")
+        assertContains(migrated, "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none")
         assertContains(migrated, "build:\n  gradle: \"9.6.0\"")
         assertContains(migrated, "templates:\n  set: default")
         assertContains(migrated, "generation:\n  tests: true")
         assertFalse(migrated.contains("version: 1"))
 
         val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadText(migrated)).configuration
-        assertEquals(2, loaded.version)
+        assertEquals(3, loaded.version)
         assertEquals("com.example.demo", loaded.project.namespace)
         assertEquals("Demo App", loaded.project.name)
 
         val current = engine.plan(migrated)
         assertFalse(current.required)
         assertTrue(current.steps.isEmpty())
-        assertEquals(2, current.currentVersion)
-        assertEquals(2, current.targetVersion)
+        assertEquals(3, current.currentVersion)
+        assertEquals(3, current.targetVersion)
         assertEquals(null, current.backupRelativePath)
         assertEquals(migrated, current.migratedContent)
     }
 
     @Test
     fun `refuses newer unknown missing and invalid schema sources`() {
-        val v3 = """
-            version: 3
+        val v4 = """
+            version: 4
             project:
               name: Demo
               package: com.example.demo
@@ -87,9 +88,9 @@ class ConfigMigrationEngineTest {
               language: kotlin
               ui: compose
         """.trimIndent() + "\n"
-        val newer = assertFailsWith<UnsupportedSchemaVersionException> { engine.plan(v3) }
+        val newer = assertFailsWith<UnsupportedSchemaVersionException> { engine.plan(v4) }
         assertContains(newer.message.orEmpty(), "newer than supported")
-        assertContains(newer.message.orEmpty(), "latest supported: 2")
+        assertContains(newer.message.orEmpty(), "latest supported: 3")
         assertContains(newer.message.orEmpty(), "No changes were made")
 
         val v0 = "version: 0\nproject:\n  name: Demo\n"

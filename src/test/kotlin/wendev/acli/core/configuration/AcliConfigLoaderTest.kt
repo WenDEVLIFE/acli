@@ -9,9 +9,14 @@ import wendev.acli.core.common.ProjectFileWriter
 import wendev.acli.core.domain.AcliAndroidConfig
 import wendev.acli.core.domain.AcliBuildConfig
 import wendev.acli.core.domain.AcliGenerationConfig
+import wendev.acli.core.domain.AcliStructureConfig
 import wendev.acli.core.domain.AcliTemplatesConfig
+import wendev.acli.core.domain.DatabaseOption
+import wendev.acli.core.domain.DiOption
+import wendev.acli.core.domain.NetworkingOption
 import wendev.acli.core.domain.ProjectLanguage
 import wendev.acli.core.domain.ProjectSpec
+import wendev.acli.core.domain.StateManagementOption
 import wendev.acli.core.domain.UiToolkit
 import wendev.acli.engines.generator.ProjectGenerator
 import wendev.acli.engines.generator.TemplateVersions
@@ -157,13 +162,14 @@ class AcliConfigLoaderTest {
         val result = loader.load(target)
 
         val config = assertIs<ConfigLoadResult.Valid>(result).configuration
-        assertEquals(2, config.version)
+        assertEquals(3, config.version)
         assertEquals("Demo Roundtrip", config.project.name)
         assertEquals("com.example.roundtrip", config.project.packageName)
         assertEquals("com.example.roundtrip", config.project.namespace)
         assertEquals("com.example.roundtrip", config.project.applicationId)
         assertEquals(ProjectLanguage.KOTLIN, config.project.language)
         assertEquals(UiToolkit.XML, config.project.ui)
+        assertEquals(AcliStructureConfig(), config.structure)
         assertEquals(
             AcliBuildConfig(
                 gradle = TemplateVersions.GRADLE,
@@ -245,7 +251,7 @@ class AcliConfigLoaderTest {
         )
         assertEquals(listOf("version"), missingVersion.errors.map { it.path })
 
-        val unsupported = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: 3\n"))
+        val unsupported = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: 4\n"))
         assertTrue(unsupported.errors.any { it.message.contains("Unsupported schema version") })
 
         val wrongType = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: \"1\"\n"))
@@ -335,6 +341,103 @@ class AcliConfigLoaderTest {
         )
         assertContains(v1WithNamespace.errors.single().message, "Unknown field")
         assertEquals("project.namespace", v1WithNamespace.errors.single().path)
+    }
+
+    @Test
+    fun `loads schema version 3 with required structure and validates values`() {
+        val v3 = assertIs<ConfigLoadResult.Valid>(
+            loader.loadText(
+                """
+                version: 3
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                structure:
+                  database: room
+                  networking: retrofit
+                  di: hilt
+                  stateManagement: viewmodel
+                """.trimIndent(),
+            ),
+        ).configuration
+        assertEquals(3, v3.version)
+        assertEquals(
+            AcliStructureConfig(
+                database = DatabaseOption.ROOM,
+                networking = NetworkingOption.RETROFIT,
+                di = DiOption.HILT,
+                stateManagement = StateManagementOption.VIEWMODEL,
+            ),
+            v3.structure,
+        )
+
+        val missingStructure = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 3
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(listOf("structure"), missingStructure.errors.map { it.path })
+        assertContains(missingStructure.errors.single().message, "Missing required field")
+
+        val invalidStructure = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 3
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                structure:
+                  database: sqlite
+                  networking: volley
+                  di: dagger
+                  stateManagement: rxjava
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(
+            setOf("structure.database", "structure.networking", "structure.di", "structure.stateManagement"),
+            invalidStructure.errors.map { it.path }.toSet(),
+        )
+        assertTrue(invalidStructure.errors.all { it.message.startsWith("Invalid value") })
+
+        val v2WithStructure = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 2
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                structure:
+                  database: none
+                  networking: none
+                  di: none
+                  stateManagement: none
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(listOf("structure"), v2WithStructure.errors.map { it.path })
+        assertContains(v2WithStructure.errors.single().message, "Unknown field")
     }
 
     @Test

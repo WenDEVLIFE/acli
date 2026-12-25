@@ -56,12 +56,12 @@ class MigrateProjectServiceTest {
         assertFalse(dryRun.rolledBack)
         assertFalse(dryRun.alreadyCurrent)
         assertEquals(1, dryRun.plan.currentVersion)
-        assertEquals(2, dryRun.plan.targetVersion)
+        assertEquals(3, dryRun.plan.targetVersion)
         assertEquals("acli.yaml.v1.bak", dryRun.backupRelativePath)
         assertEquals(
             listOf(
                 "create acli.yaml.v1.bak: Back up acli.yaml before migration",
-                "update acli.yaml: Migrate acli.yaml v1 -> v2 (Add project.namespace)",
+                "update acli.yaml: Migrate acli.yaml v1 -> v3 (Add project.namespace, Add structure selections)",
             ),
             dryRun.changePlan.preview(),
         )
@@ -79,11 +79,12 @@ class MigrateProjectServiceTest {
         assertTrue(Files.isRegularFile(backup))
         assertEquals(V1_CONFIG, Files.readString(backup))
         val migrated = Files.readString(config)
-        assertContains(migrated, "version: 2")
+        assertContains(migrated, "version: 3")
         assertContains(migrated, "  namespace: \"com.example.demo\"")
+        assertContains(migrated, "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none")
         assertContains(migrated, "# keep project comment")
         val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadFile(config)).configuration
-        assertEquals(2, loaded.version)
+        assertEquals(3, loaded.version)
         assertEquals("com.example.demo", loaded.project.namespace)
 
         val current = service.migrate(target, dryRun = false)
@@ -107,8 +108,8 @@ class MigrateProjectServiceTest {
         assertTrue(result.alreadyCurrent)
         assertFalse(result.dryRun)
         assertFalse(result.applied)
-        assertEquals(2, result.plan.currentVersion)
-        assertEquals(2, result.plan.targetVersion)
+        assertEquals(3, result.plan.currentVersion)
+        assertEquals(3, result.plan.targetVersion)
         assertTrue(result.changePlan.changes.isEmpty())
         assertEquals(null, result.backupRelativePath)
         assertEquals(before, snapshotTree(target))
@@ -136,7 +137,7 @@ class MigrateProjectServiceTest {
         }
 
         val newer = newProject(temp.resolve("newer"))
-        Files.writeString(newer.resolve("acli.yaml"), "version: 3\nproject:\n  name: Demo\n")
+        Files.writeString(newer.resolve("acli.yaml"), "version: 4\nproject:\n  name: Demo\n")
         val beforeNewer = snapshotTree(newer)
         val newerError = assertFailsWith<UnsupportedSchemaVersionException> {
             service.migrate(newer, dryRun = false)

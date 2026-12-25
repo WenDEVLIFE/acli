@@ -91,6 +91,52 @@ class AddProjectNamespaceMigration : ConfigMigrationStep {
     }
 }
 
+/** Version migration 2 -> 3: schema version 3 requires the structure selection block. */
+class AddStructureSelectionsMigration : ConfigMigrationStep {
+
+    override val info = ConfigMigrationStepInfo(
+        id = "config-v2-to-v3-structure",
+        fromVersion = ConfigSchema.VERSION_2,
+        toVersion = ConfigSchema.VERSION_3,
+        title = "Add structure selections",
+        description = "Adds the required structure block with all groups set to none and bumps the schema version to 3.",
+    )
+
+    override fun migrate(content: String): String {
+        val newline = newlineOf(content)
+        val lines = content.split(newline).toMutableList()
+        if (lines.any { topLevelKey(it) == "structure" }) {
+            throw InvalidMigrationSourceException("acli.yaml already contains a structure section.")
+        }
+        val block = listOf(
+            "structure:",
+            "  database: none",
+            "  networking: none",
+            "  di: none",
+            "  stateManagement: none",
+        )
+        val templatesIndex = lines.indexOfFirst { topLevelKey(it) == "templates" }
+        if (templatesIndex >= 0) {
+            val needsBlankAfter = templatesIndex == 0 || lines[templatesIndex - 1].isNotBlank()
+            val inserted = if (needsBlankAfter) block + "" else block
+            lines.addAll(templatesIndex, inserted)
+        } else {
+            val hadTrailingNewline = lines.isNotEmpty() && lines.last().isEmpty()
+            if (hadTrailingNewline) {
+                lines.removeAt(lines.lastIndex)
+            }
+            if (lines.isNotEmpty() && lines.last().isNotBlank()) {
+                lines.add("")
+            }
+            lines.addAll(block)
+            if (hadTrailingNewline) {
+                lines.add("")
+            }
+        }
+        return bumpVersion(lines.joinToString(newline), info.toVersion)
+    }
+}
+
 /** Versioned catalogue of configuration migrations forming a contiguous chain. */
 class MigrationCatalog(steps: List<ConfigMigrationStep>) {
     private val orderedSteps: List<ConfigMigrationStep> = steps.sortedBy { it.info.fromVersion }
@@ -134,7 +180,12 @@ class MigrationCatalog(steps: List<ConfigMigrationStep>) {
     }
 
     companion object {
-        fun builtin(): MigrationCatalog = MigrationCatalog(listOf(AddProjectNamespaceMigration()))
+        fun builtin(): MigrationCatalog = MigrationCatalog(
+            listOf(
+                AddProjectNamespaceMigration(),
+                AddStructureSelectionsMigration(),
+            ),
+        )
     }
 }
 

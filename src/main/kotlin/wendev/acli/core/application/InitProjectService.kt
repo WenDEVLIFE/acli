@@ -224,6 +224,13 @@ class InitProjectService(
         }
 
         appendLine()
+        appendLine("structure:")
+        appendLine("  database: none")
+        appendLine("  networking: none")
+        appendLine("  di: none")
+        appendLine("  stateManagement: none")
+
+        appendLine()
         appendLine("templates:")
         appendLine("  set: default")
         appendLine()

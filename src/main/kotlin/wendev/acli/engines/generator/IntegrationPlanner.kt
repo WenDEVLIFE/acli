@@ -31,23 +31,23 @@ enum class Integration(val id: String, val displayName: String) {
     }
 }
 
-private data class CatalogLibrary(val alias: String, val module: String, val version: String) {
+internal data class CatalogLibrary(val alias: String, val module: String, val version: String) {
     val accessor: String get() = alias.replace('-', '.')
 
     fun tomlLine(): String = "$alias = { module = \"$module\", version = \"$version\" }"
 }
 
-private data class CatalogPlugin(val alias: String, val id: String, val version: String) {
+internal data class CatalogPlugin(val alias: String, val id: String, val version: String) {
     fun tomlLine(): String = "$alias = { id = \"$id\", version = \"$version\" }"
 }
 
-private data class IntegrationSourceTemplate(
+internal data class IntegrationSourceTemplate(
     val relativePathInPackage: String,
     val className: String,
     val content: (String) -> String,
 )
 
-private data class IntegrationSpec(
+internal data class IntegrationSpec(
     val libraries: List<CatalogLibrary>,
     val plugins: List<CatalogPlugin>,
     val dependencyExpressions: List<String>,
@@ -72,13 +72,14 @@ class IntegrationPlanner {
         packageName: String,
         ui: UiToolkit?,
         integration: Integration,
+        fileOverrides: Map<String, String> = emptyMap(),
     ): List<GenerationOperation> {
         val spec = specFor(integration, ui)
         val prefix = normalizeModulePrefix(modulePrefix)
         val catalogRelative = "gradle/libs.versions.toml"
         val buildRelative = "${prefix}build.gradle.kts"
-        val catalogText = readProjectText(root, catalogRelative)
-        val buildText = readProjectText(root, buildRelative)
+        val catalogText = readProjectText(root, catalogRelative, fileOverrides)
+        val buildText = readProjectText(root, buildRelative, fileOverrides)
         val catalog = GradleFileParser.parseCatalog(catalogText)
 
         val newLibraries = planCatalogLibraries(integration, spec.libraries, catalog)
@@ -141,7 +142,7 @@ class IntegrationPlanner {
         }
         spec.applicationClass?.let { className ->
             val manifestRelative = "${prefix}src/main/AndroidManifest.xml"
-            val manifestText = readProjectText(root, manifestRelative)
+            val manifestText = readProjectText(root, manifestRelative, fileOverrides)
             if (APPLICATION_NAME_REGEX.containsMatchIn(manifestText)) {
                 throw GenerationConflictException(
                     "AndroidManifest.xml already declares an application class; cannot register $className safely.",
@@ -165,7 +166,7 @@ class IntegrationPlanner {
         return operations
     }
 
-    private fun specFor(integration: Integration, ui: UiToolkit?): IntegrationSpec = when (integration) {
+    internal fun specFor(integration: Integration, ui: UiToolkit?): IntegrationSpec = when (integration) {
         Integration.ROOM -> IntegrationSpec(
             libraries = listOf(
                 CatalogLibrary("room-runtime", "androidx.room:room-runtime", "2.8.5"),
@@ -406,7 +407,14 @@ class IntegrationPlanner {
         return line
     }
 
-    private fun readProjectText(root: Path, relative: String): String {
+    private fun readProjectText(
+        root: Path,
+        relative: String,
+        fileOverrides: Map<String, String> = emptyMap(),
+    ): String {
+        if (fileOverrides.containsKey(relative)) {
+            return fileOverrides.getValue(relative)
+        }
         val target = root.resolve(relative).normalize()
         if (!target.startsWith(root)) {
             throw GenerationConflictException("Planned path escapes the project root: $relative")

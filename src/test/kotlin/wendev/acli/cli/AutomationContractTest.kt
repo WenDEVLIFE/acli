@@ -269,7 +269,8 @@ class AutomationContractTest {
         assertEquals("init", initBody.string("command"))
         assertEquals("acli.yaml", initBody.string("configFile"))
         assertEquals(false, initBody["overwritten"])
-        assertContains(initBody.string("content"), "version: 2")
+        assertContains(initBody.string("content"), "version: 3")
+        assertContains(initBody.string("content"), "  database: none")
 
         val initConflict = runJson("init \"$cliPath\" --json")
         assertEquals(1, initConflict.statusCode)
@@ -315,8 +316,11 @@ class AutomationContractTest {
         val listBody = assertNotNull(list.body)
         assertEquals("migrate", listBody.string("command"))
         assertEquals("list", listBody.string("action"))
-        assertEquals(2, listBody["latestVersion"])
-        assertEquals("config-v1-to-v2-namespace", listBody.array("steps").single().asObject().string("id"))
+        assertEquals(3, listBody["latestVersion"])
+        assertEquals(
+            listOf("config-v1-to-v2-namespace", "config-v2-to-v3-structure"),
+            listBody.array("steps").map { it.asObject().string("id") },
+        )
 
         val alreadyCurrent = runJson("migrate \"$cliPath\" --json")
         assertEquals(0, alreadyCurrent.statusCode)
@@ -324,8 +328,8 @@ class AutomationContractTest {
         val currentBody = assertNotNull(alreadyCurrent.body)
         assertEquals("already-current", currentBody.string("result"))
         assertEquals(true, currentBody["alreadyCurrent"])
-        assertEquals(2, currentBody["currentVersion"])
-        assertEquals(2, currentBody["targetVersion"])
+        assertEquals(3, currentBody["currentVersion"])
+        assertEquals(3, currentBody["targetVersion"])
         assertTrue(currentBody.array("steps").isEmpty())
         assertTrue(currentBody.array("changes").isEmpty())
         assertNull(currentBody["backup"])
@@ -337,7 +341,7 @@ class AutomationContractTest {
         val dryRunBody = assertNotNull(migrateDryRun.body)
         assertEquals("dry-run", dryRunBody.string("result"))
         assertEquals(1, dryRunBody["currentVersion"])
-        assertEquals(2, dryRunBody["targetVersion"])
+        assertEquals(3, dryRunBody["targetVersion"])
         assertEquals(2, dryRunBody.array("changes").size)
         assertEquals("acli.yaml.v1.bak", dryRunBody["backup"])
         assertContains(Files.readString(target.resolve("acli.yaml")), "version: 1")
@@ -350,7 +354,7 @@ class AutomationContractTest {
         assertEquals(true, appliedBody["applied"])
         assertEquals("acli.yaml.v1.bak", appliedBody["backup"])
         assertTrue(appliedBody.array("validationErrors").isEmpty())
-        assertContains(Files.readString(target.resolve("acli.yaml")), "version: 2")
+        assertContains(Files.readString(target.resolve("acli.yaml")), "version: 3")
         assertTrue(Files.isRegularFile(target.resolve("acli.yaml.v1.bak")))
     }
 
@@ -370,6 +374,7 @@ class AutomationContractTest {
             "create --help",
             "init --help",
             "migrate --help",
+            "setup --help",
             "generate screen --help",
             "generate integration --help",
         )
