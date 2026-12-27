@@ -183,7 +183,7 @@ Commands verified on Windows/JDK 21:
 python -m py_compile .github/scripts/setup-menu-smoke.py
 ```
 
-**Platform limitation:** macOS real builds for catalogue v2 options were **not executed** in this environment (Windows-only verification, following the Phase 7 precedent). No macOS results are claimed for the extended state-management options. The automated suite and the PTY smoke run on Linux CI; real Android builds for these options on macOS/Linux remain unverified.
+**Platform verification:** Windows real builds ran on 2026-12-25; macOS 27.2.1 arm64/JDK 21/default Android SDK (`~/Library/Android/sdk`) verified on 2026-12-27 on copies of an existing Android Studio Compose project (AGP `9.3.0`/Gradle `9.9.3`): `orbit`, `molecule`, and `ballast` each `--validate` PASSED, `orbit -> molecule` switch PASSED (removed Orbit scaffold/deps, added Molecule, updated `acli.yaml`), and `molecule` on Kotlin+XML refused with exit `2` and no writes. The automated suite and the PTY smoke run on Linux CI; Linux real builds remain unverified.
 
 ## Rejected and deferred candidates
 
@@ -209,7 +209,7 @@ The rejected/deferred conclusions above come from metadata/docs research; catalo
 - No forward compatibility for older CLI releases reading new `stateManagement` ids; they report `config-invalid`.
 - No Groovy DSL, custom catalog paths, or multi-module generation; setup targets the primary app module as in catalogue v1.
 - No automatic removal of hand-edited generated files; conflicts refuse and require manual resolution.
-- Accepted options ship only after `ACLI-046`/`ACLI-047` real builds pass; all five catalogue v2 options passed real builds on Windows on 2026-12-25, and macOS real builds for these options were not executed in this environment.
+- Accepted options ship only after `ACLI-046`/`ACLI-047` real builds pass; all five catalogue v2 options passed real builds on Windows on 2026-12-25, and `orbit`, `molecule`, and `ballast` passed real builds on macOS on 2026-12-27.
 
 ## Research evidence and sources
 
