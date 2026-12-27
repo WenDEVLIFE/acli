@@ -46,6 +46,7 @@ subprojects {
                         developer {
                             id.set("WenDEVLIFE")
                             name.set("WenDEVLIFE")
+                            email.set("117834496+WenDEVLIFE@users.noreply.github.com")
                             url.set("https://github.com/WenDEVLIFE")
                         }
                     }
