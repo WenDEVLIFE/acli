@@ -8,6 +8,7 @@ Verifies the guided menu works without a terminal dependency:
 - cancel path writes nothing
 - re-run reconfiguration removes a selection safely
 - extended state-management option selection/switch (`orbit` add, `orbit` -> `molecule`)
+- backend option flows (`firebase` add, `firebase` -> `supabase` switch, backend remove to `none`)
 - non-TTY invocation refuses instead of prompting
 """
 
@@ -182,6 +183,64 @@ def main():
         assert os.path.isfile(os.path.join(presentation, "AppPresenter.kt")), "missing AppPresenter.kt"
         assert not os.path.exists(os.path.join(presentation, "AppOrbitViewModel.kt")), "molecule switch flow kept AppOrbitViewModel.kt"
         print("interactive reconfigure (switch orbit -> molecule): PASS")
+
+        backend_dir = os.path.join(target, "app/src/main/kotlin/com/example/menu/data/backend")
+        firebase_provider = os.path.join(backend_dir, "FirebaseProvider.kt")
+        firebase_repository = os.path.join(backend_dir, "FirebaseSampleRepository.kt")
+        supabase_provider = os.path.join(backend_dir, "SupabaseProvider.kt")
+        supabase_repository = os.path.join(backend_dir, "SupabaseSampleRepository.kt")
+
+        firebase_steps = [
+            ("Database (none, room, datastore)", b"\n"),
+            ("Networking (none, retrofit, ktor)", b"\n"),
+            ("Dependency injection (none, hilt, koin)", b"\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"\n"),
+            ("Backend (none, firebase, supabase)", b"2\n"),
+            ("Apply these setup changes?", b"y\n"),
+        ]
+        code, out, sent = run_pty(cli, ["setup", target], firebase_steps)
+        assert code == 0 and sent == len(firebase_steps), f"firebase add flow answered {sent}:\n{out[-2000:]}"
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=molecule, backend=firebase" in out, out[-2000:]
+        assert "backend: firebase" in read(os.path.join(target, "acli.yaml")), "firebase add flow did not update acli.yaml"
+        assert os.path.isfile(firebase_provider), "missing FirebaseProvider.kt"
+        assert os.path.isfile(firebase_repository), "missing FirebaseSampleRepository.kt"
+        assert "Firebase selected: add your Firebase console google-services.json to app/google-services.json." in out, out[-2000:]
+        print("interactive reconfigure (backend add firebase): PASS")
+
+        supabase_steps = [
+            ("Database (none, room, datastore)", b"\n"),
+            ("Networking (none, retrofit, ktor)", b"\n"),
+            ("Dependency injection (none, hilt, koin)", b"\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"\n"),
+            ("Backend (none, firebase, supabase)", b"3\n"),
+            ("Apply these setup changes?", b"y\n"),
+        ]
+        code, out, sent = run_pty(cli, ["setup", target], supabase_steps)
+        assert code == 0 and sent == len(supabase_steps), f"supabase switch flow answered {sent}:\n{out[-2000:]}"
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=molecule, backend=supabase" in out, out[-2000:]
+        assert "backend: supabase" in read(os.path.join(target, "acli.yaml")), "supabase switch flow did not update acli.yaml"
+        assert os.path.isfile(supabase_provider), "missing SupabaseProvider.kt"
+        assert os.path.isfile(supabase_repository), "missing SupabaseSampleRepository.kt"
+        assert not os.path.exists(firebase_provider), "supabase switch flow kept FirebaseProvider.kt"
+        assert not os.path.exists(firebase_repository), "supabase switch flow kept FirebaseSampleRepository.kt"
+        assert "Supabase selected: add supabase.url and supabase.anonKey to gitignored local.properties." in out, out[-2000:]
+        print("interactive reconfigure (switch firebase -> supabase): PASS")
+
+        backend_remove_steps = [
+            ("Database (none, room, datastore)", b"\n"),
+            ("Networking (none, retrofit, ktor)", b"\n"),
+            ("Dependency injection (none, hilt, koin)", b"\n"),
+            ("State management (none, viewmodel, orbit, molecule, ballast)", b"\n"),
+            ("Backend (none, firebase, supabase)", b"1\n"),
+            ("Apply these setup changes?", b"y\n"),
+        ]
+        code, out, sent = run_pty(cli, ["setup", target], backend_remove_steps)
+        assert code == 0 and sent == len(backend_remove_steps), f"backend remove flow answered {sent}:\n{out[-2000:]}"
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=molecule, backend=none" in out, out[-2000:]
+        assert "backend: none" in read(os.path.join(target, "acli.yaml")), "backend remove flow did not update acli.yaml"
+        assert not os.path.exists(supabase_provider), "backend remove flow kept SupabaseProvider.kt"
+        assert not os.path.exists(supabase_repository), "backend remove flow kept SupabaseSampleRepository.kt"
+        print("interactive reconfigure (backend remove): PASS")
 
         refused = subprocess.run(
             [cli, "setup", os.path.join(work, "NoTty")],

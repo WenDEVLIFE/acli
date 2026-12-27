@@ -44,7 +44,7 @@ Implemented behavior covers the single-module Gradle Kotlin DSL profile describe
 | Project templates | New project generation for Kotlin/Java × Compose/XML on Gradle Kotlin DSL with Version Catalogs | Phase 3 | **Implemented** (`ACLI-019`–`ACLI-023`) |
 | Feature templates & generation | Architecture/feature templates for supported language and UI combinations | Phase 5 | **Partially implemented** (`acli generate screen`: Kotlin Compose, Kotlin/Java XML; `ACLI-031`) |
 | Android library integrations | `compose`, `xml`, `room`, `datastore`, `retrofit`, `ktor`, `hilt`, `koin` knowledge and templates (see [architecture.md](../architecture.md)) | Phase 5+ | **Partially implemented** (`acli generate integration`: room, datastore, retrofit, ktor, hilt, koin for Kotlin projects; `compose`/`xml` via `acli generate screen`; see [generation-matrix.md](generation-matrix.md)) |
-| Migrations | Versioned, previewable, validated project migrations | Phase 6 | **Partially implemented** (`ACLI-034`: `acli migrate` for `acli.yaml` schema migrations v1 -> v2 with preview, backup, validation, rollback; project build/dependency migrations not implemented) |
+| Migrations | Versioned, previewable, validated project migrations | Phase 6 | **Partially implemented** (`ACLI-034`, `ACLI-043`, `ACLI-049`: `acli migrate` for `acli.yaml` schema migrations `v1 -> v2 -> v3 -> v4` including `config-v3-to-v4-backend`, with preview, backup, validation, rollback; project build/dependency migrations not implemented) |
 
 ### Not targeted initially (proposed)
 
