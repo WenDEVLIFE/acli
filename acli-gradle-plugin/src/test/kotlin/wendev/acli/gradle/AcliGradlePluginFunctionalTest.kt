@@ -231,6 +231,25 @@ class AcliGradlePluginFunctionalTest {
         assertFalse(Files.exists(project.resolve("acli.yaml")), "Validate must be read-only")
     }
 
+    @Test
+    fun `generated structure remains usable after removing the plugin declaration`() = withFixture { project ->
+        runGradle(project, "acliSetup", "-Pacli.stateManagement=viewmodel")
+        assertTrue(Files.isRegularFile(project.resolve("acli.yaml")))
+        val viewModel = project.resolve("app/src/main/kotlin/com/example/fixture/presentation/AppViewModel.kt")
+        assertTrue(Files.isRegularFile(viewModel))
+
+        val buildFile = project.resolve("build.gradle.kts")
+        val script = Files.readString(buildFile)
+        assertContains(script, "id(\"wendev.acli\")")
+        Files.writeString(buildFile, script.replace("    id(\"wendev.acli\")\n", ""))
+
+        val help = runGradle(project, "help")
+
+        assertEquals(TaskOutcome.SUCCESS, help.task(":help")?.outcome)
+        assertTrue(Files.isRegularFile(project.resolve("acli.yaml")))
+        assertTrue(Files.isRegularFile(viewModel))
+    }
+
     private fun withFixture(
         rootBuildScript: String = """
             plugins {

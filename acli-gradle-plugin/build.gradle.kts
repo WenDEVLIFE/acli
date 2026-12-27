@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     `java-gradle-plugin`
     `maven-publish`
+    alias(libs.plugins.plugin.publish)
+    signing
 }
 
 repositories {
@@ -18,12 +20,15 @@ dependencies {
 }
 
 gradlePlugin {
+    website = "https://github.com/WenDEVLIFE/acli"
+    vcsUrl = "https://github.com/WenDEVLIFE/acli.git"
     plugins {
         create("acli") {
             id = "wendev.acli"
             implementationClass = "wendev.acli.gradle.AcliPlugin"
             displayName = "ACLI Gradle Plugin"
             description = "Android project structure setup, validation, and migration via ACLI."
+            tags.set(listOf("android", "gradle", "acli", "project-setup", "structure"))
         }
     }
 }
@@ -38,6 +43,8 @@ kotlin {
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+    withJavadocJar()
 }
 
 tasks.test {

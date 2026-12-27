@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     `java-library`
     `maven-publish`
+    signing
 }
 
 repositories {
@@ -25,6 +26,8 @@ kotlin {
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+    withJavadocJar()
 }
 
 tasks.test {

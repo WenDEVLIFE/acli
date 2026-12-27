@@ -79,3 +79,64 @@ jobs:
             "build/distributions/SHA256SUMS" \
             --title "ACLI ${VERSION}" \
             --notes "Reproducible ACLI release ${VERSION} built from tag ${GITHUB_REF_NAME} with the Gradle Wrapper. Verify downloaded artifacts against SHA256SUMS."
+
+  publish-gradle-plugin:
+    name: Publish Gradle plugin and Maven artifacts (secret-gated)
+    needs: release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Resolve version from tag
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $VERSION"
+
+      - name: Publish dry-run to mavenLocal
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew publishToMavenLocal "-PreleaseVersion=${VERSION}" --console=plain
+          test -f "$HOME/.m2/repository/io/github/wendevlife/acli-core/${VERSION}/acli-core-${VERSION}.pom"
+          test -f "$HOME/.m2/repository/io/github/wendevlife/acli-gradle-plugin/${VERSION}/acli-gradle-plugin-${VERSION}.pom"
+          test -f "$HOME/.m2/repository/wendev/acli/wendev.acli.gradle.plugin/${VERSION}/wendev.acli.gradle.plugin-${VERSION}.pom"
+          echo "Publish dry-run passed (mavenLocal artifacts + marker)."
+
+      - name: Publish to Gradle Plugin Portal and Maven Central (if secrets are configured)
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GRADLE_PUBLISH_KEY:-}" ] || [ -z "${GRADLE_PUBLISH_SECRET:-}" ] \
+            || [ -z "${MAVEN_CENTRAL_USERNAME:-}" ] || [ -z "${MAVEN_CENTRAL_PASSWORD:-}" ] \
+            || [ -z "${SIGNING_KEY:-}" ] || [ -z "${SIGNING_PASSWORD:-}" ]; then
+            echo "Publishing skipped: one or more publish secrets are not configured."
+            echo "Required secrets: GRADLE_PUBLISH_KEY, GRADLE_PUBLISH_SECRET, MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD, SIGNING_KEY, SIGNING_PASSWORD."
+            exit 0
+          fi
+          ./gradlew publishPlugins nmcpPublishAggregationToCentralPortal "-PreleaseVersion=${VERSION}" --console=plain
+          echo "Published Gradle plugin to the Plugin Portal and Maven Central aggregation."

@@ -3,6 +3,7 @@ import org.gradle.api.publish.maven.MavenPublication
 plugins {
     alias(libs.plugins.kotlin.jvm)
     `maven-publish`
+    signing
 }
 
 repositories {
@@ -19,6 +20,11 @@ dependencies {
 
 kotlin {
     jvmToolchain(21)
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
 }
 
 tasks.test {

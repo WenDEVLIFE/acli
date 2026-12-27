@@ -1,4 +1,7 @@
 import java.security.MessageDigest
+import org.gradle.api.publish.PublishingExtension
+import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.plugins.signing.SigningExtension
 
 plugins {
     application
@@ -22,6 +25,54 @@ allprojects {
     tasks.withType<org.gradle.api.tasks.bundling.AbstractArchiveTask>().configureEach {
         isPreserveFileTimestamps = false
         isReproducibleFileOrder = true
+    }
+}
+
+subprojects {
+    plugins.withId("maven-publish") {
+        extensions.configure<PublishingExtension>("publishing") {
+            publications.withType<MavenPublication>().configureEach {
+                pom {
+                    name.set(project.name)
+                    description.set("ACLI — Android Command Line Interface.")
+                    url.set("https://github.com/WenDEVLIFE/acli")
+                    licenses {
+                        license {
+                            name.set("The Apache License, Version 2.0")
+                            url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                        }
+                    }
+                    developers {
+                        developer {
+                            id.set("WenDEVLIFE")
+                            name.set("WenDEVLIFE")
+                            url.set("https://github.com/WenDEVLIFE")
+                        }
+                    }
+                    scm {
+                        connection.set("scm:git:https://github.com/WenDEVLIFE/acli.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/WenDEVLIFE/acli.git")
+                        url.set("https://github.com/WenDEVLIFE/acli")
+                    }
+                }
+            }
+        }
+    }
+    plugins.withId("signing") {
+        val signingKey = providers.environmentVariable("SIGNING_KEY")
+            .orElse(providers.gradleProperty("signingKey"))
+        val signingPassword = providers.environmentVariable("SIGNING_PASSWORD")
+            .orElse(providers.gradleProperty("signingPassword"))
+        if (signingKey.isPresent && signingPassword.isPresent) {
+            extensions.configure<SigningExtension>("signing") {
+                useInMemoryPgpKeys(signingKey.get(), signingPassword.get())
+                sign(extensions.getByType(PublishingExtension::class.java).publications)
+            }
+        } else {
+            tasks.withType<org.gradle.plugins.signing.Sign>().configureEach {
+                isEnabled = false
+            }
+        }
     }
 }
 
