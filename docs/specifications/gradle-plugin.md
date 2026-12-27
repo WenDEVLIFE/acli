@@ -1,6 +1,6 @@
 # ACLI Gradle Plugin and Distribution Contract
 
-> **Status: Design contract defined in `ACLI-051` (2026-12-27); multi-module build (`ACLI-052`) and plugin tasks/extension (`ACLI-053`) implemented 2026-12-27; publishing/end-to-end verification tracked by `ACLI-054`.** This document defines how existing Gradle/Android Studio projects consume ACLI through a Gradle plugin, the module/publishing layout, the task and configuration surface, compatibility, and verification. It adds no code changes by itself; the CLI distribution and the Phase 7–9 contracts remain unchanged.
+> **Status: Implemented and verified (`ACLI-051`–`ACLI-054`, 2026-12-27).** The `wendev.acli` Gradle plugin, multi-module build, publishing configuration (Gradle Plugin Portal + Maven Central via NMCP), TestKit coverage, and macOS/Linux real-build consumer verification are complete; see the [publishing runbook](../development/gradle-plugin-release.md) for usage, publishing, and verification evidence. This document defines how existing Gradle/Android Studio projects consume ACLI through a Gradle plugin, the module/publishing layout, the task and configuration surface, compatibility, and verification. It adds no code changes by itself; the CLI distribution and the Phase 7–9 contracts remain unchanged.
 
 ## Purpose and outcome
 
@@ -42,13 +42,13 @@ The plugin applies the same deterministic core (`acli-core`) used by the CLI: st
 | Compatibility | Gradle `9.6.0`–`9.9.x`, AGP `9.3.0`–`9.5.3`, Kotlin DSL + Version Catalog (`gradle/libs.versions.toml`), Kotlin `2.4.10` baseline, JDK 17+ Gradle daemon for the plugin (JDK 21 tested; CLI launcher keeps its Java 21 requirement), macOS / Windows / Linux |
 | CLI distribution | unchanged (`bin/acli`, `bin/acli.bat`, `lib/*.jar`, LICENSE/NOTICE, reproducible zip/tar, `SHA256SUMS`, `releaseArtifacts`) |
 
-## Implementation status (`ACLI-053`, 2026-12-27)
+## Implementation status (`ACLI-053`–`ACLI-054`, 2026-12-27)
 
 - `acli-gradle-plugin/src/main/kotlin/wendev/acli/gradle/`: `AcliPlugin` (extension + task registration), `AcliExtension`/`AcliStructureExtension`, `AcliTask` base (`projectRoot` DirectoryProperty, `dryRun` input, config-cache-safe), `AcliSetupTask`, `AcliDoctorFixTask`, `AcliValidateTask`, `AcliMigrateTask`.
 - Tasks are annotated `@DisableCachingByDefault`, always run, never spawn Gradle, and map one-to-one to the core services (`SetupService`, `RemediationService`, `ValidateProjectService`, `MigrateProjectService`).
 - Functional coverage: `AcliGradlePluginFunctionalTest` (8 Gradle TestKit tests) covers setup apply/no-op/configuration cache, extension DSL + property override + dry-run, hand-edited conflict refusal, invalid options, non-Android refusal, `acliDoctorFix` preview/apply/rerun, `acliMigrate` preview/apply/backup/rerun, and `acliValidate` clean/blocking.
 - Real-project smoke (2026-12-27, macOS, Android Studio project copy AGP `9.3.0`/Gradle `9.9.3`, plugin from `mavenLocal`): `acliSetup -Pacli.stateManagement=orbit --dry-run` (dry-run preview, config cache stored), apply (configuration cache reused), no-op rerun, `acliValidate` clean, `acliMigrate` current no-op, `acliDoctorFix` preview/apply/no-op, and `assembleDebug testDebugUnitTest` → `BUILD SUCCESSFUL`.
-- Pending (`ACLI-054`): Gradle Plugin Portal/Maven Central publishing pipeline, TestKit compatibility matrix across Gradle/AGP versions, cross-platform real-build verification, docs/release runbook closeout.
+- Publishing (`ACLI-054`): `com.gradle.plugin-publish` `2.2.1` (Portal) and `com.gradleup.nmcp.settings` `1.6.2` (Maven Central aggregation) configured; POM metadata (Apache-2.0, developer, SCM), sources jars, javadoc jars, and in-memory PGP signing (when `SIGNING_KEY`/`SIGNING_PASSWORD` present) configured for `acli-core`, `acli-cli`, and `acli-gradle-plugin`; local `publishToMavenLocal` + plugin marker and `nmcpCheckAggregationFiles` verified; `gradle-plugin-consumer-smoke.sh` runs on macOS locally and in CI (Ubuntu + Android SDK 36); plugin declaration removal is covered by TestKit and consumer smoke. Release workflow publishes only when all six secrets are configured. Actual Portal/Central upload was not executed (no credentials) and Windows real builds were not run; see the [publishing runbook](../development/gradle-plugin-release.md#verification-evidence-2026-12-27).
 
 ## Module layout and coordinates
 
@@ -206,7 +206,7 @@ Precedence: project property > extension DSL value > existing `acli.yaml` select
 | JVM | Gradle daemon JDK 17+ (plugin/core bytecode 17); JDK 21 tested; CLI launcher requires Java 21 | JDK 25 daemon compatible where Gradle/AGP support it |
 | Android Studio | Quail 3 (2026.1.3) project flows, including AGP `9.3.0` / Gradle `9.9.3` | Plugin does not require an IDE plugin |
 | OS | macOS, Windows, Linux | Windows launcher (`acli.bat`) and POSIX launcher (`acli`) unchanged; plugin tests run cross-platform where feasible |
-| Configuration cache | required compatible (`--configuration-cache`); up-to-date/build cache disabled for ACLI tasks; always-run, idempotent no-op | Verified in `ACLI-053`/`ACLI-054` TestKit tests |
+| Configuration cache | required compatible (`--configuration-cache`); up-to-date/build cache disabled for ACLI tasks; always-run, idempotent no-op | Verified in `ACLI-053`/`ACLI-054` TestKit tests and consumer smokes (`--configuration-cache-problems=fail`) |
 
 ## Verification plan (ACLI-052–ACLI-054)
 
