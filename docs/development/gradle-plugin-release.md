@@ -1,6 +1,6 @@
 # Gradle Plugin Usage and Release Runbook
 
-> **Status: Implemented and verified (`ACLI-051`–`ACLI-054`, 2026-12-27).** The `wendev.acli` Gradle plugin (`acliSetup`, `acliDoctorFix`, `acliValidate`, `acliMigrate`) is implemented, published locally/dry-run verified, and tested against real Android Studio projects. This runbook covers consumer usage, publishing setup, secrets, CI workflows, verification evidence, and limitations. Contract details live in [gradle-plugin.md](../specifications/gradle-plugin.md).
+> **Status: Implemented and verified (`ACLI-051`–`ACLI-054`, 2026-12-27; plugin id renamed to `io.github.wendevlife.acli` for v1.2.1, 2026-12-28).** The `io.github.wendevlife.acli` Gradle plugin (`acliSetup`, `acliDoctorFix`, `acliValidate`, `acliMigrate`) is implemented, published locally/dry-run verified, and tested against real Android Studio projects. This runbook covers consumer usage, publishing setup, secrets, CI workflows, verification evidence, and limitations. Contract details live in [gradle-plugin.md](../specifications/gradle-plugin.md).
 
 ## Consumer quickstart
 
@@ -9,7 +9,7 @@ Apply the plugin to the **root project** of an existing Android project (Kotlin 
 ```kotlin
 // root build.gradle.kts
 plugins {
-    id("wendev.acli") version "1.2.0"
+    id("io.github.wendevlife.acli") version "1.2.1"
 }
 ```
 
@@ -45,10 +45,10 @@ plugins {
 ./gradlew test build --console=plain
 
 # publish all modules to ~/.m2 (core, cli, plugin, plugin marker)
-./gradlew publishToMavenLocal "-PreleaseVersion=1.2.0-rc.1" --console=plain
+./gradlew publishToMavenLocal "-PreleaseVersion=1.2.1" --console=plain
 
 # verify Maven Central aggregation inputs locally (no upload)
-./gradlew nmcpCheckAggregationFiles "-PreleaseVersion=1.2.0-rc.1" --console=plain
+./gradlew nmcpCheckAggregationFiles "-PreleaseVersion=1.2.1" --console=plain
 ```
 
 Expected artifacts under `~/.m2/repository`:
@@ -56,7 +56,7 @@ Expected artifacts under `~/.m2/repository`:
 - `io/github/wendevlife/acli-core/<version>/` — jar, sources jar, javadoc jar, module, pom
 - `io/github/wendevlife/acli-cli/<version>/` — jar, sources jar, javadoc jar, module, pom
 - `io/github/wendevlife/acli-gradle-plugin/<version>/` — jar, sources jar, javadoc jar, module, pom
-- `wendev/acli/wendev.acli.gradle.plugin/<version>/` — plugin marker pom
+- `io/github/wendevlife/acli/io.github.wendevlife.acli.gradle.plugin/<version>/` — plugin marker pom
 
 POM metadata (Apache-2.0 license, developer, SCM, project URL) is configured for all publications; signing is enabled automatically only when `SIGNING_KEY` and `SIGNING_PASSWORD` are present.
 
@@ -74,7 +74,7 @@ Manual publish command (only with real credentials):
 GRADLE_PUBLISH_KEY=... GRADLE_PUBLISH_SECRET=... \
 MAVEN_CENTRAL_USERNAME=... MAVEN_CENTRAL_PASSWORD=... \
 SIGNING_KEY=... SIGNING_PASSWORD=... \
-./gradlew publishPlugins nmcpPublishAggregationToCentralPortal "-PreleaseVersion=1.2.0" --console=plain
+./gradlew publishPlugins nmcpPublishAggregationToCentralPortal "-PreleaseVersion=1.2.1" --console=plain
 ```
 
 Release versions are immutable; never publish snapshots (`1.0-SNAPSHOT`) or re-use a version. Snapshots/untagged builds stay local only.
@@ -99,18 +99,20 @@ Secrets are provided only via GitHub repository secrets; never commit or echo th
 `.github/scripts/gradle-plugin-consumer-smoke.sh [version]` (requires JDK 21, Android SDK via `ANDROID_HOME`/`ANDROID_SDK_ROOT`, network):
 
 1. Publishes all modules to `mavenLocal`, builds the CLI distribution, and creates a fresh Kotlin+Compose project via `acli create`.
-2. Applies `id("wendev.acli") version "<version>"` from `mavenLocal` and runs:
+2. Applies `id("io.github.wendevlife.acli") version "<version>"` from `mavenLocal` and runs:
    - `acliSetup -Pacli.backend=firebase` with `--configuration-cache --configuration-cache-problems=fail`; asserts `Applied`, `backend: firebase`, and `FirebaseProvider.kt`.
    - Rerun `acliSetup -Pacli.backend=firebase`; asserts `No changes needed.`
    - `assembleDebug testDebugUnitTest` → `BUILD SUCCESSFUL`.
    - `acliSetup -Pacli.backend=supabase`; asserts `Applied`, `backend: supabase`, `SupabaseProvider.kt`.
    - `acliValidate` → `No compatibility findings.`
    - `assembleDebug testDebugUnitTest` → `BUILD SUCCESSFUL`.
-   - Removes the `wendev.acli` plugin declaration and runs `assembleDebug` → `BUILD SUCCESSFUL`.
+   - Removes the `io.github.wendevlife.acli` plugin declaration and runs `assembleDebug` → `BUILD SUCCESSFUL`.
 
 ## Verification evidence (2026-12-27)
 
 Environment: macOS 27.2.1 arm64, JDK 21.0.11, Android SDK default `~/Library/Android/sdk`; CI Ubuntu (`ubuntu-latest`, Temurin 21, Android SDK platform `36` + build-tools `36.0.0`).
+
+> Historical note: these runs predate v1.2.1 (2026-12-28), when the plugin id was still `wendev.acli` and the marker `wendev.acli:wendev.acli.gradle.plugin`. v1.2.1 renamed the plugin id to `io.github.wendevlife.acli` and the marker to `io.github.wendevlife.acli:io.github.wendevlife.acli.gradle.plugin` (see below).
 
 | Check | Result |
 | --- | --- |
@@ -120,6 +122,23 @@ Environment: macOS 27.2.1 arm64, JDK 21.0.11, Android SDK default `~/Library/And
 | `bash .github/scripts/gradle-plugin-consumer-smoke.sh 1.2.0-rc.3` (macOS, ACLI-template project AGP `9.5.3`/Gradle `9.6.0`) | firebase setup + no-op + build PASS; supabase switch + validate + build PASS; plugin removal build PASS |
 | Android Studio project copy (`~/Projects/DemoCompose`, AGP `9.3.0`/Gradle `9.9.3`, plugin `1.2.0-rc.3` from mavenLocal) | firebase setup/build PASS; supabase setup/build PASS; validate PASS; plugin removal build PASS |
 | CI run [52133410542](https://github.com/WenDEVLIFE/acli/actions/runs/52133410542) (branch `feat/acli-054-publishing`) | `Build and test (Java 21)` success; new `Gradle plugin consumer smoke (Java 21, Android SDK)` success on Ubuntu |
+
+## v1.2.1 publishing fix (2026-12-28)
+
+The first real upload attempt (`v1.2.0`) was rejected by the Gradle Plugin Portal before publication with two validation errors:
+
+- Plugin ID `wendev.acli` and group ID `io.github.wendevlife` must share the same top-level namespace (`io.github.wendevlife` or `wendev.acli`).
+- The tag `gradle` is forbidden (forbidden tags: `gradle`, `plugin`).
+
+Fix applied for `v1.2.1`:
+
+- Renamed the Gradle plugin id from `wendev.acli` to `io.github.wendevlife.acli` (the Central parent namespace `io.github.wendevlife` covers child namespaces once verified via the `WenDEVLIFE` GitHub account); the Kotlin package `wendev.acli.gradle` and implementation class `wendev.acli.gradle.AcliPlugin` are unchanged.
+- Removed the `gradle` tag from `acli-gradle-plugin/build.gradle.kts`; tags are now `android`, `acli`, `project-setup`, `structure`.
+- Updated the plugin marker coordinates to `io.github.wendevlife.acli:io.github.wendevlife.acli.gradle.plugin:<version>` in `ci.yml`, `release.yml`, the TestKit functional tests, `.github/scripts/gradle-plugin-consumer-smoke.sh`, and the docs.
+- Local verification on Windows (JDK 21):
+  - `.\gradlew.bat test --console=plain` → `BUILD SUCCESSFUL`, 284 tests, 0 failures (`acli-core` 190/26 suites, `acli-cli` 85/13 suites, `acli-gradle-plugin` 9/1 suite).
+  - `.\gradlew.bat publishToMavenLocal "-PreleaseVersion=1.2.1" --console=plain` → `BUILD SUCCESSFUL`; produced `io/github/wendevlife/acli-core/1.2.1/acli-core-1.2.1.pom`, `io/github/wendevlife/acli-gradle-plugin/1.2.1/acli-gradle-plugin-1.2.1.pom`, and marker `io/github/wendevlife/acli/io.github.wendevlife.acli.gradle.plugin/1.2.1/io.github.wendevlife.acli.gradle.plugin-1.2.1.pom` declaring plugin id `io.github.wendevlife.acli` (`groupId io.github.wendevlife.acli`, `artifactId io.github.wendevlife.acli.gradle.plugin`, version `1.2.1`, dependency on `io.github.wendevlife:acli-gradle-plugin:1.2.1`). The old `wendev/acli/wendev.acli.gradle.plugin/1.2.1` marker was not recreated.
+- Not yet verified: Portal/Central upload for `v1.2.1` (pending pushing the `v1.2.1` tag with owner publish secrets configured).
 
 ## Limitations and not-verified items
 
@@ -132,10 +151,10 @@ Environment: macOS 27.2.1 arm64, JDK 21.0.11, Android SDK default `~/Library/And
 
 ## Owner actions before first real publish
 
-1. Create a Gradle Plugin Portal API key/secret for the account owning plugin id `wendev.acli`; add `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET`.
+1. Create a Gradle Plugin Portal API key/secret for the account owning plugin id `io.github.wendevlife.acli`; add `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET`.
 2. Verify the `io.github.wendevlife` namespace (GitHub `WenDEVLIFE`) on Central Portal and generate a token; add `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`.
 3. Provide a PGP signing key + passphrase as `SIGNING_KEY`, `SIGNING_PASSWORD`.
-4. Push a `v<semver>` tag; confirm the `publish-gradle-plugin` job publishes to the Portal and Central, then verify downloaded plugin resolution (`plugins { id("wendev.acli") version "<version>" }`) from a clean consumer project.
+4. Push a `v<semver>` tag; confirm the `publish-gradle-plugin` job publishes to the Portal and Central, then verify downloaded plugin resolution (`plugins { id("io.github.wendevlife.acli") version "<version>" }`) from a clean consumer project.
 
 ## Related documents
 

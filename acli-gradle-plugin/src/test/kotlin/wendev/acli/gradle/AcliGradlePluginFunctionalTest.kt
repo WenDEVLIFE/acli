@@ -58,7 +58,7 @@ class AcliGradlePluginFunctionalTest {
     fun `extension DSL is used and project properties override it`() = withFixture(
         rootBuildScript = """
             plugins {
-                id("wendev.acli")
+                id("io.github.wendevlife.acli")
             }
 
             acli {
@@ -131,7 +131,7 @@ class AcliGradlePluginFunctionalTest {
         try {
             val project = base.resolve("project")
             write(project, "settings.gradle.kts", "rootProject.name = \"Plain\"\n")
-            write(project, "build.gradle.kts", "plugins {\n    id(\"wendev.acli\")\n}\n")
+            write(project, "build.gradle.kts", "plugins {\n    id(\"io.github.wendevlife.acli\")\n}\n")
 
             val failed = runGradleAndFail(project, "acliSetup", "-Pacli.stateManagement=viewmodel")
 
@@ -240,8 +240,8 @@ class AcliGradlePluginFunctionalTest {
 
         val buildFile = project.resolve("build.gradle.kts")
         val script = Files.readString(buildFile)
-        assertContains(script, "id(\"wendev.acli\")")
-        Files.writeString(buildFile, script.replace("    id(\"wendev.acli\")\n", ""))
+        assertContains(script, "id(\"io.github.wendevlife.acli\")")
+        Files.writeString(buildFile, script.replace("    id(\"io.github.wendevlife.acli\")\n", ""))
 
         val help = runGradle(project, "help")
 
@@ -253,7 +253,7 @@ class AcliGradlePluginFunctionalTest {
     private fun withFixture(
         rootBuildScript: String = """
             plugins {
-                id("wendev.acli")
+                id("io.github.wendevlife.acli")
             }
         """.trimIndent(),
         block: (Path) -> Unit,

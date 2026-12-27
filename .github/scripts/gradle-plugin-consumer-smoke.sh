@@ -48,7 +48,7 @@ settings.write_text(settings_text.replace("repositories {", "repositories {\n   
 build = project / "build.gradle.kts"
 build_text = build.read_text()
 assert "plugins {" in build_text
-build.write_text(build_text.replace("plugins {", f'plugins {{\n    id("wendev.acli") version "{version}"', 1))
+build.write_text(build_text.replace("plugins {", f'plugins {{\n    id("io.github.wendevlife.acli") version "{version}"', 1))
 PY
 
 cd "$PROJECT"
@@ -98,7 +98,7 @@ import sys
 
 build = pathlib.Path(sys.argv[1])
 text = build.read_text()
-lines = [line for line in text.splitlines(keepends=True) if "id(\"wendev.acli\")" not in line]
+lines = [line for line in text.splitlines(keepends=True) if "id(\"io.github.wendevlife.acli\")" not in line]
 build.write_text("".join(lines))
 PY
 run_step build-without-plugin ./gradlew assembleDebug --console=plain

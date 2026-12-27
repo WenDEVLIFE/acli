@@ -1,6 +1,6 @@
 # ACLI Gradle Plugin and Distribution Contract
 
-> **Status: Implemented and verified (`ACLI-051`–`ACLI-054`, 2026-12-27).** The `wendev.acli` Gradle plugin, multi-module build, publishing configuration (Gradle Plugin Portal + Maven Central via NMCP), TestKit coverage, and macOS/Linux real-build consumer verification are complete; see the [publishing runbook](../development/gradle-plugin-release.md) for usage, publishing, and verification evidence. This document defines how existing Gradle/Android Studio projects consume ACLI through a Gradle plugin, the module/publishing layout, the task and configuration surface, compatibility, and verification. It adds no code changes by itself; the CLI distribution and the Phase 7–9 contracts remain unchanged.
+> **Status: Implemented and verified (`ACLI-051`–`ACLI-054`, 2026-12-27; plugin id renamed to `io.github.wendevlife.acli` for v1.2.1, 2026-12-28).** The `io.github.wendevlife.acli` Gradle plugin, multi-module build, publishing configuration (Gradle Plugin Portal + Maven Central via NMCP), TestKit coverage, and macOS/Linux real-build consumer verification are complete; see the [publishing runbook](../development/gradle-plugin-release.md) for usage, publishing, and verification evidence. This document defines how existing Gradle/Android Studio projects consume ACLI through a Gradle plugin, the module/publishing layout, the task and configuration surface, compatibility, and verification. It adds no code changes by itself; the CLI distribution and the Phase 7–9 contracts remain unchanged.
 
 ## Purpose and outcome
 
@@ -9,7 +9,7 @@ Today ACLI is consumed as a standalone CLI distribution (`bin/acli`, `bin/acli.b
 ```kotlin
 // settings.gradle.kts or root build.gradle.kts
 plugins {
-    id("wendev.acli") version "1.2.0"
+    id("io.github.wendevlife.acli") version "1.2.1"
 }
 ```
 
@@ -27,8 +27,8 @@ The plugin applies the same deterministic core (`acli-core`) used by the CLI: st
 | Decision | Value |
 | --- | --- |
 | Module layout | `acli-core` (domain/engines/application/common/configuration), `acli-cli` (Clikt/Mordant commands + `Main`), `acli-gradle-plugin` (Gradle plugin) |
-| Plugin id | `wendev.acli` (implementation class `wendev.acli.gradle.AcliPlugin`; extension name `acli`) |
-| Maven group / artifacts | group `io.github.wendevlife`; artifacts `acli-core`, `acli-cli`, `acli-gradle-plugin`; plugin marker `wendev.acli:wendev.acli.gradle.plugin:<version>` |
+| Plugin id | `io.github.wendevlife.acli` (implementation class `wendev.acli.gradle.AcliPlugin`; extension name `acli`) |
+| Maven group / artifacts | group `io.github.wendevlife`; artifacts `acli-core`, `acli-cli`, `acli-gradle-plugin`; plugin marker `io.github.wendevlife.acli:io.github.wendevlife.acli.gradle.plugin:<version>` |
 | Versioning | aligned with `-PreleaseVersion` / release tags (`v<semver>`); development default `1.0-SNAPSHOT`; snapshots are never published |
 | Plugin task slice (v1) | `acliSetup` (reconfigure existing project), `acliDoctorFix`, `acliValidate`, `acliMigrate` |
 | Selection surface | extension DSL `acli { structure { ... } }` plus Gradle properties `-Pacli.database`, `-Pacli.networking`, `-Pacli.di`, `-Pacli.stateManagement`, `-Pacli.backend`; `-Pacli.dryRun=true` previews |
@@ -56,7 +56,7 @@ The plugin applies the same deterministic core (`acli-core`) used by the CLI: st
 | --- | --- | --- | --- | --- |
 | `acli-core` | `wendev.acli.core.*` (domain, common, configuration, application), `wendev.acli.engines.*` (project, compatibility, dependency, generator, migration, remediation) | Kotlin stdlib only (no Clikt/Mordant) | JVM 17 bytecode (built with toolchain 21) | `io.github.wendevlife:acli-core:<version>` (Maven Central) |
 | `acli-cli` | `wendev.acli.cli.*`, `Main.kt`, `AcliVersion.kt`, `src/main/resources/acli.properties`, `templates/**` | `acli-core`; Clikt `5.2.1`; Mordant `3.1.1` | JVM 21 (existing application requirement) | `io.github.wendevlife:acli-cli:<version>` (Maven Central; optional library use) |
-| `acli-gradle-plugin` | `wendev.acli.gradle.*` (`AcliPlugin`, `AcliExtension`, `AcliStructureExtension`, task classes) | `acli-core`; `java-gradle-plugin` (Gradle API provided at runtime); test: `gradleTestKit()` | JVM 17 bytecode (built with toolchain 21) | `io.github.wendevlife:acli-gradle-plugin:<version>` + marker `wendev.acli:wendev.acli.gradle.plugin:<version>` (Gradle Plugin Portal) |
+| `acli-gradle-plugin` | `wendev.acli.gradle.*` (`AcliPlugin`, `AcliExtension`, `AcliStructureExtension`, task classes) | `acli-core`; `java-gradle-plugin` (Gradle API provided at runtime); test: `gradleTestKit()` | JVM 17 bytecode (built with toolchain 21) | `io.github.wendevlife:acli-gradle-plugin:<version>` + marker `io.github.wendevlife.acli:io.github.wendevlife.acli.gradle.plugin:<version>` (Gradle Plugin Portal) |
 
 Notes:
 
@@ -68,20 +68,20 @@ Notes:
 
 ## Plugin identity and consumer setup
 
-- **Plugin id:** `wendev.acli`.
+- **Plugin id:** `io.github.wendevlife.acli`.
 - **Application point:** root project `build.gradle.kts` (or `settings.gradle.kts` with the plugin applied there; `acli` extension lives on the project where the plugin is applied). `acliSetup` operates on that project root directory.
 - **Consumption:**
   ```kotlin
   // settings.gradle.kts (recommended so the plugin can be resolved before the build script)
   plugins {
-      id("wendev.acli") version "1.2.0"
+      id("io.github.wendevlife.acli") version "1.2.1"
   }
   ```
   or
   ```kotlin
   // root build.gradle.kts
   plugins {
-      id("wendev.acli") version "1.2.0"
+      id("io.github.wendevlife.acli") version "1.2.1"
   }
   ```
   Gradle resolves the plugin from the Gradle Plugin Portal; its `acli-core` dependency resolves from Maven Central (both repositories are standard Gradle plugin dependency repositories).
@@ -169,12 +169,12 @@ Precedence: project property > extension DSL value > existing `acli.yaml` select
 
 | Artifact | Channel | Coordinates | Notes |
 | --- | --- | --- | --- |
-| `acli-gradle-plugin` + marker | **Gradle Plugin Portal** (`publishPlugins`) | marker `wendev.acli:wendev.acli.gradle.plugin:<version>`; implementation artifact published by the Portal (`io.github.wendevlife:acli-gradle-plugin:<version>`) | Consumers use `plugins { id("wendev.acli") version "<version>" }`; Portal resolves the marker and plugin artifact; `acli-core` resolves from Maven Central. |
+| `acli-gradle-plugin` + marker | **Gradle Plugin Portal** (`publishPlugins`) | marker `io.github.wendevlife.acli:io.github.wendevlife.acli.gradle.plugin:<version>`; implementation artifact published by the Portal (`io.github.wendevlife:acli-gradle-plugin:<version>`) | Consumers use `plugins { id("io.github.wendevlife.acli") version "<version>" }`; Portal resolves the marker and plugin artifact; `acli-core` resolves from Maven Central. |
 | `acli-core` (and `acli-cli`) | **Maven Central** (Central Portal) | `io.github.wendevlife:acli-core:<version>`, `io.github.wendevlife:acli-cli:<version>` | Required transitively for the plugin and available as libraries; Maven Central artifacts are signed (PGP) with sources/javadoc jars. |
 | GitHub Packages | rejected as public channel | — | Consumers need authentication tokens; not suitable for public `plugins { }` resolution. |
 | Snapshots (`1.0-SNAPSHOT`) | not published | — | Local `publishToMavenLocal` only. |
 
-- **Group ownership:** `io.github.wendevlife` is the intended Maven Central group (GitHub namespace verification via the `WenDEVLIFE` account). Gradle Plugin Portal plugin id `wendev.acli` is owned by the `WenDEVLIFE` portal account; no DNS/domain verification is required by the Portal for the id. If the maintainer prefers another group/namespace, only the publishing coordinates change; plugin id and code stay unchanged (owner action before first publish).
+- **Group ownership:** `io.github.wendevlife` is the target Maven Central group (GitHub namespace verification via the `WenDEVLIFE` account). The Gradle Plugin Portal requires a plugin id and its Maven group to share the same top-level namespace, so the plugin id is `io.github.wendevlife.acli` — a child namespace of `io.github.wendevlife`, which the Central parent namespace covers once verified — and its marker will publish under group `io.github.wendevlife.acli` once the Portal publish succeeds. The Kotlin package (`wendev.acli.gradle`) is intentionally unchanged.
 - **Release versioning:** `v<semver>` tags on green `master` commits; `-PreleaseVersion=<version>` applied uniformly to all modules; published versions are immutable; no snapshot/unreleased artifact is pushed automatically.
 
 ### Credentials and CI publishing
@@ -244,7 +244,7 @@ Precedence: project property > extension DSL value > existing `acli.yaml` select
 ## Owner actions and open prerequisites (not code blockers)
 
 - Confirm/create publishing accounts and secrets in repository settings before `ACLI-054` publish: Gradle Plugin Portal API key/secret (`WenDEVLIFE` account), Maven Central Central Portal token for group `io.github.wendevlife`, PGP signing key + passphrase (`SIGNING_KEY`, `SIGNING_PASSWORD`).
-- Confirm the final Maven group preference (`io.github.wendevlife` recommended vs `wendev.acli` if domain ownership is available) before the first publish; coordinates are config-only.
+- ~~Confirm the final Maven group preference (`io.github.wendevlife` recommended vs `wendev.acli` if domain ownership is available) before the first publish; coordinates are config-only.~~ Resolved: `io.github.wendevlife` is the chosen Central group (GitHub `WenDEVLIFE` namespace); the plugin id was renamed to `io.github.wendevlife.acli` for v1.2.1 to satisfy the Gradle Plugin Portal namespace rule.
 - Confirm Plugin Portal listing metadata (name, description, tags, links) and trademark wording; no Google/Android branding is used.
 
 ## Related documents

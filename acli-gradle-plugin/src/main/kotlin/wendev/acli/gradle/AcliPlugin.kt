@@ -6,7 +6,7 @@ import org.gradle.api.Project
 import org.gradle.api.provider.Provider
 
 /**
- * Entry point for the `wendev.acli` Gradle plugin.
+ * Entry point for the `io.github.wendevlife.acli` Gradle plugin.
  *
  * Applied to the root project of an existing Android project; registers the `acli { }` extension
  * and the non-interactive tasks `acliSetup`, `acliDoctorFix`, `acliValidate`, and `acliMigrate`.
@@ -16,7 +16,7 @@ import org.gradle.api.provider.Provider
 class AcliPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         if (project != project.rootProject) {
-            throw GradleException("The wendev.acli plugin must be applied to the root project.")
+            throw GradleException("The io.github.wendevlife.acli plugin must be applied to the root project.")
         }
         val extension = project.extensions.create("acli", AcliExtension::class.java)
         val dryRunProvider: Provider<Boolean> = project.providers

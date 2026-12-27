@@ -116,7 +116,7 @@ jobs:
           ./gradlew publishToMavenLocal "-PreleaseVersion=${VERSION}" --console=plain
           test -f "$HOME/.m2/repository/io/github/wendevlife/acli-core/${VERSION}/acli-core-${VERSION}.pom"
           test -f "$HOME/.m2/repository/io/github/wendevlife/acli-gradle-plugin/${VERSION}/acli-gradle-plugin-${VERSION}.pom"
-          test -f "$HOME/.m2/repository/wendev/acli/wendev.acli.gradle.plugin/${VERSION}/wendev.acli.gradle.plugin-${VERSION}.pom"
+          test -f "$HOME/.m2/repository/io/github/wendevlife/acli/io.github.wendevlife.acli.gradle.plugin/${VERSION}/io.github.wendevlife.acli.gradle.plugin-${VERSION}.pom"
           echo "Publish dry-run passed (mavenLocal artifacts + marker)."
 
       - name: Publish to Gradle Plugin Portal and Maven Central (if secrets are configured)

@@ -93,7 +93,7 @@ jobs:
           test -f "$HOME/.m2/repository/io/github/wendevlife/acli-core/0.0.0-ci/acli-core-0.0.0-ci.pom"
           test -f "$HOME/.m2/repository/io/github/wendevlife/acli-cli/0.0.0-ci/acli-cli-0.0.0-ci.pom"
           test -f "$HOME/.m2/repository/io/github/wendevlife/acli-gradle-plugin/0.0.0-ci/acli-gradle-plugin-0.0.0-ci.pom"
-          test -f "$HOME/.m2/repository/wendev/acli/wendev.acli.gradle.plugin/0.0.0-ci/wendev.acli.gradle.plugin-0.0.0-ci.pom"
+          test -f "$HOME/.m2/repository/io/github/wendevlife/acli/io.github.wendevlife.acli.gradle.plugin/0.0.0-ci/io.github.wendevlife.acli.gradle.plugin-0.0.0-ci.pom"
           echo "Gradle plugin publish dry-run passed (mavenLocal artifacts + marker)."
 
       - name: Release artifact smoke (Linux)

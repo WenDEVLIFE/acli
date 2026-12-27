@@ -120,14 +120,14 @@ Note: the first `v1.0.0` tag run failed **before publication** because `AcliHelp
 
 ## Gradle plugin and Maven Central publishing
 
-`v1.1.0` and earlier releases contain only the CLI archives. The Gradle plugin (`wendev.acli`), `acli-core`, and `acli-cli` artifacts are published by the `publish-gradle-plugin` job in `.github/workflows/release.yml` (requires the release job to succeed) when the publish secrets are configured:
+`v1.1.0` and earlier releases contain only the CLI archives. The Gradle plugin (`io.github.wendevlife.acli`), `acli-core`, and `acli-cli` artifacts are published by the `publish-gradle-plugin` job in `.github/workflows/release.yml` (requires the release job to succeed) when the publish secrets are configured:
 
 - Gradle Plugin Portal: `./gradlew publishPlugins` (`GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET`).
 - Maven Central: `./gradlew nmcpPublishAggregationToCentralPortal` via `com.gradleup.nmcp.settings` (`MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`).
 - Signing: `SIGNING_KEY`, `SIGNING_PASSWORD` (in-memory PGP keys; required by Maven Central).
-- Always-on dry-run: the job runs `publishToMavenLocal` and verifies the core/cli/plugin artifacts and the `wendev.acli` plugin marker before the secret-gated upload step. If any secret is missing, the upload step prints a skip message and succeeds without contacting the Portal or Central.
+- Always-on dry-run: the job runs `publishToMavenLocal` and verifies the core/cli/plugin artifacts and the `io.github.wendevlife.acli` plugin marker before the secret-gated upload step. If any secret is missing, the upload step prints a skip message and succeeds without contacting the Portal or Central.
 
-Publishing coordinates and metadata: `io.github.wendevlife:acli-core`, `io.github.wendevlife:acli-cli`, `io.github.wendevlife:acli-gradle-plugin`, marker `wendev.acli:wendev.acli.gradle.plugin`. Full consumer usage, local verification commands, secrets, consumer smoke script, and limitations are in [gradle-plugin-release.md](gradle-plugin-release.md).
+Publishing coordinates and metadata: `io.github.wendevlife:acli-core`, `io.github.wendevlife:acli-cli`, `io.github.wendevlife:acli-gradle-plugin`, marker `io.github.wendevlife.acli:io.github.wendevlife.acli.gradle.plugin`. Full consumer usage, local verification commands, secrets, consumer smoke script, and limitations are in [gradle-plugin-release.md](gradle-plugin-release.md).
 
 ## Publishing a release (tag-driven)
 
