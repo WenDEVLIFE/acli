@@ -1,6 +1,6 @@
 # Firebase and Supabase Backend Options Contract
 
-> **Status: Implemented and verified (ACLI-048–ACLI-050, 2026-12-27).** `acli setup` implements catalogue v3 (`acli-structure-catalogue/3`) with the single-select `backend` group (`none|firebase|supabase`), `acli.yaml` schema v4 and `config-v3-to-v4-backend`, zero-secret configuration, and verified real-build results on Windows/JDK 21/Android SDK (automated suite and Linux CI PTY smoke included; macOS real builds not executed).
+> **Status: Implemented and verified (ACLI-048–ACLI-050, 2026-12-27).** `acli setup` implements catalogue v3 (`acli-structure-catalogue/3`) with the single-select `backend` group (`none|firebase|supabase`), `acli.yaml` schema v4 and `config-v3-to-v4-backend`, zero-secret configuration, and verified real-build results on Windows/JDK 21/Android SDK and macOS 27.2.1 arm64/JDK 21/default Android SDK (automated suite and Linux CI PTY smoke included).
 
 This document defines catalogue v3 (`acli-structure-catalogue/3`): the single-select `backend` structure group (`none|firebase|supabase`), the `acli.yaml` schema-v4 decision, the zero-secret configuration contract, and the compatibility/verification evidence. The contract was defined in `ACLI-048` (2026-12-25) from metadata/docs research; `ACLI-049` implemented it and `ACLI-050` added the extended PTY smoke coverage, documentation closeout, and verification matrix. Real `--validate` builds for the pinned artifacts were executed and passed in `ACLI-049`/`ACLI-050` (see [Verification matrix and evidence](#verification-matrix-and-evidence-acli-050)).
 
@@ -188,7 +188,7 @@ Baseline: Kotlin `2.4.10`, AGP `9.5.3`, Gradle `9.6.0`, `compileSdk`/`targetSdk`
 - `--validate` real builds (`assembleDebug testDebugUnitTest`, through the project's own Gradle wrapper) are **mandatory** for shipping each backend option: `firebase` alone, `supabase` alone, representative combinations, and a switching/reconfiguration chain. `doctor`/`validate` must be clean (0 findings) after apply.
 - Any provider that fails the baseline build gate is **dropped/deferred** from the catalogue before shipping; no unvalidated option ships. Both providers passed the gate, so no provider was dropped.
 - **Fallback gate result:** the `googleServices { missingGoogleServicesStrategy = WARN }` strategy **holds with AGP `9.5.3`** in builds without `app/google-services.json`; the documented preflight-refusal fallback was **not needed** (no synthetic JSON is generated or committed).
-- **Platform note:** real-build verification ran on Windows/JDK 21/Android SDK `E:\Android` (Phase 7/8 precedent). **macOS real builds for backend options were not executed** in this environment; no macOS build results are claimed. Automated tests and the PTY smoke run on Linux CI.
+- **Platform note:** real-build verification ran on Windows/JDK 21/Android SDK `E:\Android` and on macOS 27.2.1 arm64/JDK 21/default Android SDK (`~/Library/Android/sdk`, 2026-12-27). Linux real builds were not executed; automated tests and the PTY smoke run on Linux CI.
 
 ## Verification matrix and evidence (ACLI-050)
 
@@ -233,7 +233,36 @@ Commands verified (Windows/JDK 21):
 .\build\install\acli\bin\acli.bat validate <project> --json
 ```
 
-Platform limitation: macOS real builds for backend options were not executed in this environment (Windows-only verification, following the Phase 7/8 precedent; automated tests and the PTY smoke run on Linux CI). No macOS build results are claimed. Runtime behavior against live Firebase/Supabase services or emulators was not verified (no credentials are used).
+Platform limitation: macOS real builds were verified on 2026-12-27 (see below); Linux real builds were not executed (automated tests and the PTY smoke run on Linux CI). Runtime behavior against live Firebase/Supabase services or emulators was not verified (no credentials are used).
+
+### macOS verification (2026-12-27)
+
+Environment: macOS 27.2.1 arm64, JDK 21.0.11, Android SDK at the default `~/Library/Android/sdk` (no `ANDROID_HOME`/`ANDROID_SDK_ROOT`), Gradle Wrapper `9.6.0` (plus AGP `9.3.0`/Gradle `9.9.3` Android Studio project copies), AGP `9.5.3`, Kotlin `2.4.10`.
+
+| Check | Result | Zero-secret / notes |
+| --- | --- | --- |
+| `./gradlew test installDist` | 275 tests, 0 failures | — |
+| `.github/scripts/setup-menu-smoke.py` (PTY) | PASS (10/10 flows incl. backend add `firebase`, switch `firebase -> supabase`, remove `none`) | no prompts in non-TTY |
+| Firebase Compose (new project, no `app/google-services.json`) | **PASSED** | no credential files created; value-free guidance printed |
+| Supabase Compose (new project, no `local.properties`) | **PASSED** | no `local.properties` created; value-free guidance printed |
+| Supabase Kotlin+XML | **PASSED** | `buildConfig = true` edit applied |
+| Firebase Kotlin+XML | **PASSED** | no credential files |
+| `room + retrofit + hilt + orbit + firebase` | **PASSED** | 0 `doctor`/`validate` findings |
+| `datastore + ktor + koin + viewmodel + supabase` | **PASSED** | single `ktor-client-okhttp` catalog entry/dependency (shared reuse) |
+| Chain on fresh `ktor + orbit` project: `backend=none -> firebase -> supabase -> none` | each step **PASSED** | `app/build.gradle.kts` and `gradle/libs.versions.toml` restored byte-identical after roundtrip; no backend scaffold files left; rerun `--backend none --state orbit` -> `No changes needed` (no-op) |
+| Android Studio project copies (AGP `9.3.0`, Gradle `9.9.3`): `backend=firebase` and `backend=supabase` | each **PASSED** | clean `validate`/`doctor`; schema v3 config migrated/created as v4 |
+| Migration/init/edge checks | PASS | v3 config refused with `acli migrate` guidance (exit 1); `acli migrate` v3 -> v4 + `acli.yaml.v3.bak` + `Validation: PASSED`; `acli init` writes v4 with `backend: none`; invalid `--backend` exit 2; Java projects refused (exit 2, no writes); `--json` single-line document with `backend` current/selections |
+
+Commands verified (macOS):
+
+```bash
+./gradlew test installDist --console=plain
+python3 .github/scripts/setup-menu-smoke.py "$PWD/build/install/acli/bin/acli"
+./build/install/acli/bin/acli setup <project> --name ... --package ... --language kotlin --ui compose --backend firebase --validate
+./build/install/acli/bin/acli setup <project> --name ... --package ... --language kotlin --ui xml --backend supabase --validate
+./build/install/acli/bin/acli validate <project> --json
+./build/install/acli/bin/acli doctor <project> --json
+```
 
 Automated coverage delivered in `ACLI-050`: schema/loader/migration; planner/service add/switch/remove, conflicts, rollback, idempotence, zero-secret guidance; CLI/automation and JSON; PTY smoke extension; docs and test-count updates (`TASK.md`, `README.md`, `AGENTS.md`).
 
@@ -264,7 +293,7 @@ The decisions above come from metadata/docs research; catalogue v3 shipped only 
 - No automatic removal of hand-edited generated files; conflicts refuse and require manual resolution.
 - No implicit schema migration of existing `acli.yaml`; v3 files remain readable and are upgraded explicitly with `acli migrate`.
 - Older CLI releases reject `backend`/v4 (forward-compat limitation).
-- Shipped only after verified `ACLI-049`/`ACLI-050` real builds: both providers passed on Windows/JDK 21/Android SDK; the Firebase WARN strategy holds with AGP `9.5.3` (no preflight fallback needed). macOS real builds for backend options were not executed in this environment (Windows-only verification; automated tests and PTY smoke run on Linux CI), and Linux real builds remain unverified.
+- Shipped only after verified `ACLI-049`/`ACLI-050` real builds: both providers passed on Windows/JDK 21/Android SDK and on macOS 27.2.1 arm64/JDK 21/default Android SDK (2026-12-27); the Firebase WARN strategy holds with AGP `9.5.3` (no preflight fallback needed). Linux real builds remain unverified (automated tests and PTY smoke run on Linux CI).
 
 ## Research evidence and sources
 
