@@ -11,10 +11,11 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | Kotlin JVM plugin | **Implemented** | `kotlin("jvm") version "2.4.10"` |
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }` |
 | Test task | **Implemented** | `kotlin-test` and JUnit Platform configured; 275 tests execute and pass (CLI, automation contract, inspection, multi-module diagnostics, generator, init, validation, configuration/migration, compatibility, dependency, edit, doctor, generation-plan, generate/integration, generation-matrix, and guided-setup/extended-state-management/backend suites) |
-| Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, and `kotlin-test` versions (`ACLI-010`). The Foojay settings plugin stays inline in `settings.gradle.kts` because settings plugins cannot resolve catalog aliases |
+| Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, `kotlin-test`, and `com.gradle.plugin-publish` versions (`ACLI-010`, `ACLI-054`). Settings plugins that cannot resolve catalog aliases stay inline in `settings.gradle.kts` (Foojay resolver and `com.gradleup.nmcp.settings`). resolve catalog aliases |
 | `application` plugin / CLI runtime | **Implemented** | `mainClass.set("wendev.acli.MainKt")`; `run`, `installDist`, `distZip`, and `distTar` tasks available (`ACLI-003`) |
+| Publishing (`ACLI-054`) | **Implemented** | `maven-publish` + `signing` for `acli-core`/`acli-cli`/`acli-gradle-plugin` (POM metadata, sources/javadoc jars, optional in-memory PGP signing), `com.gradle.plugin-publish` 2.2.1 (Portal) and NMCP 1.6.2 (Central aggregation); local `publishToMavenLocal`/`nmcpCheckAggregationFiles` dry-run and secret-gated release publish job |
 | Release engineering | **Implemented** | Apache-2.0 `LICENSE`/`NOTICE` included in distributions; SemVer release version via `-PreleaseVersion`; reproducible archive settings; `releaseArtifacts`/`releaseChecksums` tasks; tag-driven `.github/workflows/release.yml`; **v1.0.0 published** at https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0; see [release.md](release.md) and [ADR-005](../decisions/ADR-005-release-licensing.md) (`ACLI-037`) |
-| Multi-module build | **Proposed** | One root module today; module layout proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
+| Multi-module build | **Implemented (`ACLI-052`)** | Root `acli` application/distribution aggregator (depends on `:acli-cli`); `acli-core` (domain/engines/application/configuration, stdlib only, JVM 17 bytecode); `acli-cli` (Clikt/Mordant commands, `Main.kt`, resources, JVM 21); `acli-gradle-plugin` (`java-gradle-plugin` skeleton `wendev.acli`, Gradle API + `acli-core`, JVM 17 bytecode). Additional architecture areas remain proposed in [ADR-002](../decisions/ADR-002-project-architecture.md) |
 | CI | **Implemented** | `.github/workflows/ci.yml` runs tests, build, CLI automation smoke, and Linux release-artifact smoke on Java 21; first green run: https://github.com/WenDEVLIFE/acli/actions/runs/51085100347 (`ACLI-011`, `ACLI-036`, `ACLI-037`) |
 
 ## Gradle Wrapper (wrapper-first)
@@ -113,18 +114,15 @@ Gradle's base/Kotlin JVM lifecycle tasks are available, including `build`, `asse
 | `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/` (includes `LICENSE`/`NOTICE`). Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
 | `gradlew.bat releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain` (or `./gradlew releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain`) | Builds `acli-1.0.0.zip`, `acli-1.0.0.tar`, and `SHA256SUMS` under `build/distributions/`. Use `clean releaseArtifacts` for a clean release build; omit `-PreleaseVersion` for development snapshot artifacts. Verified on 2026-12-24: reproducible across two clean builds (identical `SHA256SUMS`); invalid versions fail configuration clearly. |
 
-The `build` task succeeding does not mean tests ran or passed; check the test task output and `build/test-results/test/`.
+The `build` task succeeding does not mean tests ran or passed; check the test task output and module reports under `acli-core/build/test-results/test/` and `acli-cli/build/test-results/test/` (root has no tests; `./gradlew test` executes module test tasks).
 
-## Multi-module build strategy (proposed)
+## Multi-module build layout (implemented in `ACLI-052`)
 
-- The architecture in [docs/architecture.md](../architecture.md) proposes areas under `apps/`, `core/`, `engines/`, and `integrations/`. These are **not Gradle modules today**; the repository has one root module.
-- Create modules **progressively**, when real code and clear dependency boundaries justify a split. Do not create empty or speculative modules.
-- When modules are introduced:
-  - `core/domain` stays free of I/O, CLI, and Android dependencies.
-  - `apps/acli-cli` is the only composition root and depends on engines/integrations through contracts.
-  - Engines never depend on the CLI; no module applies AGP.
-  - Module names and directories follow [ADR-002](../decisions/ADR-002-project-architecture.md).
-- Until then, organize code by package rather than by premature Gradle splits.
+- `:acli-core` — `wendev.acli.core.*` (domain, common, configuration, application) and `wendev.acli.engines.*`; no Clikt/Mordant/AGP dependencies; JVM 17 bytecode; `maven-publish` (`io.github.wendevlife:acli-core`).
+- `:acli-cli` — `wendev.acli.cli.*`, `Main.kt`, `AcliVersion.kt`, resources (`acli.properties`, version expanded at build time); depends on `:acli-core` + Clikt/Mordant; JVM 21; `maven-publish` (`io.github.wendevlife:acli-cli`).
+- `:acli-gradle-plugin` — `wendev.acli.gradle.*` (`AcliPlugin`, `AcliExtension`, `AcliSetupTask`, `AcliDoctorFixTask`, `AcliValidateTask`, `AcliMigrateTask`; plugin id `wendev.acli`); `java-gradle-plugin`; depends on `:acli-core` + Gradle API; JVM 17 bytecode; TestKit functional tests (`AcliGradlePluginFunctionalTest`).
+- Root `acli` — `application` plugin aggregator/distribution (`bin/acli`, `bin/acli.bat`, `lib/*.jar`, `releaseArtifacts`, `SHA256SUMS`); depends on `:acli-cli` to keep the distribution paths unchanged.
+- The architecture in [docs/architecture.md](../architecture.md) still proposes areas under `apps/`, `core/`, `engines/`, and `integrations/`. Additional modules are created progressively only when real code and clear dependency boundaries justify them; `core/domain` stays free of I/O/CLI/Android dependencies, engines never depend on the CLI, and no module applies AGP.
 
 ## Build reproducibility
 

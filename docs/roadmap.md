@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status: strategic plan.** Phases 1–9 are complete (all planned tasks `ACLI-001`–`ACLI-050` implemented); Phase 10 (Gradle Plugin and Distribution) is planned (`ACLI-051`–`ACLI-054`); **Phase 9 (Firebase, Supabase, and Backend Support) is complete and verified** (`ACLI-048`–`ACLI-050`, 2026-12-27; [specifications/backend-options.md](specifications/backend-options.md)). The completed phases cover foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`), Extended State Management Options (`ACLI-045`–`ACLI-047`), and Firebase/Supabase Backend Support (`ACLI-048`–`ACLI-050`). **v1.1.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (first release v1.0.0, 2026-12-23 UTC).
+> **Status: strategic plan.** Phases 1–10 are complete (all planned tasks `ACLI-001`–`ACLI-054` implemented); **Phase 9 (Firebase, Supabase, and Backend Support) is complete and verified** (`ACLI-048`–`ACLI-050`, 2026-12-27; [specifications/backend-options.md](specifications/backend-options.md)). The completed phases cover foundation, inspection, creation, engineering features, code generation, advanced engineering (versioned migrations, multi-module diagnostics, CI/automation contract, and Apache-2.0 release engineering with reproducible artifacts), Safe Remediation and Guided Selection (`ACLI-038`–`ACLI-044`), Extended State Management Options (`ACLI-045`–`ACLI-047`), and Firebase/Supabase Backend Support (`ACLI-048`–`ACLI-050`), and Gradle Plugin and Distribution (`ACLI-051`–`ACLI-054`). **v1.1.0** is published at https://github.com/WenDEVLIFE/acli/releases/tag/v1.1.0 (first release v1.0.0, 2026-12-23 UTC).
 
 This roadmap describes **strategic phases, outcomes, and exit criteria**. It intentionally avoids schedules, dates, and version numbers — those will be decided when each phase starts. Concrete tasks, task IDs, and progress evidence live in [TASK.md](../TASK.md); requirement statements live in [docs/requirements.md](requirements.md).
 
@@ -17,7 +17,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 7 | Safe Remediation and Guided Selection (complete; deterministic `doctor --fix` remediation catalogue, guided selection/reconfiguration for database, networking, DI, state management, schema v3, safe re-run changes) | **Implemented** |
 | Phase 8 | Extended State Management Options (complete; catalogue v2 adds Orbit MVI, Molecule, and Ballast beyond `viewmodel`; Circuit rejected; MVIKotlin, Mavericks, and Decompose deferred; automated tests, PTY smoke, docs/matrix, and Windows real builds verified; macOS real builds for catalogue v2 not executed) | **Implemented** |
 | Phase 9 | Firebase, Supabase, and Backend Support (complete; catalogue v3 `backend` group `none`/`firebase`/`supabase`, schema v4 + `config-v3-to-v4-backend`, zero-secret config, tests/PTY/docs and Windows real builds verified; macOS backend real builds not executed) | **Implemented** |
-| Phase 10 | Gradle Plugin and Distribution (planned; `acli-core`/`acli-cli`/`acli-gradle-plugin` split, Gradle plugin tasks for existing Android Studio projects, Gradle Plugin Portal/Maven Central publishing, TestKit + real-build verification) | **Planned** |
+| Phase 10 | Gradle Plugin and Distribution (complete; multi-module split, plugin tasks/extension, publishing config/runbook, TestKit and macOS/Linux consumer verification; actual Portal/Central upload requires owner secrets) | **Implemented** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -322,7 +322,11 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 10 — Gradle Plugin and Distribution
 
-**Status: Planned, not started.** Tasks `ACLI-051`–`ACLI-054` are queued in [TASK.md](../TASK.md). Do not implement yet.
+**Status: Implemented and verified (`ACLI-051`–`ACLI-054`, 2026-12-27).** Contract: [specifications/gradle-plugin.md](specifications/gradle-plugin.md); consumer usage, publishing runbook, and evidence: [development/gradle-plugin-release.md](../development/gradle-plugin-release.md).
+
+**Delivered:** `acli-core`/`acli-cli`/`acli-gradle-plugin` multi-module build; `wendev.acli` Gradle plugin tasks (`acliSetup`, `acliDoctorFix`, `acliValidate`, `acliMigrate`) with extension/properties, configuration-cache compatibility, dry-run, conflict/rollback/no-op behavior; `maven-publish` + POM metadata/sources/javadoc/signing, `com.gradle.plugin-publish` 2.2.1 (Portal) and NMCP 1.6.2 (Maven Central aggregation); local publish dry-run; secret-gated release publish job; TestKit coverage (284 tests total, 9 plugin functional tests) and consumer smoke script verified on macOS (ACLI-template and Android Studio AGP 9.3.0/Gradle 9.9.3 projects) and Linux CI (Ubuntu + Android SDK 36); docs/runbook recorded. Actual Portal/Central upload and Windows real builds remain unexecuted (no credentials / no Windows runner).
+
+**Remaining:** none for Phase 10 (owner publish secrets required for the first real Portal/Central upload; Windows real build not executed).
 
 **Outcome:** Existing Gradle/Android Studio projects can consume ACLI through their own Gradle wrapper via a published Gradle plugin (`./gradlew acliSetup ...`, `acliDoctorFix`, `acliValidate`, `acliMigrate`), with publishable core/CLI artifacts and a release pipeline that preserves the existing CLI, safety, non-interactive, and zero-secret contracts.
 
@@ -367,7 +371,7 @@ Phase 3 Project Creation             Phase 5 Code Generation
                                      Phase 9 Firebase, Supabase, and Backend Support (complete)
                                           |
                                           v
-                                     Phase 10 Gradle Plugin and Distribution (planned)
+                                     Phase 10 Gradle Plugin and Distribution (complete)
 ```
 
 - **Inspection precedes safe modification.** Dependency management, validation, generation, and migration depend on understanding the target project first.

@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          report_files=(build/test-results/test/TEST-*.xml)
+          report_files=(build/test-results/test/TEST-*.xml */build/test-results/test/TEST-*.xml)
           if [ ${#report_files[@]} -eq 0 ]; then
             echo "::error::No test results were produced. The test task likely reported NO-SOURCE."
             exit 1
@@ -85,6 +85,17 @@ jobs:
           ./gradlew installDist --console=plain
           python3 "$GITHUB_WORKSPACE/.github/scripts/setup-menu-smoke.py" "$PWD/build/install/acli/bin/acli"
 
+      - name: Gradle plugin publish dry-run (mavenLocal)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew publishToMavenLocal "-PreleaseVersion=0.0.0-ci" --console=plain
+          test -f "$HOME/.m2/repository/io/github/wendevlife/acli-core/0.0.0-ci/acli-core-0.0.0-ci.pom"
+          test -f "$HOME/.m2/repository/io/github/wendevlife/acli-cli/0.0.0-ci/acli-cli-0.0.0-ci.pom"
+          test -f "$HOME/.m2/repository/io/github/wendevlife/acli-gradle-plugin/0.0.0-ci/acli-gradle-plugin-0.0.0-ci.pom"
+          test -f "$HOME/.m2/repository/wendev/acli/wendev.acli.gradle.plugin/0.0.0-ci/wendev.acli.gradle.plugin-0.0.0-ci.pom"
+          echo "Gradle plugin publish dry-run passed (mavenLocal artifacts + marker)."
+
       - name: Release artifact smoke (Linux)
         shell: bash
         run: |
@@ -101,3 +112,34 @@ jobs:
           test -f "$EXTRACTED/NOTICE"
           python3 "$GITHUB_WORKSPACE/.github/scripts/setup-menu-smoke.py" "$EXTRACTED/bin/acli"
           echo "Release artifact smoke passed (checksum, LICENSE/NOTICE, POSIX launcher, interactive menu)."
+
+  gradle-plugin-consumer-smoke:
+    name: Gradle plugin consumer smoke (Java 21, Android SDK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Consumer smoke (plugin from mavenLocal)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-plugin-consumer-smoke.sh" "0.0.0-ci"
