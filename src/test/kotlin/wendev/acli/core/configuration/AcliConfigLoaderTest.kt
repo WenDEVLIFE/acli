@@ -11,6 +11,7 @@ import wendev.acli.core.domain.AcliBuildConfig
 import wendev.acli.core.domain.AcliGenerationConfig
 import wendev.acli.core.domain.AcliStructureConfig
 import wendev.acli.core.domain.AcliTemplatesConfig
+import wendev.acli.core.domain.BackendOption
 import wendev.acli.core.domain.DatabaseOption
 import wendev.acli.core.domain.DiOption
 import wendev.acli.core.domain.NetworkingOption
@@ -162,7 +163,7 @@ class AcliConfigLoaderTest {
         val result = loader.load(target)
 
         val config = assertIs<ConfigLoadResult.Valid>(result).configuration
-        assertEquals(3, config.version)
+        assertEquals(4, config.version)
         assertEquals("Demo Roundtrip", config.project.name)
         assertEquals("com.example.roundtrip", config.project.packageName)
         assertEquals("com.example.roundtrip", config.project.namespace)
@@ -251,8 +252,9 @@ class AcliConfigLoaderTest {
         )
         assertEquals(listOf("version"), missingVersion.errors.map { it.path })
 
-        val unsupported = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: 4\n"))
+        val unsupported = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: 5\n"))
         assertTrue(unsupported.errors.any { it.message.contains("Unsupported schema version") })
+        assertTrue(unsupported.errors.any { it.message.contains("1, 2, 3, 4") })
 
         val wrongType = assertIs<ConfigLoadResult.Invalid>(loader.loadText("version: \"1\"\n"))
         assertTrue(wrongType.errors.any { it.message.contains("Expected an integer") })
@@ -461,6 +463,83 @@ class AcliConfigLoaderTest {
     }
 
     @Test
+    fun `loads schema version 4 with backend selection and rejects missing or invalid backend`() {
+        val expected = listOf(
+            "none" to BackendOption.NONE,
+            "firebase" to BackendOption.FIREBASE,
+            "supabase" to BackendOption.SUPABASE,
+        )
+        for ((id, option) in expected) {
+            val config = assertIs<ConfigLoadResult.Valid>(loader.loadText(v4Config(id))).configuration
+            assertEquals(4, config.version)
+            assertEquals(option, config.structure?.backend, id)
+        }
+
+        val missingBackend = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 4
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                structure:
+                  database: none
+                  networking: none
+                  di: none
+                  stateManagement: none
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(listOf("structure.backend"), missingBackend.errors.map { it.path })
+        assertTrue(missingBackend.errors.single().message.contains("Missing required field"))
+
+        val invalidBackend = assertIs<ConfigLoadResult.Invalid>(loader.loadText(v4Config("realm")))
+        assertEquals(listOf("structure.backend"), invalidBackend.errors.map { it.path })
+        assertContains(invalidBackend.errors.single().message, "Invalid value 'realm'")
+        assertContains(invalidBackend.errors.single().message, "firebase")
+        assertContains(invalidBackend.errors.single().message, "supabase")
+
+        val unknownField = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(v4Config("none").trimEnd() + "\n  extra: none\n"),
+        )
+        assertEquals(listOf("structure.extra"), unknownField.errors.map { it.path })
+        assertContains(unknownField.errors.single().message, "Unknown field")
+    }
+
+    @Test
+    fun `rejects backend in schema version 3 as an unknown field`() {
+        val v3WithBackend = assertIs<ConfigLoadResult.Invalid>(
+            loader.loadText(
+                """
+                version: 3
+                project:
+                  name: Demo
+                  package: com.example.demo
+                  namespace: com.example.demo
+                  applicationId: com.example.demo
+                  language: kotlin
+                  ui: compose
+                structure:
+                  database: none
+                  networking: none
+                  di: none
+                  stateManagement: none
+                  backend: firebase
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(listOf("structure.backend"), v3WithBackend.errors.map { it.path })
+        assertContains(v3WithBackend.errors.single().message, "Unknown field")
+
+        val v3 = assertIs<ConfigLoadResult.Valid>(loader.loadText(v3Config("none"))).configuration
+        assertEquals(BackendOption.NONE, v3.structure?.backend)
+    }
+
+    @Test
     fun `rejects invalid enums, identifiers, versions, and api levels`() {
         val invalid = assertIs<ConfigLoadResult.Invalid>(
             loader.loadText(
@@ -561,6 +640,23 @@ class AcliConfigLoaderTest {
           networking: none
           di: none
           stateManagement: $stateManagement
+    """.trimIndent()
+
+    private fun v4Config(backend: String): String = """
+        version: 4
+        project:
+          name: Demo
+          package: com.example.demo
+          namespace: com.example.demo
+          applicationId: com.example.demo
+          language: kotlin
+          ui: compose
+        structure:
+          database: none
+          networking: none
+          di: none
+          stateManagement: none
+          backend: $backend
     """.trimIndent()
 
     private fun withTempDir(block: (Path) -> Unit) {

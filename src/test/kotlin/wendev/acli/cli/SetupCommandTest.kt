@@ -44,6 +44,7 @@ class SetupCommandTest {
         assertContains(result.stdout, "--networking")
         assertContains(result.stdout, "--di")
         assertContains(result.stdout, "--state")
+        assertContains(result.stdout, "--backend")
         assertContains(result.stdout, "--dry-run")
         assertContains(result.stdout, "--validate")
         assertContains(result.stdout, "--json")
@@ -116,15 +117,16 @@ class SetupCommandTest {
         assertTrue(Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/fresh/data/local/UserPreferences.kt")))
         assertTrue(Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/fresh/presentation/AppViewModel.kt")))
         val config = Files.readString(target.resolve("acli.yaml"))
-        assertContains(config, "version: 3")
+        assertContains(config, "version: 4")
         assertContains(config, "  database: datastore")
         assertContains(config, "  stateManagement: viewmodel")
+        assertContains(config, "  backend: none")
     }
 
     @Test
     fun `interactive setup confirms or cancels without writing on cancel`() = withTempDir { temp ->
         val cancelTarget = newProject(temp.resolve("cancel"))
-        val cancelInput = ArrayDeque(listOf("2", "", "", "", "n"))
+        val cancelInput = ArrayDeque(listOf("2", "", "", "", "", "n"))
         val cancelCommand = SetupCommand(
             SetupService(inspector = ProjectInspector(), buildValidator = BuildValidator { error("unused") }),
             interactiveOverride = true,
@@ -139,7 +141,7 @@ class SetupCommandTest {
         assertContains(Files.readString(cancelTarget.resolve("acli.yaml")), "  database: none")
 
         val applyTarget = newProject(temp.resolve("apply"))
-        val applyInput = ArrayDeque(listOf("2", "", "", "", "y"))
+        val applyInput = ArrayDeque(listOf("2", "", "", "", "", "y"))
         val applyCommand = SetupCommand(
             SetupService(inspector = ProjectInspector(), buildValidator = BuildValidator { error("unused") }),
             interactiveOverride = true,
@@ -215,7 +217,7 @@ class SetupCommandTest {
     @Test
     fun `interactive setup lists all state management options and applies an extended selection`() = withTempDir { temp ->
         val target = newProject(temp)
-        val input = ArrayDeque(listOf("", "", "", "4", "y"))
+        val input = ArrayDeque(listOf("", "", "", "4", "", "y"))
         val command = SetupCommand(
             SetupService(inspector = ProjectInspector(), buildValidator = BuildValidator { error("unused") }),
             interactiveOverride = true,
@@ -228,7 +230,11 @@ class SetupCommandTest {
         assertContains(result.stdout, "State management (none, viewmodel, orbit, molecule, ballast)")
         assertContains(result.stdout, "1) none  2) viewmodel  3) orbit  4) molecule  5) ballast")
         assertContains(result.stdout, "stateManagement=molecule")
+        assertContains(result.stdout, "Backend (none, firebase, supabase)")
+        assertContains(result.stdout, "1) none  2) firebase  3) supabase")
+        assertContains(result.stdout, "backend=none")
         assertContains(Files.readString(target.resolve("acli.yaml")), "  stateManagement: molecule")
+        assertContains(Files.readString(target.resolve("acli.yaml")), "  backend: none")
         assertTrue(Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/demo/presentation/AppPresenter.kt")))
         assertFalse(Files.exists(target.resolve("app/src/main/kotlin/com/example/demo/presentation/AppViewModel.kt")))
     }
@@ -259,6 +265,104 @@ class SetupCommandTest {
         assertEquals(2, existingRefused.statusCode)
         assertContains(existingRefused.stderr, "Compose")
         assertEquals(before, snapshotTree(existing))
+    }
+
+    @Test
+    fun `setup backend flag accepts firebase and supabase and rejects invalid values`() = withTempDir { temp ->
+        for (option in listOf("firebase", "supabase")) {
+            val target = newProject(temp.resolve(option))
+            val result = AcliCommand().test("setup \"${target.toCliPath()}\" --backend $option")
+
+            assertEquals(0, result.statusCode, option)
+            assertContains(result.stdout, "backend=$option")
+            assertContains(Files.readString(target.resolve("acli.yaml")), "  backend: $option")
+            val scaffold = if (option == "firebase") "FirebaseProvider.kt" else "SupabaseProvider.kt"
+            assertTrue(
+                Files.isRegularFile(target.resolve("app/src/main/kotlin/com/example/demo/data/backend/$scaffold")),
+                option,
+            )
+        }
+
+        val invalidTarget = newProject(temp.resolve("invalid"))
+        val before = snapshotTree(invalidTarget)
+        val invalid = assertFailsWith<UsageError> {
+            AcliCommand().parse(listOf("setup", invalidTarget.toCliPath(), "--backend", "realm"))
+        }
+
+        assertEquals(2, automationExitCode(invalid))
+        assertContains(invalid.message.orEmpty(), "realm")
+        assertEquals(before, snapshotTree(invalidTarget))
+    }
+
+    @Test
+    fun `setup refuses schema v3 configuration with exit 1 and migrate guidance`() = withTempDir { temp ->
+        val target = newProject(temp)
+        Files.writeString(target.resolve("acli.yaml"), V3_CONFIG)
+        val before = snapshotTree(target)
+
+        val result = AcliCommand().test("setup \"${target.toCliPath()}\" --backend firebase")
+
+        assertEquals(1, result.statusCode)
+        assertContains(result.stderr, "acli migrate")
+        assertContains(result.stderr, "version 4")
+        assertEquals(before, snapshotTree(target))
+    }
+
+    @Test
+    fun `setup prints value-free backend guidance and keeps JSON free of guidance and secrets`() = withTempDir { temp ->
+        val sentinel = "SENTINEL-KEY-999"
+        val firebaseTarget = newProject(temp.resolve("firebase"))
+        val firebaseHuman = AcliCommand().test("setup \"${firebaseTarget.toCliPath()}\" --backend firebase --dry-run")
+        assertEquals(0, firebaseHuman.statusCode)
+        assertContains(firebaseHuman.stdout, "app/google-services.json")
+        assertFalse(Files.exists(firebaseTarget.resolve("app/google-services.json")))
+
+        val supabaseTarget = newProject(temp.resolve("supabase"))
+        val properties = "supabase.url=https://$sentinel.invalid\n"
+        Files.writeString(supabaseTarget.resolve("local.properties"), properties)
+        val supabaseHuman = AcliCommand().test("setup \"${supabaseTarget.toCliPath()}\" --backend supabase --dry-run")
+        assertEquals(0, supabaseHuman.statusCode)
+        assertContains(supabaseHuman.stdout, "supabase.anonKey")
+        assertContains(supabaseHuman.stdout, "local.properties")
+        assertFalse(supabaseHuman.stdout.contains(sentinel))
+        assertFalse(supabaseHuman.stdout.contains("supabase.url"))
+        assertEquals(properties, Files.readString(supabaseTarget.resolve("local.properties")))
+
+        val json = AcliCommand().test("setup \"${supabaseTarget.toCliPath()}\" --backend supabase --dry-run --json")
+        assertEquals(0, json.statusCode)
+        assertEquals(1, json.stdout.trimEnd().lines().size)
+        assertContains(json.stdout, "\"backend\":\"supabase\"")
+        assertContains(json.stdout, "\"currentSelections\":{")
+        assertFalse(json.stdout.contains(sentinel))
+        assertFalse(json.stdout.contains("guidance"))
+        assertEquals(properties, Files.readString(supabaseTarget.resolve("local.properties")))
+    }
+
+    @Test
+    fun `interactive setup appends backend prompt after state management and applies selection`() = withTempDir { temp ->
+        val target = newProject(temp)
+        val input = ArrayDeque(listOf("", "", "", "", "2", "y"))
+        val command = SetupCommand(
+            SetupService(inspector = ProjectInspector(), buildValidator = BuildValidator { error("unused") }),
+            interactiveOverride = true,
+            readLine = { input.removeFirstOrNull() },
+        )
+
+        val result = command.test("\"${target.toCliPath()}\"")
+
+        assertEquals(0, result.statusCode)
+        val stateIndex = result.stdout.indexOf("State management (none, viewmodel, orbit, molecule, ballast)")
+        val backendIndex = result.stdout.indexOf("Backend (none, firebase, supabase)")
+        val applyIndex = result.stdout.indexOf("Apply these setup changes?")
+        assertTrue(stateIndex >= 0 && backendIndex > stateIndex && applyIndex > backendIndex)
+        assertContains(result.stdout, "backend=firebase")
+        assertContains(result.stdout, "app/google-services.json")
+        assertContains(Files.readString(target.resolve("acli.yaml")), "  backend: firebase")
+        assertTrue(
+            Files.isRegularFile(
+                target.resolve("app/src/main/kotlin/com/example/demo/data/backend/FirebaseProvider.kt"),
+            ),
+        )
     }
 
     private fun newProject(temp: Path): Path {
@@ -302,5 +406,27 @@ class SetupCommandTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        val V3_CONFIG = """
+            version: 3
+            project:
+              name: "Demo App"
+              package: "com.example.demo"
+              namespace: "com.example.demo"
+              applicationId: "com.example.demo"
+              language: kotlin
+              ui: compose
+            structure:
+              database: none
+              networking: none
+              di: none
+              stateManagement: none
+            templates:
+              set: default
+            generation:
+              tests: true
+        """.trimIndent() + "\n"
     }
 }

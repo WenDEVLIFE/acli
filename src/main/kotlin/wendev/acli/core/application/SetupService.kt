@@ -7,6 +7,7 @@ import wendev.acli.core.configuration.AcliConfigLoader
 import wendev.acli.core.configuration.ConfigLoadResult
 import wendev.acli.core.domain.AcliConfiguration
 import wendev.acli.core.domain.AcliStructureConfig
+import wendev.acli.core.domain.BackendOption
 import wendev.acli.core.domain.BuildValidationResult
 import wendev.acli.core.domain.BuildValidationStatus
 import wendev.acli.core.domain.ChangePlan
@@ -73,11 +74,13 @@ data class SetupResult(
     val failureMessage: String? = null,
     val configFile: String = "acli.yaml",
     val buildValidation: BuildValidationResult? = null,
+    val guidance: List<String> = emptyList(),
 )
 
 /**
  * Orchestrates `acli setup`: target routing, guided selection planning, combined change-plan
- * application, persistence in schema-v3 `acli.yaml`, optional build validation, and rollback.
+ * application, persistence in schema-v4 `acli.yaml`, zero-secret backend guidance, optional build
+ * validation, and rollback.
  */
 class SetupService(
     private val inspector: ProjectInspector = ProjectInspector(),
@@ -123,7 +126,8 @@ class SetupService(
         dryRun: Boolean = false,
         validate: Boolean = false,
     ): SetupResult {
-        return when (val state = inspectTarget(target)) {
+        var modulePrefix = NEW_PROJECT_MODULE_PREFIX
+        val result = when (val state = inspectTarget(target)) {
             is SetupTargetState.ExistingAndroid -> {
                 if (state.language != ProjectLanguage.KOTLIN) {
                     throw SetupUnsupportedException(
@@ -136,10 +140,58 @@ class SetupService(
                             "Select a different state management option or migrate the project to Compose.",
                     )
                 }
+                modulePrefix = state.modulePrefix
                 executeExisting(state, selections, dryRun, validate)
             }
             is SetupTargetState.NewProject -> executeNewProject(state, selections, createSpec, dryRun, validate)
         }
+        if (result.rolledBack) {
+            return result
+        }
+        val root = target.toAbsolutePath().normalize()
+        return result.copy(guidance = backendGuidance(root, modulePrefix, selections))
+    }
+
+    private fun backendGuidance(root: Path, modulePrefix: String, selections: AcliStructureConfig): List<String> =
+        when (selections.backend) {
+            BackendOption.NONE -> emptyList()
+            BackendOption.FIREBASE -> {
+                val path = "${modulePrefix}google-services.json"
+                if (Files.isRegularFile(root.resolve(path))) {
+                    emptyList()
+                } else {
+                    listOf(
+                        "Firebase selected: add your Firebase console google-services.json to $path. " +
+                            "The build compiles without it via the WARN strategy, but Firebase services need it at runtime.",
+                    )
+                }
+            }
+            BackendOption.SUPABASE -> {
+                val missing = missingSupabaseProperties(root.resolve("local.properties"))
+                if (missing.isEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(
+                        "Supabase selected: add ${missing.joinToString(" and ")} to gitignored local.properties. " +
+                            "Empty BuildConfig values compile, but Supabase fails at runtime until both keys are set.",
+                    )
+                }
+            }
+        }
+
+    private fun missingSupabaseProperties(file: Path): List<String> {
+        val keys = listOf("supabase.url", "supabase.anonKey")
+        if (!Files.isRegularFile(file)) {
+            return keys
+        }
+        val properties = try {
+            java.util.Properties().also { loaded ->
+                Files.newInputStream(file).use { loaded.load(it) }
+            }
+        } catch (error: IOException) {
+            return keys
+        }
+        return keys.filter { properties.getProperty(it).isNullOrBlank() }
     }
 
     private fun buildExistingState(root: Path, snapshot: ProjectSnapshot): SetupTargetState.ExistingAndroid {
@@ -155,10 +207,10 @@ class SetupService(
                     loaded.errors.joinToString("; ") { it.message } + ".",
             )
             is ConfigLoadResult.Valid -> {
-                if (loaded.configuration.version < ConfigSchema.VERSION_3) {
+                if (loaded.configuration.version < ConfigSchema.CURRENT_VERSION) {
                     throw SetupConflictException(
                         "acli.yaml schema version ${loaded.configuration.version} must be migrated to version " +
-                            "${ConfigSchema.VERSION_3} before setup; run `acli migrate $root`.",
+                            "${ConfigSchema.CURRENT_VERSION} before setup; run `acli migrate $root`.",
                     )
                 }
                 configuration = loaded.configuration
@@ -523,6 +575,7 @@ class SetupService(
             Triple("networking", current.networking.id, target.networking.id),
             Triple("di", current.di.id, target.di.id),
             Triple("stateManagement", current.stateManagement.id, target.stateManagement.id),
+            Triple("backend", current.backend.id, target.backend.id),
         ).filter { it.second != it.third }
         if (updates.isEmpty()) {
             return emptyList()
@@ -661,6 +714,7 @@ class SetupService(
         appendLine("  networking: ${structure.networking.id}")
         appendLine("  di: ${structure.di.id}")
         appendLine("  stateManagement: ${structure.stateManagement.id}")
+        appendLine("  backend: ${structure.backend.id}")
         appendLine()
         appendLine("templates:")
         appendLine("  set: default")
@@ -734,6 +788,7 @@ class SetupService(
         const val RESULT_DRY_RUN = "dry-run"
         const val RESULT_NO_OP = "no-op"
         const val RESULT_ROLLED_BACK = "rolled-back"
+        const val NEW_PROJECT_MODULE_PREFIX = "app/"
         val VERSION_REGEX = Regex("""^[A-Za-z0-9][A-Za-z0-9._+-]*$""")
     }
 }

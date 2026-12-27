@@ -56,12 +56,12 @@ class MigrateProjectServiceTest {
         assertFalse(dryRun.rolledBack)
         assertFalse(dryRun.alreadyCurrent)
         assertEquals(1, dryRun.plan.currentVersion)
-        assertEquals(3, dryRun.plan.targetVersion)
+        assertEquals(4, dryRun.plan.targetVersion)
         assertEquals("acli.yaml.v1.bak", dryRun.backupRelativePath)
         assertEquals(
             listOf(
                 "create acli.yaml.v1.bak: Back up acli.yaml before migration",
-                "update acli.yaml: Migrate acli.yaml v1 -> v3 (Add project.namespace, Add structure selections)",
+                "update acli.yaml: Migrate acli.yaml v1 -> v4 (Add project.namespace, Add structure selections, Add backend selection)",
             ),
             dryRun.changePlan.preview(),
         )
@@ -79,12 +79,15 @@ class MigrateProjectServiceTest {
         assertTrue(Files.isRegularFile(backup))
         assertEquals(V1_CONFIG, Files.readString(backup))
         val migrated = Files.readString(config)
-        assertContains(migrated, "version: 3")
+        assertContains(migrated, "version: 4")
         assertContains(migrated, "  namespace: \"com.example.demo\"")
-        assertContains(migrated, "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none")
+        assertContains(
+            migrated,
+            "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none\n  backend: none",
+        )
         assertContains(migrated, "# keep project comment")
         val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadFile(config)).configuration
-        assertEquals(3, loaded.version)
+        assertEquals(4, loaded.version)
         assertEquals("com.example.demo", loaded.project.namespace)
 
         val current = service.migrate(target, dryRun = false)
@@ -108,11 +111,60 @@ class MigrateProjectServiceTest {
         assertTrue(result.alreadyCurrent)
         assertFalse(result.dryRun)
         assertFalse(result.applied)
-        assertEquals(3, result.plan.currentVersion)
-        assertEquals(3, result.plan.targetVersion)
+        assertEquals(4, result.plan.currentVersion)
+        assertEquals(4, result.plan.targetVersion)
         assertTrue(result.changePlan.changes.isEmpty())
         assertEquals(null, result.backupRelativePath)
         assertEquals(before, snapshotTree(target))
+    }
+
+    @Test
+    fun `migrates v3 config to v4 with v3 backup and supports rollback`() = withTempDir { temp ->
+        val target = newProject(temp.resolve("v3"))
+        val config = target.resolve("acli.yaml")
+        Files.writeString(config, V3_CONFIG)
+
+        val dryRun = service.migrate(target, dryRun = true)
+        assertEquals(3, dryRun.plan.currentVersion)
+        assertEquals(4, dryRun.plan.targetVersion)
+        assertEquals("acli.yaml.v3.bak", dryRun.backupRelativePath)
+        assertEquals(
+            listOf(
+                "create acli.yaml.v3.bak: Back up acli.yaml before migration",
+                "update acli.yaml: Migrate acli.yaml v3 -> v4 (Add backend selection)",
+            ),
+            dryRun.changePlan.preview(),
+        )
+        assertEquals(V3_CONFIG, Files.readString(config))
+
+        val applied = service.migrate(target, dryRun = false)
+        assertTrue(applied.applied)
+        assertEquals("acli.yaml.v3.bak", applied.backupRelativePath)
+        assertEquals(V3_CONFIG, Files.readString(target.resolve("acli.yaml.v3.bak")))
+        val migrated = Files.readString(config)
+        assertContains(migrated, "version: 4")
+        assertContains(migrated, "  stateManagement: none\n  backend: none")
+        val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadFile(config)).configuration
+        assertEquals(4, loaded.version)
+        assertEquals("none", loaded.structure?.backend?.id)
+        assertTrue(service.migrate(target, dryRun = false).alreadyCurrent)
+        assertEquals(V3_CONFIG, Files.readString(target.resolve("acli.yaml.v3.bak")))
+
+        val rollbackTarget = newProject(temp.resolve("rollback-v3"))
+        val rollbackConfig = rollbackTarget.resolve("acli.yaml")
+        Files.writeString(rollbackConfig, V3_CONFIG)
+        val before = snapshotTree(rollbackTarget)
+        val failing = MigrateProjectService(
+            planBuilder = GenerationPlanBuilder(),
+            applier = GenerationPlanApplier(),
+            postApplyValidator = MigrationPostApplyValidator { _, _ -> listOf("Simulated validation failure") },
+        )
+        val rolledBack = failing.migrate(rollbackTarget, dryRun = false)
+        assertFalse(rolledBack.applied)
+        assertTrue(rolledBack.rolledBack)
+        assertEquals(before, snapshotTree(rollbackTarget))
+        assertEquals(V3_CONFIG, Files.readString(rollbackConfig))
+        assertFalse(Files.exists(rollbackTarget.resolve("acli.yaml.v3.bak")))
     }
 
     @Test
@@ -137,7 +189,7 @@ class MigrateProjectServiceTest {
         }
 
         val newer = newProject(temp.resolve("newer"))
-        Files.writeString(newer.resolve("acli.yaml"), "version: 4\nproject:\n  name: Demo\n")
+        Files.writeString(newer.resolve("acli.yaml"), "version: 5\nproject:\n  name: Demo\n")
         val beforeNewer = snapshotTree(newer)
         val newerError = assertFailsWith<UnsupportedSchemaVersionException> {
             service.migrate(newer, dryRun = false)
@@ -313,6 +365,31 @@ class MigrateProjectServiceTest {
               applicationId: "com.example.demo"
               language: kotlin
               ui: compose
+
+            templates:
+              set: default
+
+            generation:
+              tests: true
+        """.trimIndent() + "\n"
+
+        val V3_CONFIG = """
+            # ACLI project configuration.
+            version: 3
+
+            project:
+              name: "Demo App"
+              package: "com.example.demo"
+              namespace: "com.example.demo"
+              applicationId: "com.example.demo"
+              language: kotlin
+              ui: compose
+
+            structure:
+              database: none
+              networking: none
+              di: none
+              stateManagement: none
 
             templates:
               set: default

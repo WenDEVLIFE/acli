@@ -273,9 +273,15 @@ class AutomationContractTest {
             appliedBody.keys,
         )
         assertEquals(
-            setOf("database", "networking", "di", "stateManagement"),
+            setOf("database", "networking", "di", "stateManagement", "backend"),
             appliedBody.obj("selections").keys,
         )
+        assertEquals(
+            setOf("database", "networking", "di", "stateManagement", "backend"),
+            appliedBody.obj("currentSelections").keys,
+        )
+        assertEquals("none", appliedBody.obj("selections").string("backend"))
+        assertEquals("none", appliedBody.obj("currentSelections").string("backend"))
         assertEquals("orbit", appliedBody.obj("selections").string("stateManagement"))
         assertEquals("applied", appliedBody.string("result"))
         assertContains(Files.readString(target.resolve("acli.yaml")), "  stateManagement: orbit")
@@ -287,6 +293,60 @@ class AutomationContractTest {
         val noOpBody = assertNotNull(noOp.body)
         assertEquals("no-op", noOpBody.string("result"))
         assertEquals("orbit", noOpBody.obj("selections").string("stateManagement"))
+        assertTrue(noOpBody.array("changes").isEmpty())
+    }
+
+    @Test
+    fun `setup json reports firebase backend as a single deterministic document`() = withTempDir { temp ->
+        val target = newProject(temp.resolve("setup-backend"))
+        initializer.initialize(InitProjectRequest(target))
+        val cliPath = target.toCliPath()
+
+        val dryRun = runJson("setup \"$cliPath\" --backend firebase --dry-run --json")
+        assertEquals(0, dryRun.statusCode)
+        assertEquals("", dryRun.stderr.trim())
+        assertMachineReadable(dryRun, "setup backend dry-run")
+        val dryBody = assertNotNull(dryRun.body)
+        assertEquals("none", dryBody.obj("currentSelections").string("backend"))
+        assertEquals("firebase", dryBody.obj("selections").string("backend"))
+        assertEquals("none", dryBody.obj("selections").string("database"))
+        assertTrue(dryBody.array("changes").isNotEmpty())
+        assertFalse(Files.exists(target.resolve("app/src/main/kotlin/com/example/demo/data/backend/FirebaseProvider.kt")))
+        assertFalse(Files.exists(target.resolve("app/google-services.json")))
+        val dryAgain = runJson("setup \"$cliPath\" --backend firebase --dry-run --json")
+        assertEquals(dryRun.stdout, dryAgain.stdout)
+
+        val applied = runJson("setup \"$cliPath\" --backend firebase --json")
+        assertEquals(0, applied.statusCode)
+        assertEquals("", applied.stderr.trim())
+        assertMachineReadable(applied, "setup backend apply")
+        val appliedBody = assertNotNull(applied.body)
+        assertEquals("applied", appliedBody.string("result"))
+        assertEquals("firebase", appliedBody.obj("selections").string("backend"))
+        assertEquals("none", appliedBody.obj("currentSelections").string("backend"))
+        assertEquals(
+            setOf("database", "networking", "di", "stateManagement", "backend"),
+            appliedBody.obj("selections").keys,
+        )
+        assertEquals(
+            setOf("database", "networking", "di", "stateManagement", "backend"),
+            appliedBody.obj("currentSelections").keys,
+        )
+        assertFalse(appliedBody.containsKey("guidance"))
+        assertContains(Files.readString(target.resolve("acli.yaml")), "  backend: firebase")
+        assertTrue(
+            Files.isRegularFile(
+                target.resolve("app/src/main/kotlin/com/example/demo/data/backend/FirebaseProvider.kt"),
+            ),
+        )
+        assertFalse(Files.exists(target.resolve("app/google-services.json")))
+
+        val noOp = runJson("setup \"$cliPath\" --backend firebase --json")
+        assertEquals(0, noOp.statusCode)
+        assertMachineReadable(noOp, "setup backend no-op")
+        val noOpBody = assertNotNull(noOp.body)
+        assertEquals("no-op", noOpBody.string("result"))
+        assertEquals("firebase", noOpBody.obj("selections").string("backend"))
         assertTrue(noOpBody.array("changes").isEmpty())
     }
 
@@ -375,8 +435,9 @@ class AutomationContractTest {
         assertEquals("init", initBody.string("command"))
         assertEquals("acli.yaml", initBody.string("configFile"))
         assertEquals(false, initBody["overwritten"])
-        assertContains(initBody.string("content"), "version: 3")
+        assertContains(initBody.string("content"), "version: 4")
         assertContains(initBody.string("content"), "  database: none")
+        assertContains(initBody.string("content"), "  backend: none")
 
         val initConflict = runJson("init \"$cliPath\" --json")
         assertEquals(1, initConflict.statusCode)
@@ -422,9 +483,13 @@ class AutomationContractTest {
         val listBody = assertNotNull(list.body)
         assertEquals("migrate", listBody.string("command"))
         assertEquals("list", listBody.string("action"))
-        assertEquals(3, listBody["latestVersion"])
+        assertEquals(4, listBody["latestVersion"])
         assertEquals(
-            listOf("config-v1-to-v2-namespace", "config-v2-to-v3-structure"),
+            listOf(
+                "config-v1-to-v2-namespace",
+                "config-v2-to-v3-structure",
+                "config-v3-to-v4-backend",
+            ),
             listBody.array("steps").map { it.asObject().string("id") },
         )
 
@@ -434,8 +499,8 @@ class AutomationContractTest {
         val currentBody = assertNotNull(alreadyCurrent.body)
         assertEquals("already-current", currentBody.string("result"))
         assertEquals(true, currentBody["alreadyCurrent"])
-        assertEquals(3, currentBody["currentVersion"])
-        assertEquals(3, currentBody["targetVersion"])
+        assertEquals(4, currentBody["currentVersion"])
+        assertEquals(4, currentBody["targetVersion"])
         assertTrue(currentBody.array("steps").isEmpty())
         assertTrue(currentBody.array("changes").isEmpty())
         assertNull(currentBody["backup"])
@@ -447,7 +512,7 @@ class AutomationContractTest {
         val dryRunBody = assertNotNull(migrateDryRun.body)
         assertEquals("dry-run", dryRunBody.string("result"))
         assertEquals(1, dryRunBody["currentVersion"])
-        assertEquals(3, dryRunBody["targetVersion"])
+        assertEquals(4, dryRunBody["targetVersion"])
         assertEquals(2, dryRunBody.array("changes").size)
         assertEquals("acli.yaml.v1.bak", dryRunBody["backup"])
         assertContains(Files.readString(target.resolve("acli.yaml")), "version: 1")
@@ -460,7 +525,8 @@ class AutomationContractTest {
         assertEquals(true, appliedBody["applied"])
         assertEquals("acli.yaml.v1.bak", appliedBody["backup"])
         assertTrue(appliedBody.array("validationErrors").isEmpty())
-        assertContains(Files.readString(target.resolve("acli.yaml")), "version: 3")
+        assertContains(Files.readString(target.resolve("acli.yaml")), "version: 4")
+        assertContains(Files.readString(target.resolve("acli.yaml")), "  backend: none")
         assertTrue(Files.isRegularFile(target.resolve("acli.yaml.v1.bak")))
     }
 

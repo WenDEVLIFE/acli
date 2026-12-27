@@ -229,6 +229,7 @@ class InitProjectService(
         appendLine("  networking: none")
         appendLine("  di: none")
         appendLine("  stateManagement: none")
+        appendLine("  backend: none")
 
         appendLine()
         appendLine("templates:")

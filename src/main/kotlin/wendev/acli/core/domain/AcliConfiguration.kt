@@ -5,8 +5,9 @@ object ConfigSchema {
     const val VERSION_1 = 1
     const val VERSION_2 = 2
     const val VERSION_3 = 3
-    const val CURRENT_VERSION = VERSION_3
-    val SUPPORTED_VERSIONS: Set<Int> = linkedSetOf(VERSION_1, VERSION_2, VERSION_3)
+    const val VERSION_4 = 4
+    const val CURRENT_VERSION = VERSION_4
+    val SUPPORTED_VERSIONS: Set<Int> = linkedSetOf(VERSION_1, VERSION_2, VERSION_3, VERSION_4)
 }
 
 enum class DatabaseOption(val id: String) {
@@ -51,19 +52,31 @@ enum class StateManagementOption(val id: String) {
     }
 }
 
+enum class BackendOption(val id: String) {
+    NONE("none"),
+    FIREBASE("firebase"),
+    SUPABASE("supabase");
+
+    companion object {
+        fun fromId(raw: String): BackendOption? = entries.firstOrNull { it.id == raw }
+    }
+}
+
 data class AcliStructureConfig(
     val database: DatabaseOption = DatabaseOption.NONE,
     val networking: NetworkingOption = NetworkingOption.NONE,
     val di: DiOption = DiOption.NONE,
     val stateManagement: StateManagementOption = StateManagementOption.NONE,
+    val backend: BackendOption = BackendOption.NONE,
 )
 
 /**
  * Typed representation of `acli.yaml`.
  *
  * Schema version 1 has no `project.namespace` field; schema version 2 requires it; schema version
- * 3 additionally requires the `structure` block. The loader accepts all three versions so existing
- * files remain readable until explicitly migrated.
+ * 3 additionally requires the 4-field `structure` block; schema version 4 requires the 5-field
+ * `structure` block including `backend`. The loader accepts all four versions so existing files
+ * remain readable until explicitly migrated.
  */
 data class AcliConfiguration(
     val version: Int,

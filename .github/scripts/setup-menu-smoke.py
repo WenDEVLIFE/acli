@@ -88,22 +88,24 @@ def main():
             ("Networking (none, retrofit, ktor)", b"2\n"),
             ("Dependency injection (none, hilt, koin)", b"2\n"),
             ("State management (none, viewmodel, orbit, molecule, ballast)", b"2\n"),
+            ("Backend (none, firebase, supabase)", b"\n"),
             ("Apply these setup changes?", b"y\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], create_steps)
         assert code == 0, f"create flow exited {code}:\n{out[-2000:]}"
         assert sent == len(create_steps), f"answered {sent}/{len(create_steps)} prompts:\n{out[-2000:]}"
         assert "Mode: create" in out, out[-2000:]
-        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=viewmodel" in out, out[-2000:]
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=viewmodel, backend=none" in out, out[-2000:]
         assert "Applied " in out, out[-2000:]
         config = read(os.path.join(target, "acli.yaml"))
         for expected in (
-            "version: 3",
+            "version: 4",
             "structure:",
             "database: room",
             "networking: retrofit",
             "di: hilt",
             "stateManagement: viewmodel",
+            "backend: none",
         ):
             assert expected in config, f"acli.yaml missing {expected!r}:\n{config}"
         for relative in (
@@ -121,6 +123,7 @@ def main():
             ("Networking (none, retrofit, ktor)", b"\n"),
             ("Dependency injection (none, hilt, koin)", b"\n"),
             ("State management (none, viewmodel, orbit, molecule, ballast)", b"1\n"),
+            ("Backend (none, firebase, supabase)", b"\n"),
             ("Apply these setup changes?", b"n\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], cancel_steps)
@@ -136,12 +139,13 @@ def main():
             ("Networking (none, retrofit, ktor)", b"\n"),
             ("Dependency injection (none, hilt, koin)", b"\n"),
             ("State management (none, viewmodel, orbit, molecule, ballast)", b"1\n"),
+            ("Backend (none, firebase, supabase)", b"\n"),
             ("Apply these setup changes?", b"y\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], apply_steps)
         assert code == 0 and sent == len(apply_steps), f"reconfigure flow answered {sent}:\n{out[-2000:]}"
         assert "Mode: reconfigure" in out, out[-2000:]
-        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=none" in out, out[-2000:]
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=none, backend=none" in out, out[-2000:]
         assert not os.path.exists(view_model), "reconfigure flow kept AppViewModel.kt"
         assert "stateManagement: none" in read(os.path.join(target, "acli.yaml")), "reconfigure flow did not update acli.yaml"
         print("interactive reconfigure apply (remove selection): PASS")
@@ -151,11 +155,12 @@ def main():
             ("Networking (none, retrofit, ktor)", b"\n"),
             ("Dependency injection (none, hilt, koin)", b"\n"),
             ("State management (none, viewmodel, orbit, molecule, ballast)", b"3\n"),
+            ("Backend (none, firebase, supabase)", b"\n"),
             ("Apply these setup changes?", b"y\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], orbit_steps)
         assert code == 0 and sent == len(orbit_steps), f"orbit add flow answered {sent}:\n{out[-2000:]}"
-        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=orbit" in out, out[-2000:]
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=orbit, backend=none" in out, out[-2000:]
         assert "stateManagement: orbit" in read(os.path.join(target, "acli.yaml")), "orbit add flow did not update acli.yaml"
         presentation = os.path.join(target, "app/src/main/kotlin/com/example/menu/presentation")
         assert os.path.isfile(os.path.join(presentation, "AppOrbitViewModel.kt")), "missing AppOrbitViewModel.kt"
@@ -167,11 +172,12 @@ def main():
             ("Networking (none, retrofit, ktor)", b"\n"),
             ("Dependency injection (none, hilt, koin)", b"\n"),
             ("State management (none, viewmodel, orbit, molecule, ballast)", b"4\n"),
+            ("Backend (none, firebase, supabase)", b"\n"),
             ("Apply these setup changes?", b"y\n"),
         ]
         code, out, sent = run_pty(cli, ["setup", target], molecule_steps)
         assert code == 0 and sent == len(molecule_steps), f"molecule switch flow answered {sent}:\n{out[-2000:]}"
-        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=molecule" in out, out[-2000:]
+        assert "Selected structure: database=room, networking=retrofit, di=hilt, stateManagement=molecule, backend=none" in out, out[-2000:]
         assert "stateManagement: molecule" in read(os.path.join(target, "acli.yaml")), "molecule switch flow did not update acli.yaml"
         assert os.path.isfile(os.path.join(presentation, "AppPresenter.kt")), "missing AppPresenter.kt"
         assert not os.path.exists(os.path.join(presentation, "AppOrbitViewModel.kt")), "molecule switch flow kept AppOrbitViewModel.kt"

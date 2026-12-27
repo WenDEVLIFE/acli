@@ -137,6 +137,65 @@ class AddStructureSelectionsMigration : ConfigMigrationStep {
     }
 }
 
+/** Version migration 3 -> 4: schema version 4 adds the backend selection to the structure block. */
+class AddBackendSelectionMigration : ConfigMigrationStep {
+
+    override val info = ConfigMigrationStepInfo(
+        id = "config-v3-to-v4-backend",
+        fromVersion = ConfigSchema.VERSION_3,
+        toVersion = ConfigSchema.VERSION_4,
+        title = "Add backend selection",
+        description = "Adds structure.backend set to none and bumps the schema version to 4.",
+    )
+
+    override fun migrate(content: String): String {
+        val newline = newlineOf(content)
+        val lines = content.split(newline).toMutableList()
+        val structureIndex = lines.indexOfFirst { topLevelKey(it) == "structure" }
+        if (structureIndex < 0) {
+            throw InvalidMigrationSourceException("acli.yaml is missing the required 'structure' section.")
+        }
+        var stateIndex = -1
+        var stateIndent: String? = null
+        var index = structureIndex + 1
+        while (index < lines.size) {
+            val line = lines[index]
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                index++
+                continue
+            }
+            val indent = line.takeWhile { it == ' ' }
+            if (indent.isEmpty()) {
+                break
+            }
+            when (mappingKey(line)) {
+                "backend" -> throw InvalidMigrationSourceException(
+                    "acli.yaml structure already declares a backend selection.",
+                )
+                "stateManagement" -> {
+                    if (stateIndex >= 0) {
+                        throw InvalidMigrationSourceException(
+                            "acli.yaml structure declares stateManagement more than once.",
+                        )
+                    }
+                    stateIndex = index
+                    stateIndent = indent
+                }
+            }
+            index++
+        }
+        if (stateIndex < 0 || stateIndent == null) {
+            throw InvalidMigrationSourceException(
+                "acli.yaml is missing structure.stateManagement required for migration " +
+                    "${info.fromVersion} -> ${info.toVersion}.",
+            )
+        }
+        lines.add(stateIndex + 1, stateIndent + "backend: none")
+        return bumpVersion(lines.joinToString(newline), info.toVersion)
+    }
+}
+
 /** Versioned catalogue of configuration migrations forming a contiguous chain. */
 class MigrationCatalog(steps: List<ConfigMigrationStep>) {
     private val orderedSteps: List<ConfigMigrationStep> = steps.sortedBy { it.info.fromVersion }
@@ -184,6 +243,7 @@ class MigrationCatalog(steps: List<ConfigMigrationStep>) {
             listOf(
                 AddProjectNamespaceMigration(),
                 AddStructureSelectionsMigration(),
+                AddBackendSelectionMigration(),
             ),
         )
     }

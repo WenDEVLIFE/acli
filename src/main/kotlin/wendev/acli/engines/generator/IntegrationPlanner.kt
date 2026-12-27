@@ -31,10 +31,15 @@ enum class Integration(val id: String, val displayName: String) {
     }
 }
 
-internal data class CatalogLibrary(val alias: String, val module: String, val version: String) {
+internal data class CatalogLibrary(val alias: String, val module: String, val version: String? = null) {
     val accessor: String get() = alias.replace('-', '.')
 
-    fun tomlLine(): String = "$alias = { module = \"$module\", version = \"$version\" }"
+    fun tomlLine(): String =
+        if (version == null) {
+            "$alias = { module = \"$module\" }"
+        } else {
+            "$alias = { module = \"$module\", version = \"$version\" }"
+        }
 }
 
 internal data class CatalogPlugin(val alias: String, val id: String, val version: String) {
@@ -73,6 +78,7 @@ class IntegrationPlanner {
         ui: UiToolkit?,
         integration: Integration,
         fileOverrides: Map<String, String> = emptyMap(),
+        reusableAliases: Set<String> = emptySet(),
     ): List<GenerationOperation> {
         val spec = specFor(integration, ui)
         val prefix = normalizeModulePrefix(modulePrefix)
@@ -82,18 +88,24 @@ class IntegrationPlanner {
         val buildText = readProjectText(root, buildRelative, fileOverrides)
         val catalog = GradleFileParser.parseCatalog(catalogText)
 
-        val newLibraries = planCatalogLibraries(integration, spec.libraries, catalog)
+        val libraryPlan = planCatalogLibraries(integration, spec.libraries, catalog, catalogText, reusableAliases)
         val pluginPlan = planPlugins(spec.plugins, catalog, buildText)
-        val dependencyLines = planDependencies(integration, spec.dependencyExpressions, buildText, buildRelative)
+        val dependencyLines = planDependencies(
+            integration,
+            spec.dependencyExpressions,
+            buildText,
+            buildRelative,
+            libraryPlan.reusableAccessors,
+        )
 
         val operations = mutableListOf<GenerationOperation>()
 
-        if (newLibraries.isNotEmpty()) {
+        if (libraryPlan.newLibraries.isNotEmpty()) {
             operations.add(
                 GenerationOperation.InsertAfter(
                     relativePath = catalogRelative,
                     anchor = "[libraries]",
-                    text = "\n" + newLibraries.joinToString("\n") { it.tomlLine() },
+                    text = "\n" + libraryPlan.newLibraries.joinToString("\n") { it.tomlLine() },
                     description = "Add ${integration.displayName} libraries to Version Catalog",
                 ),
             )
@@ -291,14 +303,29 @@ class IntegrationPlanner {
         integration: Integration,
         libraries: List<CatalogLibrary>,
         catalog: ParsedCatalog,
-    ): List<CatalogLibrary> {
+        catalogText: String,
+        reusableAliases: Set<String>,
+    ): LibraryPlan {
         val newEntries = mutableListOf<CatalogLibrary>()
+        val reusableAccessors = mutableSetOf<String>()
         for (library in libraries) {
-            val existing = catalog.libraries.firstOrNull { entry ->
+            val matches = catalog.libraries.filter { entry ->
                 entry.normalizedAlias == library.accessor ||
                     (!entry.coordinate.isNullOrBlank() && entry.coordinate == library.module)
             }
+            if (matches.size > 1) {
+                throw GenerationConflictException(
+                    "Version Catalog declares multiple entries matching '${library.module}'; " +
+                        "cannot plan integration '${integration.id}' safely.",
+                )
+            }
+            val existing = matches.firstOrNull()
             if (existing != null) {
+                val exactPresent = catalogText.lines().any { it.removeSuffix("\r") == library.tomlLine() }
+                if (library.alias in reusableAliases && exactPresent) {
+                    reusableAccessors.add("libs.${library.accessor}")
+                    continue
+                }
                 throw GenerationConflictException(
                     "Integration '${integration.id}' is already present or conflicts with the Version Catalog entry " +
                         "'${existing.alias}' (${existing.coordinate ?: "unknown"}).",
@@ -306,7 +333,7 @@ class IntegrationPlanner {
             }
             newEntries.add(library)
         }
-        return newEntries
+        return LibraryPlan(newEntries, reusableAccessors)
     }
 
     private fun planPlugins(
@@ -352,11 +379,22 @@ class IntegrationPlanner {
         expressions: List<String>,
         buildText: String,
         buildRelative: String,
+        reusableAccessors: Set<String>,
     ): List<String> {
         val newLines = mutableListOf<String>()
         for (expression in expressions) {
             val accessor = LIBRARY_ACCESSOR_REGEX.find(expression)?.value
                 ?: error("Dependency expression has no library accessor: $expression")
+            if (accessor in reusableAccessors) {
+                val expectedLine = "    $expression"
+                if (buildText.lines().any { it.removeSuffix("\r") == expectedLine }) {
+                    continue
+                }
+                throw GenerationConflictException(
+                    "Integration '${integration.id}' shares $accessor in the Version Catalog but $buildRelative " +
+                        "does not declare the expected '$expectedLine' line; resolve the modified build script manually.",
+                )
+            }
             val alreadyReferenced = Regex(
                 """(?<![A-Za-z0-9_.])${Regex.escape(accessor)}(?![A-Za-z0-9_.])""",
             ).containsMatchIn(buildText)
@@ -442,6 +480,11 @@ class IntegrationPlanner {
     private data class PluginPlan(
         val catalogEntries: List<CatalogPlugin>,
         val pluginsToApply: List<CatalogPlugin>,
+    )
+
+    private data class LibraryPlan(
+        val newLibraries: List<CatalogLibrary>,
+        val reusableAccessors: Set<String>,
     )
 
     private companion object {

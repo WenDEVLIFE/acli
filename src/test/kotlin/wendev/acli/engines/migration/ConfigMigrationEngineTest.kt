@@ -20,7 +20,7 @@ class ConfigMigrationEngineTest {
     private val loader = AcliConfigLoader()
 
     @Test
-    fun `plans schema version 1 to 3 migration preserving comments and unrelated content`() {
+    fun `plans schema version 1 to 4 migration preserving comments and unrelated content`() {
         val original = """
             # ACLI project configuration.
             version: 1 # schema version
@@ -47,37 +47,44 @@ class ConfigMigrationEngineTest {
 
         assertTrue(plan.required)
         assertEquals(1, plan.currentVersion)
-        assertEquals(3, plan.targetVersion)
-        assertEquals(listOf("config-v1-to-v2-namespace", "config-v2-to-v3-structure"), plan.steps.map { it.id })
+        assertEquals(4, plan.targetVersion)
+        assertEquals(
+            listOf("config-v1-to-v2-namespace", "config-v2-to-v3-structure", "config-v3-to-v4-backend"),
+            plan.steps.map { it.id },
+        )
         assertEquals("acli.yaml.v1.bak", plan.backupRelativePath)
         assertEquals(original, plan.originalContent)
 
         val migrated = plan.migratedContent
         assertContains(migrated, "# ACLI project configuration.")
-        assertContains(migrated, "version: 3 # schema version")
+        assertContains(migrated, "version: 4 # schema version")
         assertContains(migrated, "  # keep this comment\n  name: \"Demo App\"\n  package: \"com.example.demo\"\n  namespace: \"com.example.demo\"\n  applicationId: \"com.example.demo\"")
-        assertContains(migrated, "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none")
+        assertContains(
+            migrated,
+            "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none\n  backend: none",
+        )
         assertContains(migrated, "build:\n  gradle: \"9.6.0\"")
         assertContains(migrated, "templates:\n  set: default")
         assertContains(migrated, "generation:\n  tests: true")
         assertFalse(migrated.contains("version: 1"))
 
         val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadText(migrated)).configuration
-        assertEquals(3, loaded.version)
+        assertEquals(4, loaded.version)
         assertEquals("com.example.demo", loaded.project.namespace)
         assertEquals("Demo App", loaded.project.name)
+        assertEquals("none", loaded.structure?.backend?.id)
 
         val current = engine.plan(migrated)
         assertFalse(current.required)
         assertTrue(current.steps.isEmpty())
-        assertEquals(3, current.currentVersion)
-        assertEquals(3, current.targetVersion)
+        assertEquals(4, current.currentVersion)
+        assertEquals(4, current.targetVersion)
         assertEquals(null, current.backupRelativePath)
         assertEquals(migrated, current.migratedContent)
     }
 
     @Test
-    fun `migrates schema version 2 to 3 adding structure before templates preserving comments`() {
+    fun `migrates schema version 2 to 4 adding structure and backend before templates preserving comments`() {
         val original = """
             # keep header
             version: 2
@@ -99,26 +106,96 @@ class ConfigMigrationEngineTest {
 
         assertTrue(plan.required)
         assertEquals(2, plan.currentVersion)
-        assertEquals(3, plan.targetVersion)
-        assertEquals(listOf("config-v2-to-v3-structure"), plan.steps.map { it.id })
+        assertEquals(4, plan.targetVersion)
+        assertEquals(listOf("config-v2-to-v3-structure", "config-v3-to-v4-backend"), plan.steps.map { it.id })
         assertEquals("acli.yaml.v2.bak", plan.backupRelativePath)
         val migrated = plan.migratedContent
         assertContains(migrated, "# keep header")
-        assertContains(migrated, "version: 3")
+        assertContains(migrated, "version: 4")
         assertContains(migrated, "# keep templates comment")
         assertContains(
             migrated,
-            "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none\n\ntemplates:",
+            "structure:\n  database: none\n  networking: none\n  di: none\n  stateManagement: none\n  backend: none\n\ntemplates:",
         )
         val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadText(migrated)).configuration
-        assertEquals(3, loaded.version)
+        assertEquals(4, loaded.version)
         assertEquals("com.example.demo", loaded.project.namespace)
         assertTrue(loaded.structure != null)
+        assertEquals("none", loaded.structure.backend.id)
     }
 
     @Test
-    fun `refuses newer unknown missing and invalid schema sources`() {
-        val v4 = """
+    fun `migrates schema version 3 to 4 inserting backend after stateManagement`() {
+        val original = """
+            # keep header
+            version: 3 # schema version
+
+            project:
+              name: "Demo App"
+              package: "com.example.demo"
+              namespace: "com.example.demo"
+              applicationId: "com.example.demo"
+              language: kotlin
+              ui: compose
+
+            structure:
+              database: room
+              networking: ktor
+              di: hilt
+              # keep state comment
+              stateManagement: orbit
+
+            templates:
+              set: default
+        """.trimIndent().replace("\n", "\r\n") + "\r\n"
+
+        val plan = engine.plan(original)
+
+        assertTrue(plan.required)
+        assertEquals(3, plan.currentVersion)
+        assertEquals(4, plan.targetVersion)
+        assertEquals(listOf("config-v3-to-v4-backend"), plan.steps.map { it.id })
+        assertEquals("acli.yaml.v3.bak", plan.backupRelativePath)
+        val migrated = plan.migratedContent
+        assertTrue(migrated.contains("\r\n"), "CRLF line endings must be preserved")
+        assertFalse(migrated.replace("\r\n", "").contains("\n"))
+        assertContains(migrated, "version: 4 # schema version\r\n")
+        assertContains(migrated, "# keep state comment\r\n  stateManagement: orbit\r\n  backend: none\r\n")
+        val loaded = assertIs<ConfigLoadResult.Valid>(loader.loadText(migrated)).configuration
+        assertEquals(4, loaded.version)
+        assertEquals("room", loaded.structure?.database?.id)
+        assertEquals("ktor", loaded.structure?.networking?.id)
+        assertEquals("hilt", loaded.structure?.di?.id)
+        assertEquals("orbit", loaded.structure?.stateManagement?.id)
+        assertEquals("none", loaded.structure?.backend?.id)
+
+        val current = engine.plan(migrated)
+        assertFalse(current.required)
+        assertEquals(4, current.currentVersion)
+    }
+
+    @Test
+    fun `refuses invalid v3 sources and malformed structure for backend migration`() {
+        val v3WithBackend = """
+            version: 3
+            project:
+              name: Demo
+              package: com.example.demo
+              namespace: com.example.demo
+              applicationId: com.example.demo
+              language: kotlin
+              ui: compose
+            structure:
+              database: none
+              networking: none
+              di: none
+              stateManagement: none
+              backend: firebase
+        """.trimIndent() + "\n"
+        val sourceError = assertFailsWith<InvalidMigrationSourceException> { engine.plan(v3WithBackend) }
+        assertContains(sourceError.message.orEmpty(), "structure.backend")
+
+        val v4MissingBackend = """
             version: 4
             project:
               name: Demo
@@ -127,10 +204,46 @@ class ConfigMigrationEngineTest {
               applicationId: com.example.demo
               language: kotlin
               ui: compose
+            structure:
+              database: none
+              networking: none
+              di: none
+              stateManagement: none
         """.trimIndent() + "\n"
-        val newer = assertFailsWith<UnsupportedSchemaVersionException> { engine.plan(v4) }
+        val v4Error = assertFailsWith<InvalidMigrationSourceException> { engine.plan(v4MissingBackend) }
+        assertContains(v4Error.message.orEmpty(), "structure.backend")
+
+        val step = AddBackendSelectionMigration()
+        assertFailsWith<InvalidMigrationSourceException> {
+            step.migrate("version: 3\nproject:\n  name: Demo\n")
+        }
+        assertFailsWith<InvalidMigrationSourceException> {
+            step.migrate("version: 3\nstructure:\n  database: none\n")
+        }
+        assertFailsWith<InvalidMigrationSourceException> {
+            step.migrate("version: 3\nstructure:\n  stateManagement: none\n  backend: firebase\n")
+        }
+        assertEquals(
+            listOf("config-v3-to-v4-backend"),
+            MigrationCatalog.builtin().entries.filter { it.fromVersion == 3 }.map { it.id },
+        )
+    }
+
+    @Test
+    fun `refuses newer unknown missing and invalid schema sources`() {
+        val v5 = """
+            version: 5
+            project:
+              name: Demo
+              package: com.example.demo
+              namespace: com.example.demo
+              applicationId: com.example.demo
+              language: kotlin
+              ui: compose
+        """.trimIndent() + "\n"
+        val newer = assertFailsWith<UnsupportedSchemaVersionException> { engine.plan(v5) }
         assertContains(newer.message.orEmpty(), "newer than supported")
-        assertContains(newer.message.orEmpty(), "latest supported: 3")
+        assertContains(newer.message.orEmpty(), "latest supported: 4")
         assertContains(newer.message.orEmpty(), "No changes were made")
 
         val v0 = "version: 0\nproject:\n  name: Demo\n"

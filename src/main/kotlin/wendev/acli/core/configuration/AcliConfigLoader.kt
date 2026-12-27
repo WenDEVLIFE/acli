@@ -7,6 +7,7 @@ import wendev.acli.core.domain.AcliGenerationConfig
 import wendev.acli.core.domain.AcliProjectConfig
 import wendev.acli.core.domain.AcliStructureConfig
 import wendev.acli.core.domain.AcliTemplatesConfig
+import wendev.acli.core.domain.BackendOption
 import wendev.acli.core.domain.ConfigSchema
 import wendev.acli.core.domain.DatabaseOption
 import wendev.acli.core.domain.DiOption
@@ -29,7 +30,9 @@ sealed interface ConfigLoadResult {
 /**
  * Read-only loader and strict schema validator for `acli.yaml`.
  *
- * Supports schema versions 1 and 2 (current: version 2, which requires `project.namespace`).
+ * Supports schema versions 1 to 4 (current: version 4, which requires the 5-field `structure`
+ * block including `backend`). Versions 3 and 4 require the `structure` block (version 3 keeps the
+ * original 4-field shape and rejects `backend` as an unknown field).
  * Parsing uses a dependency-free subset of YAML (nested mappings, scalar values, comments) and
  * rejects unknown fields, duplicate keys, malformed syntax, and unsupported schema versions with
  * field-path errors. The file is never modified.
@@ -352,7 +355,7 @@ private class ConfigSchemaValidator {
         val build = validateBuild(root["build"])
         val android = validateAndroid(root["android"])
         val structure = if (version != null && version >= ConfigSchema.VERSION_3) {
-            validateStructure(root["structure"])
+            validateStructure(root["structure"], version)
         } else {
             null
         }
@@ -511,7 +514,7 @@ private class ConfigSchemaValidator {
         )
     }
 
-    private fun validateStructure(raw: Any?): AcliStructureConfig? {
+    private fun validateStructure(raw: Any?, version: Int): AcliStructureConfig? {
         if (!containsValue(raw)) {
             errors.add(ConfigValidationError("structure", "Missing required field 'structure'."))
             return null
@@ -521,12 +524,21 @@ private class ConfigSchemaValidator {
             errors.add(ConfigValidationError("structure", "Expected a mapping for 'structure'."))
             return null
         }
-        checkUnknownFields(map, STRUCTURE_FIELDS, "structure")
+        val requiresBackend = version >= ConfigSchema.VERSION_4
+        checkUnknownFields(map, if (requiresBackend) STRUCTURE_FIELDS_V4 else STRUCTURE_FIELDS_V3, "structure")
         val database = requireStructureValue(map, "database", DatabaseOption.entries.map { it.id }.toSet())
         val networking = requireStructureValue(map, "networking", NetworkingOption.entries.map { it.id }.toSet())
         val di = requireStructureValue(map, "di", DiOption.entries.map { it.id }.toSet())
         val state = requireStructureValue(map, "stateManagement", StateManagementOption.entries.map { it.id }.toSet())
+        val backend = if (requiresBackend) {
+            requireStructureValue(map, "backend", BackendOption.entries.map { it.id }.toSet())
+        } else {
+            null
+        }
         if (database == null || networking == null || di == null || state == null) {
+            return null
+        }
+        if (requiresBackend && backend == null) {
             return null
         }
         return AcliStructureConfig(
@@ -534,6 +546,7 @@ private class ConfigSchemaValidator {
             networking = NetworkingOption.fromId(networking) ?: return null,
             di = DiOption.fromId(di) ?: return null,
             stateManagement = StateManagementOption.fromId(state) ?: return null,
+            backend = backend?.let { BackendOption.fromId(it) ?: return null } ?: BackendOption.NONE,
         )
     }
 
@@ -707,7 +720,8 @@ private class ConfigSchemaValidator {
         val TOP_LEVEL_FIELDS_V3 = TOP_LEVEL_FIELDS_V1_V2 + "structure"
         val PROJECT_FIELDS_V1 = setOf("name", "package", "applicationId", "language", "ui")
         val PROJECT_FIELDS_V2 = PROJECT_FIELDS_V1 + "namespace"
-        val STRUCTURE_FIELDS = setOf("database", "networking", "di", "stateManagement")
+        val STRUCTURE_FIELDS_V3 = setOf("database", "networking", "di", "stateManagement")
+        val STRUCTURE_FIELDS_V4 = STRUCTURE_FIELDS_V3 + "backend"
         val BUILD_FIELDS = setOf("gradle", "agp", "kotlin", "jdk")
         val ANDROID_FIELDS = setOf("compileSdk", "minSdk", "targetSdk")
         val TEMPLATES_FIELDS = setOf("set")

@@ -16,6 +16,7 @@ import wendev.acli.core.application.SetupService
 import wendev.acli.core.application.SetupTargetState
 import wendev.acli.core.application.SetupUnsupportedException
 import wendev.acli.core.domain.AcliStructureConfig
+import wendev.acli.core.domain.BackendOption
 import wendev.acli.core.domain.BuildValidationStatus
 import wendev.acli.core.domain.DatabaseOption
 import wendev.acli.core.domain.DiOption
@@ -37,7 +38,7 @@ class SetupCommand(
 ) : CliktCommand(name = "setup") {
 
     override fun help(context: Context): String =
-        "Configure or reconfigure project structure (database, networking, DI, state management) safely."
+        "Configure or reconfigure project structure (database, networking, DI, state management, backend) safely."
 
     private val path: String by argument(
         name = "path",
@@ -53,6 +54,8 @@ class SetupCommand(
         "--state",
         help = "State management option: none, viewmodel, orbit, molecule, or ballast",
     ).choice("none", "viewmodel", "orbit", "molecule", "ballast")
+    private val backend by option("--backend", help = "Backend option: none, firebase, or supabase")
+        .choice("none", "firebase", "supabase")
     private val name by option("--name", help = "New project name (create-new-project flow)")
     private val packageName by option("--package", help = "New project package/namespace (create-new-project flow)")
     private val applicationId by option("--application-id", help = "New project application ID (defaults to --package)")
@@ -66,7 +69,8 @@ class SetupCommand(
 
     override fun run() {
         val target = Paths.get(path)
-        val hasExplicitSelections = database != null || networking != null || di != null || state != null
+        val hasExplicitSelections =
+            database != null || networking != null || di != null || state != null || backend != null
         val interactiveTerminal = interactiveOverride ?: terminal.terminalInfo.interactive
         val interactiveMode = interactiveTerminal && !json && !hasExplicitSelections
 
@@ -89,7 +93,7 @@ class SetupCommand(
         if (!interactiveMode && !hasExplicitSelections) {
             throw CliktError(
                 "Non-interactive setup requires explicit selection flags: " +
-                    "--database, --networking, --di, and/or --state.",
+                    "--database, --networking, --di, --state, and/or --backend.",
                 statusCode = 2,
             )
         }
@@ -136,6 +140,7 @@ class SetupCommand(
             networking = networking?.let { NetworkingOption.fromId(it)!! } ?: base.networking,
             di = di?.let { DiOption.fromId(it)!! } ?: base.di,
             stateManagement = state?.let { StateManagementOption.fromId(it)!! } ?: base.stateManagement,
+            backend = backend?.let { BackendOption.fromId(it)!! } ?: base.backend,
         )
     }
 
@@ -147,7 +152,7 @@ class SetupCommand(
         if (state is SetupTargetState.ExistingAndroid) {
             echo(
                 "Current structure: database=${current.database.id}, networking=${current.networking.id}, " +
-                    "di=${current.di.id}, stateManagement=${current.stateManagement.id}",
+                    "di=${current.di.id}, stateManagement=${current.stateManagement.id}, backend=${current.backend.id}",
             )
         }
         val databaseChoice = promptChoice(
@@ -170,11 +175,17 @@ class SetupCommand(
             StateManagementOption.entries.map { it.id },
             current.stateManagement.id,
         )
+        val backendChoice = promptChoice(
+            "Backend (${BackendOption.entries.joinToString(", ") { it.id }})",
+            BackendOption.entries.map { it.id },
+            current.backend.id,
+        )
         return AcliStructureConfig(
             database = DatabaseOption.fromId(databaseChoice)!!,
             networking = NetworkingOption.fromId(networkingChoice)!!,
             di = DiOption.fromId(diChoice)!!,
             stateManagement = StateManagementOption.fromId(stateChoice)!!,
+            backend = BackendOption.fromId(backendChoice)!!,
         )
     }
 
@@ -228,7 +239,7 @@ class SetupCommand(
     }
 
     private fun interactiveModeForNewProject(): Boolean = (interactiveOverride ?: terminal.terminalInfo.interactive) &&
-        !json && !(database != null || networking != null || di != null || state != null)
+        !json && !(database != null || networking != null || di != null || state != null || backend != null)
 
     private fun readInput(): String? = readLine?.invoke() ?: terminal.readLineOrNull(false)
 
@@ -292,13 +303,15 @@ class SetupCommand(
             echo(
                 "Current structure: database=${result.currentSelections.database.id}, " +
                     "networking=${result.currentSelections.networking.id}, di=${result.currentSelections.di.id}, " +
-                    "stateManagement=${result.currentSelections.stateManagement.id}",
+                    "stateManagement=${result.currentSelections.stateManagement.id}, " +
+                    "backend=${result.currentSelections.backend.id}",
             )
         }
         echo(
             "Selected structure: database=${result.selections.database.id}, " +
                 "networking=${result.selections.networking.id}, di=${result.selections.di.id}, " +
-                "stateManagement=${result.selections.stateManagement.id}",
+                "stateManagement=${result.selections.stateManagement.id}, " +
+                "backend=${result.selections.backend.id}",
         )
         when (result.result) {
             "no-op" -> echo(TerminalUi.success("No changes needed."))
@@ -315,6 +328,7 @@ class SetupCommand(
                 result.changes.forEach { echo("  $it") }
             }
         }
+        result.guidance.forEach { note -> echo(TerminalUi.warning(note)) }
         result.buildValidation?.let { validation ->
             echo("${TerminalUi.label("Build validation:")} ${TerminalUi.status(validation.status)}")
             if (validation.command.isNotEmpty()) {
@@ -351,5 +365,6 @@ class SetupCommand(
             "networking" to Json.str(selection.networking.id),
             "di" to Json.str(selection.di.id),
             "stateManagement" to Json.str(selection.stateManagement.id),
+            "backend" to Json.str(selection.backend.id),
         )
 }

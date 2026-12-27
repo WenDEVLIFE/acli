@@ -1,6 +1,7 @@
 package wendev.acli.engines.generator
 
 import wendev.acli.core.domain.AcliStructureConfig
+import wendev.acli.core.domain.BackendOption
 import wendev.acli.core.domain.DatabaseOption
 import wendev.acli.core.domain.DiOption
 import wendev.acli.core.domain.GenerationConflictException
@@ -37,21 +38,37 @@ class StructureSetupPlanner(
         val operations = mutableListOf<GenerationOperation>()
         val prefix = normalizeModulePrefix(modulePrefix)
         val targetPluginIds = targetPluginIds(target, ui)
+        val targetAliases = targetLibraryAliases(target, ui)
 
         if (current.database != target.database) {
-            integrationFor(current.database)?.let { removeIntegration(project, prefix, packageName, ui, it, targetPluginIds, operations) }
+            integrationFor(current.database)?.let {
+                removeIntegration(project, prefix, packageName, ui, it, targetPluginIds, targetAliases, operations)
+            }
             integrationFor(target.database)?.let { addIntegration(project, prefix, packageName, ui, it, operations) }
         }
         if (current.networking != target.networking) {
-            integrationFor(current.networking)?.let { removeIntegration(project, prefix, packageName, ui, it, targetPluginIds, operations) }
-            integrationFor(target.networking)?.let { addIntegration(project, prefix, packageName, ui, it, operations) }
+            integrationFor(current.networking)?.let {
+                removeIntegration(project, prefix, packageName, ui, it, targetPluginIds, targetAliases, operations)
+            }
+            integrationFor(target.networking)?.let { integration ->
+                val reusable = if (
+                    integration == Integration.KTOR &&
+                    (current.backend == BackendOption.SUPABASE || target.backend == BackendOption.SUPABASE)
+                ) {
+                    setOf(KTOR_CLIENT_OKHTTP.alias)
+                } else {
+                    emptySet()
+                }
+                addIntegration(project, prefix, packageName, ui, integration, operations, reusable)
+            }
         }
         if (current.di != target.di) {
-            integrationFor(current.di)?.let { removeIntegration(project, prefix, packageName, ui, it, targetPluginIds, operations) }
+            integrationFor(current.di)?.let {
+                removeIntegration(project, prefix, packageName, ui, it, targetPluginIds, targetAliases, operations)
+            }
             integrationFor(target.di)?.let { addIntegration(project, prefix, packageName, ui, it, operations) }
         }
         if (current.stateManagement != target.stateManagement) {
-            val targetAliases = targetLibraryAliases(target, ui)
             val oldSpec = stateManagementSpec(current.stateManagement)
             val newSpec = stateManagementSpec(target.stateManagement)
             if (oldSpec != null) {
@@ -59,6 +76,22 @@ class StructureSetupPlanner(
             }
             if (newSpec != null) {
                 addStateManagement(project, prefix, packageName, newSpec, oldSpec, targetAliases, operations)
+            }
+        }
+        if (current.backend != target.backend) {
+            if (current.backend != BackendOption.NONE) {
+                removeBackend(
+                    project,
+                    prefix,
+                    packageName,
+                    current.backend,
+                    targetAliases,
+                    targetPluginIds,
+                    operations,
+                )
+            }
+            if (target.backend != BackendOption.NONE) {
+                addBackend(project, prefix, packageName, target, operations)
             }
         }
         return operations
@@ -71,6 +104,7 @@ class StructureSetupPlanner(
         ui: UiToolkit?,
         integration: Integration,
         operations: MutableList<GenerationOperation>,
+        reusableAliases: Set<String> = emptySet(),
     ) {
         val planned = integrationPlanner.plan(
             root = project.root,
@@ -79,6 +113,7 @@ class StructureSetupPlanner(
             ui = ui,
             integration = integration,
             fileOverrides = project.overrides(),
+            reusableAliases = reusableAliases,
         )
         for (operation in planned) {
             project.apply(operation)
@@ -93,6 +128,7 @@ class StructureSetupPlanner(
         ui: UiToolkit?,
         integration: Integration,
         targetPluginIds: Set<String>,
+        targetAliases: Set<String>,
         operations: MutableList<GenerationOperation>,
     ) {
         val spec = integrationPlanner.specFor(integration, ui)
@@ -139,6 +175,9 @@ class StructureSetupPlanner(
         }
         val catalogRelative = "gradle/libs.versions.toml"
         for (library in spec.libraries) {
+            if (library.alias in targetAliases) {
+                continue
+            }
             removeCatalogLibrary(project, catalogRelative, library, "Remove $display ${library.alias} library", operations)
         }
         for (plugin in spec.plugins) {
@@ -152,6 +191,9 @@ class StructureSetupPlanner(
         for (expression in spec.dependencyExpressions) {
             val line = "    $expression"
             val accessor = Regex("""libs\.[A-Za-z0-9_.]+""").find(expression)?.value
+            if (accessor != null && accessorAlias(accessor) in targetAliases) {
+                continue
+            }
             if (project.containsLine(buildRelative, line)) {
                 removeLine(project, buildRelative, line, "Remove $display dependency $expression", operations)
             } else if (accessor != null && Regex("""(?<![A-Za-z0-9_.])${Regex.escape(accessor)}(?![A-Za-z0-9_.])""").containsMatchIn(buildText)) {
@@ -328,6 +370,8 @@ class StructureSetupPlanner(
     private fun referencesAccessor(buildText: String, accessor: String): Boolean =
         Regex("""(?<![A-Za-z0-9_.])${Regex.escape(accessor)}(?![A-Za-z0-9_.])""").containsMatchIn(buildText)
 
+    private fun accessorAlias(accessor: String): String = accessor.removePrefix("libs.").replace('.', '-')
+
     private fun targetLibraryAliases(target: AcliStructureConfig, ui: UiToolkit?): Set<String> {
         val integrations = listOfNotNull(
             integrationFor(target.database),
@@ -336,7 +380,12 @@ class StructureSetupPlanner(
         )
         val integrationAliases = integrations.flatMap { integrationPlanner.specFor(it, ui).libraries }.map { it.alias }
         val stateAliases = stateManagementSpec(target.stateManagement)?.libraries?.map { it.alias }.orEmpty()
-        return (integrationAliases + stateAliases).toSet()
+        val backendAliases = when (target.backend) {
+            BackendOption.NONE -> emptyList()
+            BackendOption.FIREBASE -> FIREBASE_LIBRARIES.map { it.alias }
+            BackendOption.SUPABASE -> SUPABASE_BASE_LIBRARIES.map { it.alias } + KTOR_CLIENT_OKHTTP.alias
+        }
+        return (integrationAliases + stateAliases + backendAliases).toSet()
     }
 
     private fun removeCatalogLibrary(
@@ -436,9 +485,13 @@ class StructureSetupPlanner(
             integrationFor(target.networking),
             integrationFor(target.di),
         )
-        return integrations.flatMap { integrationPlanner.specFor(it, ui).plugins }
-            .map { it.id }
-            .toSet()
+        val integrationPlugins = integrations.flatMap { integrationPlanner.specFor(it, ui).plugins }.map { it.id }
+        val backendPlugins = when (target.backend) {
+            BackendOption.NONE -> emptyList()
+            BackendOption.FIREBASE -> listOf(GOOGLE_SERVICES_PLUGIN.id)
+            BackendOption.SUPABASE -> listOf(KOTLIN_SERIALIZATION_PLUGIN.id)
+        }
+        return (integrationPlugins + backendPlugins).toSet()
     }
 
     private fun integrationFor(database: DatabaseOption): Integration? = when (database) {
@@ -482,6 +535,944 @@ class StructureSetupPlanner(
         }
         return count
     }
+
+    private fun addBackend(
+        project: VirtualProject,
+        prefix: String,
+        packageName: String,
+        target: AcliStructureConfig,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        when (target.backend) {
+            BackendOption.NONE -> Unit
+            BackendOption.FIREBASE -> addFirebase(project, prefix, packageName, operations)
+            BackendOption.SUPABASE -> addSupabase(project, prefix, packageName, target, operations)
+        }
+    }
+
+    private fun removeBackend(
+        project: VirtualProject,
+        prefix: String,
+        packageName: String,
+        backend: BackendOption,
+        targetAliases: Set<String>,
+        targetPluginIds: Set<String>,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        when (backend) {
+            BackendOption.NONE -> Unit
+            BackendOption.FIREBASE -> removeFirebase(
+                project,
+                prefix,
+                packageName,
+                targetAliases,
+                targetPluginIds,
+                operations,
+            )
+            BackendOption.SUPABASE -> removeSupabase(
+                project,
+                prefix,
+                packageName,
+                targetAliases,
+                targetPluginIds,
+                operations,
+            )
+        }
+    }
+
+    private fun addFirebase(
+        project: VirtualProject,
+        prefix: String,
+        packageName: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        addCatalogLibraries(
+            project,
+            "Add Firebase libraries to Version Catalog",
+            FIREBASE_LIBRARIES,
+            emptySet(),
+            operations,
+        )
+        addCatalogPlugin(
+            project,
+            GOOGLE_SERVICES_PLUGIN,
+            "Add Google Services plugin to Version Catalog",
+            operations,
+        )
+        addPluginApply(project, prefix, GOOGLE_SERVICES_PLUGIN, "Google Services", operations)
+        addFirebaseBuildScript(project, prefix, operations)
+        addDependencies(project, prefix, "Firebase", FIREBASE_DEPENDENCIES, emptySet(), operations)
+        val backendDir = backendSourceDir(prefix, packageName)
+        addScaffold(
+            project,
+            "$backendDir/FirebaseProvider.kt",
+            firebaseProviderSource(packageName),
+            "Add FirebaseProvider Firebase scaffold",
+            operations,
+        )
+        addScaffold(
+            project,
+            "$backendDir/FirebaseSampleRepository.kt",
+            firebaseSampleRepositorySource(packageName),
+            "Add FirebaseSampleRepository Firebase scaffold",
+            operations,
+        )
+    }
+
+    private fun removeFirebase(
+        project: VirtualProject,
+        prefix: String,
+        packageName: String,
+        targetAliases: Set<String>,
+        targetPluginIds: Set<String>,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val backendDir = backendSourceDir(prefix, packageName)
+        removeScaffold(
+            project,
+            "$backendDir/FirebaseProvider.kt",
+            firebaseProviderSource(packageName),
+            "Remove FirebaseProvider scaffold",
+            operations,
+        )
+        removeScaffold(
+            project,
+            "$backendDir/FirebaseSampleRepository.kt",
+            firebaseSampleRepositorySource(packageName),
+            "Remove FirebaseSampleRepository scaffold",
+            operations,
+        )
+        val buildRelative = "${prefix}build.gradle.kts"
+        for (expression in FIREBASE_DEPENDENCIES) {
+            removeDependencyLine(project, buildRelative, expression, "Firebase", targetAliases, operations)
+        }
+        if (GOOGLE_SERVICES_PLUGIN.id !in targetPluginIds) {
+            removePluginApply(project, prefix, GOOGLE_SERVICES_PLUGIN, "Google Services", operations)
+        }
+        removeFirebaseBuildScript(project, prefix, operations)
+        val catalogRelative = CATALOG_FILE
+        for (library in FIREBASE_LIBRARIES) {
+            if (library.alias in targetAliases) {
+                continue
+            }
+            removeCatalogLibrary(project, catalogRelative, library, "Remove Firebase ${library.alias} library", operations)
+        }
+        if (GOOGLE_SERVICES_PLUGIN.id !in targetPluginIds) {
+            removeCatalogPlugin(project, catalogRelative, GOOGLE_SERVICES_PLUGIN, "Remove google-services plugin", operations)
+        }
+    }
+
+    private fun addSupabase(
+        project: VirtualProject,
+        prefix: String,
+        packageName: String,
+        target: AcliStructureConfig,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val reusableAliases = if (target.networking == NetworkingOption.KTOR) {
+            setOf(KTOR_CLIENT_OKHTTP.alias)
+        } else {
+            emptySet()
+        }
+        addCatalogLibraries(
+            project,
+            "Add Supabase libraries to Version Catalog",
+            SUPABASE_LIBRARIES,
+            reusableAliases,
+            operations,
+        )
+        addCatalogPlugin(
+            project,
+            KOTLIN_SERIALIZATION_PLUGIN,
+            "Add Kotlin serialization plugin to Version Catalog",
+            operations,
+        )
+        addPluginApply(project, prefix, KOTLIN_SERIALIZATION_PLUGIN, "Kotlin serialization", operations)
+        addSupabaseBuildScript(project, prefix, operations)
+        addDependencies(project, prefix, "Supabase", SUPABASE_DEPENDENCIES, reusableAliases, operations)
+        val backendDir = backendSourceDir(prefix, packageName)
+        addScaffold(
+            project,
+            "$backendDir/SupabaseProvider.kt",
+            supabaseProviderSource(packageName),
+            "Add SupabaseProvider Supabase scaffold",
+            operations,
+        )
+        addScaffold(
+            project,
+            "$backendDir/SupabaseSampleRepository.kt",
+            supabaseSampleRepositorySource(packageName),
+            "Add SupabaseSampleRepository Supabase scaffold",
+            operations,
+        )
+    }
+
+    private fun removeSupabase(
+        project: VirtualProject,
+        prefix: String,
+        packageName: String,
+        targetAliases: Set<String>,
+        targetPluginIds: Set<String>,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val backendDir = backendSourceDir(prefix, packageName)
+        removeScaffold(
+            project,
+            "$backendDir/SupabaseProvider.kt",
+            supabaseProviderSource(packageName),
+            "Remove SupabaseProvider scaffold",
+            operations,
+        )
+        removeScaffold(
+            project,
+            "$backendDir/SupabaseSampleRepository.kt",
+            supabaseSampleRepositorySource(packageName),
+            "Remove SupabaseSampleRepository scaffold",
+            operations,
+        )
+        val buildRelative = "${prefix}build.gradle.kts"
+        for (expression in SUPABASE_DEPENDENCIES) {
+            removeDependencyLine(project, buildRelative, expression, "Supabase", targetAliases, operations)
+        }
+        if (KOTLIN_SERIALIZATION_PLUGIN.id !in targetPluginIds) {
+            removePluginApply(project, prefix, KOTLIN_SERIALIZATION_PLUGIN, "Kotlin serialization", operations)
+        }
+        removeSupabaseBuildScript(project, prefix, operations)
+        val catalogRelative = CATALOG_FILE
+        for (library in SUPABASE_LIBRARIES) {
+            if (library.alias in targetAliases) {
+                continue
+            }
+            removeCatalogLibrary(project, catalogRelative, library, "Remove Supabase ${library.alias} library", operations)
+        }
+        if (KOTLIN_SERIALIZATION_PLUGIN.id !in targetPluginIds) {
+            removeCatalogPlugin(
+                project,
+                catalogRelative,
+                KOTLIN_SERIALIZATION_PLUGIN,
+                "Remove kotlin-serialization plugin",
+                operations,
+            )
+        }
+    }
+
+    private fun backendSourceDir(prefix: String, packageName: String): String =
+        "${prefix}src/main/kotlin/${packageName.replace('.', '/')}/data/backend"
+
+    private fun addScaffold(
+        project: VirtualProject,
+        relative: String,
+        content: String,
+        description: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        if (project.exists(relative)) {
+            throw GenerationConflictException("File already exists: $relative")
+        }
+        applyAndAdd(project, GenerationOperation.CreateFile(relative, content, description), operations)
+    }
+
+    private fun removeScaffold(
+        project: VirtualProject,
+        relative: String,
+        expectedContent: String,
+        description: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val actual = project.read(relative) ?: return
+        if (actual != expectedContent) {
+            throw GenerationConflictException(
+                "Generated file was modified; cannot safely remove $relative. Resolve manually and rerun setup.",
+            )
+        }
+        applyAndAdd(project, GenerationOperation.DeleteFile(relative, description), operations)
+    }
+
+    private fun addCatalogLibraries(
+        project: VirtualProject,
+        description: String,
+        libraries: List<CatalogLibrary>,
+        reusableAliases: Set<String>,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val catalogRelative = CATALOG_FILE
+        val catalogText = project.read(catalogRelative)
+            ?: throw GenerationConflictException("File not found: $catalogRelative")
+        if (countOccurrences(catalogText, "[libraries]") != 1) {
+            throw GenerationConflictException("Version Catalog is missing a unique [libraries] section: $catalogRelative")
+        }
+        val catalog = GradleFileParser.parseCatalog(catalogText)
+        val toAdd = mutableListOf<CatalogLibrary>()
+        for (library in libraries) {
+            val matches = catalog.libraries.filter { entry ->
+                entry.normalizedAlias == library.accessor ||
+                    (!entry.coordinate.isNullOrBlank() && entry.coordinate == library.module)
+            }
+            if (matches.size > 1) {
+                throw GenerationConflictException(
+                    "Version Catalog declares multiple entries matching '${library.module}'; " +
+                        "cannot configure the backend safely.",
+                )
+            }
+            val existing = matches.firstOrNull()
+            if (existing != null) {
+                val exactPresent = project.containsLine(catalogRelative, library.tomlLine())
+                if (library.alias in reusableAliases && exactPresent) {
+                    continue
+                }
+                if (existing.normalizedAlias == library.accessor && existing.coordinate == library.module && library.version == null) {
+                    throw GenerationConflictException(
+                        "Version Catalog entry '${existing.alias}' (${existing.coordinate}) declares an unexpected version; " +
+                            "expected BOM-managed entry '${library.alias}' without a version.",
+                    )
+                }
+                throw GenerationConflictException(
+                    "Version Catalog entry '${existing.alias}' (${existing.coordinate ?: "unknown"}) conflicts with " +
+                        "backend library '${library.alias}' (${library.module}).",
+                )
+            }
+            toAdd.add(library)
+        }
+        if (toAdd.isEmpty()) {
+            return
+        }
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertAfter(
+                relativePath = catalogRelative,
+                anchor = "[libraries]",
+                text = "\n" + toAdd.joinToString("\n") { it.tomlLine() },
+                description = description,
+            ),
+            operations,
+        )
+    }
+
+    private fun addCatalogPlugin(
+        project: VirtualProject,
+        plugin: CatalogPlugin,
+        description: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val catalogRelative = CATALOG_FILE
+        val catalogText = project.read(catalogRelative)
+            ?: throw GenerationConflictException("File not found: $catalogRelative")
+        if (countOccurrences(catalogText, "[plugins]") != 1) {
+            throw GenerationConflictException("Version Catalog is missing a unique [plugins] section: $catalogRelative")
+        }
+        val catalog = GradleFileParser.parseCatalog(catalogText)
+        val normalizedAlias = plugin.alias.replace('-', '.')
+        val byAlias = catalog.plugins.filter { it.normalizedAlias == normalizedAlias }
+        val byId = catalog.plugins.filter { it.coordinate == plugin.id }
+        if (byAlias.isNotEmpty() || byId.isNotEmpty()) {
+            val compatible = byAlias.size == 1 &&
+                byId.size == 1 &&
+                byAlias.single().alias == byId.single().alias &&
+                byAlias.single().coordinate == plugin.id &&
+                byAlias.single().version == plugin.version &&
+                project.containsLine(catalogRelative, plugin.tomlLine())
+            if (compatible) {
+                return
+            }
+            val conflict = byAlias.firstOrNull() ?: byId.first()
+            throw GenerationConflictException(
+                "Version Catalog plugin entry '${conflict.alias}' (${conflict.coordinate ?: "unknown"}, " +
+                    "version ${conflict.version ?: "unknown"}) conflicts with '${plugin.alias}' " +
+                    "(${plugin.id}:${plugin.version}).",
+            )
+        }
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertAfter(
+                relativePath = catalogRelative,
+                anchor = "[plugins]",
+                text = "\n" + plugin.tomlLine(),
+                description = description,
+            ),
+            operations,
+        )
+    }
+
+    private fun addPluginApply(
+        project: VirtualProject,
+        prefix: String,
+        plugin: CatalogPlugin,
+        displayName: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val buildRelative = "${prefix}build.gradle.kts"
+        val buildText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val accessor = "libs.plugins.${plugin.alias.replace('-', '.')}"
+        val line = "    alias($accessor)"
+        if (project.containsLine(buildRelative, line)) {
+            return
+        }
+        if (Regex("""alias\s*\(\s*${Regex.escape(accessor)}\s*\)""").containsMatchIn(buildText)) {
+            throw GenerationConflictException(
+                "$buildRelative declares plugin $accessor in an unexpected form; cannot apply $displayName.",
+            )
+        }
+        if (Regex("""\bid\s*\(\s*["']${Regex.escape(plugin.id)}["']\s*\)""").containsMatchIn(buildText)) {
+            throw GenerationConflictException(
+                "$buildRelative applies plugin '${plugin.id}' directly in an unexpected form; cannot apply $displayName safely.",
+            )
+        }
+        val anchorLine = findAndroidApplicationPluginLine(buildText, buildRelative)
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertAfter(
+                relativePath = buildRelative,
+                anchor = anchorLine,
+                text = "\n    alias($accessor)",
+                description = "Apply $displayName plugin",
+            ),
+            operations,
+        )
+    }
+
+    private fun removePluginApply(
+        project: VirtualProject,
+        prefix: String,
+        plugin: CatalogPlugin,
+        displayName: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val buildRelative = "${prefix}build.gradle.kts"
+        val buildText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val accessor = "libs.plugins.${plugin.alias.replace('-', '.')}"
+        val line = "    alias($accessor)"
+        if (project.containsLine(buildRelative, line)) {
+            removeLine(project, buildRelative, line, "Remove $displayName plugin ${plugin.alias}", operations)
+        } else if (
+            Regex("""alias\s*\(\s*${Regex.escape(accessor)}\s*\)""").containsMatchIn(buildText) ||
+            Regex("""\bid\s*\(\s*["']${Regex.escape(plugin.id)}["']\s*\)""").containsMatchIn(buildText)
+        ) {
+            throw GenerationConflictException(
+                "$buildRelative declares plugin ${plugin.alias} in an unexpected form; cannot safely remove $displayName.",
+            )
+        }
+    }
+
+    private fun addDependencies(
+        project: VirtualProject,
+        prefix: String,
+        displayName: String,
+        expressions: List<String>,
+        reusableAliases: Set<String>,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val buildRelative = "${prefix}build.gradle.kts"
+        val buildText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val linesToAdd = mutableListOf<String>()
+        for (expression in expressions) {
+            val accessor = Regex("""libs\.[A-Za-z0-9_.]+""").find(expression)?.value
+                ?: error("Dependency expression has no library accessor: $expression")
+            val line = "    $expression"
+            if (project.containsLine(buildRelative, line)) {
+                if (accessorAlias(accessor) in reusableAliases) {
+                    continue
+                }
+                throw GenerationConflictException(
+                    "$buildRelative already declares '$line'; cannot add $displayName safely.",
+                )
+            }
+            if (referencesAccessor(buildText, accessor)) {
+                throw GenerationConflictException(
+                    "$buildRelative references $accessor in an unexpected form; cannot add $displayName safely.",
+                )
+            }
+            linesToAdd.add(expression)
+        }
+        if (linesToAdd.isEmpty()) {
+            return
+        }
+        val anchor = findDependenciesAnchor(buildText, buildRelative)
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertAfter(
+                relativePath = buildRelative,
+                anchor = anchor,
+                text = "\n" + linesToAdd.joinToString("\n") { "    $it" },
+                description = "Add $displayName dependencies",
+            ),
+            operations,
+        )
+    }
+
+    private fun removeDependencyLine(
+        project: VirtualProject,
+        buildRelative: String,
+        expression: String,
+        displayName: String,
+        targetAliases: Set<String>,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val accessor = Regex("""libs\.[A-Za-z0-9_.]+""").find(expression)?.value
+        if (accessor != null && accessorAlias(accessor) in targetAliases) {
+            return
+        }
+        val buildText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val line = "    $expression"
+        if (project.containsLine(buildRelative, line)) {
+            removeLine(project, buildRelative, line, "Remove $displayName dependency $expression", operations)
+        } else if (accessor != null && referencesAccessor(buildText, accessor)) {
+            throw GenerationConflictException(
+                "$buildRelative references $accessor in an unexpected form; cannot safely remove $displayName.",
+            )
+        }
+    }
+
+    private fun addFirebaseBuildScript(
+        project: VirtualProject,
+        prefix: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val buildRelative = "${prefix}build.gradle.kts"
+        val buildText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        if (
+            buildText.contains("MissingGoogleServicesStrategy") ||
+            Regex("""\bgoogleServices\s*\{""").containsMatchIn(buildText)
+        ) {
+            throw GenerationConflictException(
+                "$buildRelative already contains Google Services configuration in an unexpected form; " +
+                    "cannot add Firebase safely.",
+            )
+        }
+        requireUniqueLine(buildText, "plugins {", buildRelative)
+        requireUniqueAnchor(buildText, "plugins {", buildRelative)
+        requireUniqueLine(buildText, "android {", buildRelative)
+        requireUniqueAnchor(buildText, "android {", buildRelative)
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertBefore(
+                relativePath = buildRelative,
+                anchor = "plugins {",
+                text = GOOGLE_SERVICES_IMPORT + "\n\n",
+                description = "Add Google Services import",
+            ),
+            operations,
+        )
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertBefore(
+                relativePath = buildRelative,
+                anchor = "android {",
+                text = GOOGLE_SERVICES_BLOCK + "\n\n",
+                description = "Configure Google Services missing-file strategy",
+            ),
+            operations,
+        )
+    }
+
+    private fun removeFirebaseBuildScript(
+        project: VirtualProject,
+        prefix: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val buildRelative = "${prefix}build.gradle.kts"
+        val initialText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val googleServicesBlock = withFileNewlines(GOOGLE_SERVICES_BLOCK + "\n\n", initialText)
+        if (countOccurrences(initialText, googleServicesBlock) == 1) {
+            replaceUnique(
+                project,
+                buildRelative,
+                googleServicesBlock,
+                "",
+                "Remove Google Services configuration",
+                operations,
+            )
+        } else if (
+            initialText.contains("googleServices") ||
+            initialText.contains("MissingGoogleServicesStrategy")
+        ) {
+            throw GenerationConflictException(
+                "$buildRelative Google Services configuration was modified; cannot safely remove Firebase.",
+            )
+        }
+        val text = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val importBlock = withFileNewlines(GOOGLE_SERVICES_IMPORT + "\n\n", text)
+        if (countOccurrences(text, importBlock) == 1) {
+            replaceUnique(project, buildRelative, importBlock, "", "Remove Google Services import", operations)
+        } else if (text.contains("MissingGoogleServicesStrategy")) {
+            throw GenerationConflictException(
+                "$buildRelative Google Services import was modified; cannot safely remove Firebase.",
+            )
+        }
+    }
+
+    private fun addSupabaseBuildScript(
+        project: VirtualProject,
+        prefix: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val buildRelative = "${prefix}build.gradle.kts"
+        val initialText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        for (token in SUPABASE_RESERVED_TOKENS) {
+            if (initialText.contains(token)) {
+                throw GenerationConflictException(
+                    "$buildRelative already contains '$token'; cannot add Supabase configuration safely.",
+                )
+            }
+        }
+        requireUniqueLine(initialText, "plugins {", buildRelative)
+        requireUniqueAnchor(initialText, "plugins {", buildRelative)
+        requireUniqueLine(initialText, "android {", buildRelative)
+        requireUniqueAnchor(initialText, "android {", buildRelative)
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertBefore(
+                relativePath = buildRelative,
+                anchor = "plugins {",
+                text = SUPABASE_PROPERTIES_IMPORT + "\n\n",
+                description = "Add Properties import for local.properties helper",
+            ),
+            operations,
+        )
+        applyAndAdd(
+            project,
+            GenerationOperation.InsertBefore(
+                relativePath = buildRelative,
+                anchor = "android {",
+                text = SUPABASE_LOCAL_PROPERTY_HELPER + "\n\n",
+                description = "Add local.properties BuildConfig helper",
+            ),
+            operations,
+        )
+
+        val fieldsText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val newline = newlineOf(fieldsText)
+        val (defaultStart, defaultEnd) = findBlockLines(fieldsText, "defaultConfig {", buildRelative, "defaultConfig")
+        val fieldLines = fieldsText.split(newline)
+        val defaultBlock = fieldLines.subList(defaultStart, defaultEnd + 1).joinToString(newline)
+        if (countOccurrences(fieldsText, defaultBlock) != 1) {
+            throw GenerationConflictException("Ambiguous defaultConfig block in $buildRelative.")
+        }
+        val defaultReplacement = (
+            fieldLines.subList(defaultStart, defaultEnd) +
+                SUPABASE_BUILD_CONFIG_FIELDS +
+                fieldLines[defaultEnd]
+            ).joinToString(newline)
+        applyAndAdd(
+            project,
+            GenerationOperation.ReplaceText(
+                relativePath = buildRelative,
+                anchor = defaultBlock,
+                replacement = defaultReplacement,
+                description = "Add Supabase BuildConfig fields",
+            ),
+            operations,
+        )
+
+        val featuresText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        if (featuresText.lines().any { it.contains("buildFeatures") }) {
+            val composeBlock = withFileNewlines(COMPOSE_BUILD_FEATURES_BLOCK, featuresText)
+            if (countOccurrences(featuresText, composeBlock) != 1) {
+                throw GenerationConflictException(
+                    "$buildRelative buildFeatures block has an unexpected form; cannot enable BuildConfig safely.",
+                )
+            }
+            applyAndAdd(
+                project,
+                GenerationOperation.ReplaceText(
+                    relativePath = buildRelative,
+                    anchor = composeBlock,
+                    replacement = withFileNewlines(MERGED_BUILD_FEATURES_BLOCK, featuresText),
+                    description = "Enable BuildConfig in buildFeatures",
+                ),
+                operations,
+            )
+        } else {
+            val compileBlock = withFileNewlines(COMPILE_OPTIONS_BLOCK, featuresText)
+            if (countOccurrences(featuresText, compileBlock) != 1) {
+                throw GenerationConflictException(
+                    "Could not find the expected compileOptions block in $buildRelative; " +
+                        "cannot create a buildFeatures block safely.",
+                )
+            }
+            applyAndAdd(
+                project,
+                GenerationOperation.ReplaceText(
+                    relativePath = buildRelative,
+                    anchor = compileBlock,
+                    replacement = compileBlock + withFileNewlines(XML_BUILD_FEATURES_BLOCK, featuresText),
+                    description = "Create buildFeatures block with buildConfig enabled",
+                ),
+                operations,
+            )
+        }
+
+        val desugarText = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val compileBlock = withFileNewlines(COMPILE_OPTIONS_BLOCK, desugarText)
+        if (countOccurrences(desugarText, compileBlock) != 1) {
+            throw GenerationConflictException(
+                "Could not find the expected compileOptions block in $buildRelative; " +
+                    "cannot enable core library desugaring safely.",
+            )
+        }
+        val desugarBlock = listOf(
+            "    compileOptions {",
+            "        sourceCompatibility = JavaVersion.VERSION_17",
+            "        targetCompatibility = JavaVersion.VERSION_17",
+            "        isCoreLibraryDesugaringEnabled = true",
+            "    }",
+        ).joinToString(newlineOf(desugarText))
+        applyAndAdd(
+            project,
+            GenerationOperation.ReplaceText(
+                relativePath = buildRelative,
+                anchor = compileBlock,
+                replacement = desugarBlock,
+                description = "Enable core library desugaring",
+            ),
+            operations,
+        )
+    }
+
+    private fun removeSupabaseBuildScript(
+        project: VirtualProject,
+        prefix: String,
+        operations: MutableList<GenerationOperation>,
+    ) {
+        val buildRelative = "${prefix}build.gradle.kts"
+        var text = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val desugarLine = "        isCoreLibraryDesugaringEnabled = true"
+        if (project.containsLine(buildRelative, desugarLine)) {
+            removeLine(project, buildRelative, desugarLine, "Remove core library desugaring", operations)
+        } else if (text.contains("isCoreLibraryDesugaringEnabled")) {
+            throw GenerationConflictException(
+                "$buildRelative core library desugaring was modified; cannot safely remove Supabase.",
+            )
+        }
+        for (fieldLine in SUPABASE_BUILD_CONFIG_FIELDS) {
+            text = project.read(buildRelative)
+                ?: throw GenerationConflictException("File not found: $buildRelative")
+            if (project.containsLine(buildRelative, fieldLine)) {
+                removeLine(project, buildRelative, fieldLine, "Remove Supabase BuildConfig field", operations)
+            } else if (text.contains("SUPABASE_URL") || text.contains("SUPABASE_ANON_KEY")) {
+                throw GenerationConflictException(
+                    "$buildRelative Supabase BuildConfig fields were modified; cannot safely remove Supabase.",
+                )
+            }
+        }
+        text = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val helperBlock = withFileNewlines(SUPABASE_LOCAL_PROPERTY_HELPER + "\n\n", text)
+        if (countOccurrences(text, helperBlock) == 1) {
+            replaceUnique(project, buildRelative, helperBlock, "", "Remove local.properties helper", operations)
+        } else if (text.contains("localProperty")) {
+            throw GenerationConflictException(
+                "$buildRelative local.properties helper was modified; cannot safely remove Supabase.",
+            )
+        }
+        text = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val importBlock = withFileNewlines(SUPABASE_PROPERTIES_IMPORT + "\n\n", text)
+        if (countOccurrences(text, importBlock) == 1) {
+            replaceUnique(
+                project,
+                buildRelative,
+                importBlock,
+                "",
+                "Remove Properties import for local.properties helper",
+                operations,
+            )
+        } else if (text.contains("java.util.Properties")) {
+            throw GenerationConflictException(
+                "$buildRelative Properties import was modified; cannot safely remove Supabase.",
+            )
+        }
+        text = project.read(buildRelative)
+            ?: throw GenerationConflictException("File not found: $buildRelative")
+        val merged = withFileNewlines(MERGED_BUILD_FEATURES_BLOCK, text)
+        val compose = withFileNewlines(COMPOSE_BUILD_FEATURES_BLOCK, text)
+        val xml = withFileNewlines(XML_BUILD_FEATURES_BLOCK, text)
+        when {
+            countOccurrences(text, merged) == 1 -> replaceUnique(
+                project,
+                buildRelative,
+                merged,
+                compose,
+                "Remove buildConfig from buildFeatures",
+                operations,
+            )
+            countOccurrences(text, xml) == 1 -> replaceUnique(
+                project,
+                buildRelative,
+                xml,
+                "",
+                "Remove buildFeatures block",
+                operations,
+            )
+            text.contains("buildConfig = true") -> throw GenerationConflictException(
+                "$buildRelative buildFeatures block was modified; cannot safely remove Supabase.",
+            )
+        }
+    }
+
+    private fun findAndroidApplicationPluginLine(buildText: String, buildRelative: String): String {
+        val prefixes = listOf(
+            "alias(libs.plugins.android.application)",
+            "id(\"com.android.application\")",
+            "id('com.android.application')",
+        )
+        val line = buildText.lines().firstOrNull { rawLine ->
+            val trimmed = rawLine.trim()
+            prefixes.any { trimmed.startsWith(it) }
+        } ?: throw GenerationConflictException(
+            "Could not find the Android application plugin declaration in $buildRelative; " +
+                "cannot apply backend plugins.",
+        )
+        if (countOccurrences(buildText, line) != 1) {
+            throw GenerationConflictException(
+                "Ambiguous Android application plugin declaration in $buildRelative; " +
+                    "cannot apply backend plugins safely.",
+            )
+        }
+        return line
+    }
+
+    private fun requireUniqueLine(text: String, trimmedLine: String, relative: String) {
+        val matches = text.lines().count { it.trim() == trimmedLine }
+        if (matches == 0) {
+            throw GenerationConflictException("Could not find required '$trimmedLine' anchor in $relative.")
+        }
+        if (matches > 1) {
+            throw GenerationConflictException("Ambiguous '$trimmedLine' anchor in $relative.")
+        }
+    }
+
+    private fun requireUniqueAnchor(text: String, anchor: String, relative: String) {
+        if (countOccurrences(text, anchor) != 1) {
+            throw GenerationConflictException("Could not uniquely locate '$anchor' in $relative.")
+        }
+    }
+
+    private fun findBlockLines(
+        text: String,
+        headerTrimmed: String,
+        relative: String,
+        label: String,
+    ): Pair<Int, Int> {
+        val lines = text.split(newlineOf(text))
+        val headers = lines.indices.filter { lines[it].trim() == headerTrimmed }
+        if (headers.size != 1) {
+            throw GenerationConflictException(
+                "Could not find a unique $label block in $relative; cannot edit the build script safely.",
+            )
+        }
+        val start = headers.single()
+        var depth = 0
+        for (index in start until lines.size) {
+            val line = lines[index]
+            depth += line.count { it == '{' } - line.count { it == '}' }
+            if (index == start && depth <= 0) {
+                throw GenerationConflictException("$label block in $relative has an unexpected form.")
+            }
+            if (index > start && depth == 0) {
+                return start to index
+            }
+            if (depth < 0) {
+                break
+            }
+        }
+        throw GenerationConflictException("Could not find the end of the $label block in $relative.")
+    }
+
+    private fun newlineOf(text: String): String = if (text.contains("\r\n")) "\r\n" else "\n"
+
+    private fun withFileNewlines(value: String, text: String): String {
+        val normalized = value.replace("\r\n", "\n")
+        return if (text.contains("\r\n")) normalized.replace("\n", "\r\n") else normalized
+    }
+
+    private fun firebaseProviderSource(packageName: String): String =
+        """
+        package $packageName.data.backend
+
+        import com.google.firebase.auth.FirebaseAuth
+        import com.google.firebase.firestore.FirebaseFirestore
+
+        object FirebaseProvider {
+            fun auth(): FirebaseAuth = FirebaseAuth.getInstance()
+
+            fun firestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
+        }
+        """.trimIndent() + "\n"
+
+    private fun firebaseSampleRepositorySource(packageName: String): String =
+        """
+        package $packageName.data.backend
+
+        import com.google.firebase.auth.FirebaseAuth
+        import com.google.firebase.firestore.DocumentSnapshot
+        import com.google.firebase.firestore.FirebaseFirestore
+        import com.google.firebase.firestore.snapshots
+        import kotlinx.coroutines.flow.Flow
+
+        class FirebaseSampleRepository(
+            private val auth: FirebaseAuth,
+            private val firestore: FirebaseFirestore,
+        ) {
+            fun observeSample(id: String): Flow<DocumentSnapshot> =
+                firestore.collection("sample_items").document(id).snapshots()
+
+            fun currentUserId(): String? = auth.currentUser?.uid
+        }
+        """.trimIndent() + "\n"
+
+    private fun supabaseProviderSource(packageName: String): String =
+        """
+        package $packageName.data.backend
+
+        import $packageName.BuildConfig
+        import io.github.jan.supabase.SupabaseClient
+        import io.github.jan.supabase.auth.Auth
+        import io.github.jan.supabase.createSupabaseClient
+        import io.github.jan.supabase.postgrest.Postgrest
+
+        class SupabaseProvider(
+            url: String = BuildConfig.SUPABASE_URL,
+            key: String = BuildConfig.SUPABASE_ANON_KEY,
+        ) {
+            val client: SupabaseClient = createSupabaseClient(url, key) {
+                install(Auth)
+                install(Postgrest)
+            }
+        }
+        """.trimIndent() + "\n"
+
+    private fun supabaseSampleRepositorySource(packageName: String): String =
+        """
+        package $packageName.data.backend
+
+        import io.github.jan.supabase.SupabaseClient
+        import io.github.jan.supabase.postgrest.from
+        import io.github.jan.supabase.postgrest.postgrest
+        import kotlinx.serialization.Serializable
+
+        @Serializable
+        data class SampleItem(
+            val id: Long? = null,
+            val name: String = "",
+        )
+
+        class SupabaseSampleRepository(private val client: SupabaseClient) {
+            suspend fun listSampleItems(): List<SampleItem> =
+                client.postgrest.from("sample_items").select().decodeList<SampleItem>()
+        }
+        """.trimIndent() + "\n"
 
     private fun stateManagementSpec(option: StateManagementOption): StateManagementSpec? = when (option) {
         StateManagementOption.NONE -> null
@@ -784,6 +1775,84 @@ class StructureSetupPlanner(
     )
 
     private companion object {
+        const val CATALOG_FILE = "gradle/libs.versions.toml"
+        const val GOOGLE_SERVICES_IMPORT =
+            "import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy"
+        const val COMPILE_OPTIONS_BLOCK =
+            "    compileOptions {\n" +
+                "        sourceCompatibility = JavaVersion.VERSION_17\n" +
+                "        targetCompatibility = JavaVersion.VERSION_17\n" +
+                "    }"
+        const val COMPOSE_BUILD_FEATURES_BLOCK =
+            "    buildFeatures {\n" +
+                "        compose = true\n" +
+                "    }"
+        const val MERGED_BUILD_FEATURES_BLOCK =
+            "    buildFeatures {\n" +
+                "        compose = true\n" +
+                "        buildConfig = true\n" +
+                "    }"
+        const val XML_BUILD_FEATURES_BLOCK =
+            "\n    buildFeatures {\n" +
+                "        buildConfig = true\n" +
+                "    }"
+
+        val FIREBASE_BOM = CatalogLibrary("firebase-bom", "com.google.firebase:firebase-bom", "35.3.0")
+        val FIREBASE_AUTH = CatalogLibrary("firebase-auth", "com.google.firebase:firebase-auth")
+        val FIREBASE_FIRESTORE = CatalogLibrary("firebase-firestore", "com.google.firebase:firebase-firestore")
+        val FIREBASE_LIBRARIES = listOf(FIREBASE_BOM, FIREBASE_AUTH, FIREBASE_FIRESTORE)
+        val FIREBASE_DEPENDENCIES = listOf(
+            "implementation(platform(libs.firebase.bom))",
+            "implementation(libs.firebase.auth)",
+            "implementation(libs.firebase.firestore)",
+        )
+        val GOOGLE_SERVICES_PLUGIN = CatalogPlugin("google-services", "com.google.gms.google-services", "4.6.0")
+
+        val SUPABASE_BOM = CatalogLibrary("supabase-bom", "io.github.jan-tennert.supabase:bom", "3.8.0")
+        val SUPABASE_AUTH = CatalogLibrary("supabase-auth", "io.github.jan-tennert.supabase:auth-kt")
+        val SUPABASE_POSTGREST = CatalogLibrary("supabase-postgrest", "io.github.jan-tennert.supabase:postgrest-kt")
+        val DESUGAR_JDK_LIBS = CatalogLibrary("desugar-jdk-libs", "com.android.tools:desugar_jdk_libs", "2.1.5")
+        val KTOR_CLIENT_OKHTTP = CatalogLibrary("ktor-client-okhttp", "io.ktor:ktor-client-okhttp", "3.5.4")
+        val SUPABASE_BASE_LIBRARIES = listOf(SUPABASE_BOM, SUPABASE_AUTH, SUPABASE_POSTGREST, DESUGAR_JDK_LIBS)
+        val SUPABASE_LIBRARIES = SUPABASE_BASE_LIBRARIES + KTOR_CLIENT_OKHTTP
+        val SUPABASE_DEPENDENCIES = listOf(
+            "implementation(platform(libs.supabase.bom))",
+            "implementation(libs.supabase.auth)",
+            "implementation(libs.supabase.postgrest)",
+            "implementation(libs.ktor.client.okhttp)",
+            "coreLibraryDesugaring(libs.desugar.jdk.libs)",
+        )
+        val KOTLIN_SERIALIZATION_PLUGIN = CatalogPlugin(
+            "kotlin-serialization",
+            "org.jetbrains.kotlin.plugin.serialization",
+            "2.4.10",
+        )
+        val GOOGLE_SERVICES_BLOCK =
+            "googleServices {\n" +
+                "    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN\n" +
+                "}"
+        const val SUPABASE_PROPERTIES_IMPORT = "import java.util.Properties"
+        val SUPABASE_LOCAL_PROPERTY_HELPER =
+            "fun localProperty(name: String): String {\n" +
+                "    val file = rootProject.file(\"local.properties\")\n" +
+                "    if (!file.exists()) return \"\"\n" +
+                "    val properties = Properties()\n" +
+                "    file.inputStream().use { properties.load(it) }\n" +
+                "    return properties.getProperty(name).orEmpty().trim()\n" +
+                "}"
+        val SUPABASE_BUILD_CONFIG_FIELDS = listOf(
+            "        buildConfigField(\"String\", \"SUPABASE_URL\", \"\\\"\${localProperty(\"supabase.url\")}\\\"\")",
+            "        buildConfigField(\"String\", \"SUPABASE_ANON_KEY\", \"\\\"\${localProperty(\"supabase.anonKey\")}\\\"\")",
+        )
+        val SUPABASE_RESERVED_TOKENS = listOf(
+            "localProperty",
+            "java.util.Properties",
+            "SUPABASE_URL",
+            "SUPABASE_ANON_KEY",
+            "buildConfig = true",
+            "isCoreLibraryDesugaringEnabled",
+        )
+
         val LIFECYCLE_VIEWMODEL_KTX = CatalogLibrary(
             "lifecycle-viewmodel-ktx",
             "androidx.lifecycle:lifecycle-viewmodel-ktx",
