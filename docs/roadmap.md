@@ -17,7 +17,7 @@ This roadmap describes **strategic phases, outcomes, and exit criteria**. It int
 | Phase 7 | Safe Remediation and Guided Selection (complete; deterministic `doctor --fix` remediation catalogue, guided selection/reconfiguration for database, networking, DI, state management, schema v3, safe re-run changes) | **Implemented** |
 | Phase 8 | Extended State Management Options (complete; catalogue v2 adds Orbit MVI, Molecule, and Ballast beyond `viewmodel`; Circuit rejected; MVIKotlin, Mavericks, and Decompose deferred; automated tests, PTY smoke, docs/matrix, and Windows real builds verified; macOS real builds for catalogue v2 not executed) | **Implemented** |
 | Phase 9 | Firebase, Supabase, and Backend Support (complete; catalogue v3 `backend` group `none`/`firebase`/`supabase`, schema v4 + `config-v3-to-v4-backend`, zero-secret config, tests/PTY/docs and Windows real builds verified; macOS backend real builds not executed) | **Implemented** |
-| Phase 10 | Gradle Plugin and Distribution (contract defined `ACLI-051` 2026-12-27; multi-module refactor complete `ACLI-052` 2026-12-27; implementation pending `ACLI-053`–`ACLI-054`; `acli-core`/`acli-cli`/`acli-gradle-plugin` split, Gradle plugin tasks for existing Android Studio projects, Gradle Plugin Portal/Maven Central publishing, TestKit + real-build verification) | **Planned** |
+| Phase 10 | Gradle Plugin and Distribution (contract defined `ACLI-051`, multi-module refactor complete `ACLI-052`, plugin tasks/extension complete `ACLI-053` on 2026-12-27; publishing/end-to-end verification pending `ACLI-054`; `acli-core`/`acli-cli`/`acli-gradle-plugin` split, Gradle plugin tasks for existing Android Studio projects, Gradle Plugin Portal/Maven Central publishing, TestKit + real-build verification) | **Planned** |
 
 A phase is complete only when its exit criteria are met and the corresponding work is recorded with evidence in [TASK.md](../TASK.md). Phases may overlap at their edges, but each phase builds on the previous one.
 
@@ -322,7 +322,7 @@ A phase is complete only when its exit criteria are met and the corresponding wo
 
 ## Phase 10 — Gradle Plugin and Distribution
 
-**Status: Contract defined (`ACLI-051`) and multi-module refactor complete (`ACLI-052`) on 2026-12-27; plugin tasks/publishing verification pending (`ACLI-053`–`ACLI-054`).** Contract: [specifications/gradle-plugin.md](specifications/gradle-plugin.md). Tasks are queued in [TASK.md](../TASK.md).
+**Status: Contract defined (`ACLI-051`), multi-module refactor complete (`ACLI-052`), and plugin tasks/extension complete (`ACLI-053`) on 2026-12-27; publishing/end-to-end verification pending (`ACLI-054`).** Contract: [specifications/gradle-plugin.md](specifications/gradle-plugin.md). Tasks are queued in [TASK.md](../TASK.md).
 
 **Outcome:** Existing Gradle/Android Studio projects can consume ACLI through their own Gradle wrapper via a published Gradle plugin (`./gradlew acliSetup ...`, `acliDoctorFix`, `acliValidate`, `acliMigrate`), with publishable core/CLI artifacts and a release pipeline that preserves the existing CLI, safety, non-interactive, and zero-secret contracts.
 

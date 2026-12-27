@@ -119,7 +119,7 @@ The `build` task succeeding does not mean tests ran or passed; check the test ta
 
 - `:acli-core` — `wendev.acli.core.*` (domain, common, configuration, application) and `wendev.acli.engines.*`; no Clikt/Mordant/AGP dependencies; JVM 17 bytecode; `maven-publish` (`io.github.wendevlife:acli-core`).
 - `:acli-cli` — `wendev.acli.cli.*`, `Main.kt`, `AcliVersion.kt`, resources (`acli.properties`, version expanded at build time); depends on `:acli-core` + Clikt/Mordant; JVM 21; `maven-publish` (`io.github.wendevlife:acli-cli`).
-- `:acli-gradle-plugin` — `wendev.acli.gradle.*` (`AcliPlugin`, `AcliExtension` skeleton; plugin id `wendev.acli`); `java-gradle-plugin`; depends on `:acli-core` + Gradle API; JVM 17 bytecode; tasks land in `ACLI-053`.
+- `:acli-gradle-plugin` — `wendev.acli.gradle.*` (`AcliPlugin`, `AcliExtension`, `AcliSetupTask`, `AcliDoctorFixTask`, `AcliValidateTask`, `AcliMigrateTask`; plugin id `wendev.acli`); `java-gradle-plugin`; depends on `:acli-core` + Gradle API; JVM 17 bytecode; TestKit functional tests (`AcliGradlePluginFunctionalTest`).
 - Root `acli` — `application` plugin aggregator/distribution (`bin/acli`, `bin/acli.bat`, `lib/*.jar`, `releaseArtifacts`, `SHA256SUMS`); depends on `:acli-cli` to keep the distribution paths unchanged.
 - The architecture in [docs/architecture.md](../architecture.md) still proposes areas under `apps/`, `core/`, `engines/`, and `integrations/`. Additional modules are created progressively only when real code and clear dependency boundaries justify them; `core/domain` stays free of I/O/CLI/Android dependencies, engines never depend on the CLI, and no module applies AGP.
 

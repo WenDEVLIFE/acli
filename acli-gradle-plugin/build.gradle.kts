@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":acli-core"))
 
     testImplementation(libs.kotlin.test)
+    testImplementation(gradleTestKit())
 }
 
 gradlePlugin {

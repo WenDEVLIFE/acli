@@ -1,6 +1,6 @@
 # ACLI Gradle Plugin and Distribution Contract
 
-> **Status: Design contract defined in `ACLI-051` (2026-12-27); implementation tracked by `ACLI-052`–`ACLI-054`. Not implemented yet.** This document defines how existing Gradle/Android Studio projects consume ACLI through a Gradle plugin, the module/publishing layout, the task and configuration surface, compatibility, and verification. It adds no code changes by itself; the CLI distribution and the Phase 7–9 contracts remain unchanged.
+> **Status: Design contract defined in `ACLI-051` (2026-12-27); multi-module build (`ACLI-052`) and plugin tasks/extension (`ACLI-053`) implemented 2026-12-27; publishing/end-to-end verification tracked by `ACLI-054`.** This document defines how existing Gradle/Android Studio projects consume ACLI through a Gradle plugin, the module/publishing layout, the task and configuration surface, compatibility, and verification. It adds no code changes by itself; the CLI distribution and the Phase 7–9 contracts remain unchanged.
 
 ## Purpose and outcome
 
@@ -41,6 +41,14 @@ The plugin applies the same deterministic core (`acli-core`) used by the CLI: st
 | Publishing channels | Gradle Plugin Portal (plugin marker + plugin artifact) and Maven Central (`acli-core`, `acli-cli`, plugin artifact) with owner-provided secrets; GitHub Packages rejected as a public consumer channel |
 | Compatibility | Gradle `9.6.0`–`9.9.x`, AGP `9.3.0`–`9.5.3`, Kotlin DSL + Version Catalog (`gradle/libs.versions.toml`), Kotlin `2.4.10` baseline, JDK 17+ Gradle daemon for the plugin (JDK 21 tested; CLI launcher keeps its Java 21 requirement), macOS / Windows / Linux |
 | CLI distribution | unchanged (`bin/acli`, `bin/acli.bat`, `lib/*.jar`, LICENSE/NOTICE, reproducible zip/tar, `SHA256SUMS`, `releaseArtifacts`) |
+
+## Implementation status (`ACLI-053`, 2026-12-27)
+
+- `acli-gradle-plugin/src/main/kotlin/wendev/acli/gradle/`: `AcliPlugin` (extension + task registration), `AcliExtension`/`AcliStructureExtension`, `AcliTask` base (`projectRoot` DirectoryProperty, `dryRun` input, config-cache-safe), `AcliSetupTask`, `AcliDoctorFixTask`, `AcliValidateTask`, `AcliMigrateTask`.
+- Tasks are annotated `@DisableCachingByDefault`, always run, never spawn Gradle, and map one-to-one to the core services (`SetupService`, `RemediationService`, `ValidateProjectService`, `MigrateProjectService`).
+- Functional coverage: `AcliGradlePluginFunctionalTest` (8 Gradle TestKit tests) covers setup apply/no-op/configuration cache, extension DSL + property override + dry-run, hand-edited conflict refusal, invalid options, non-Android refusal, `acliDoctorFix` preview/apply/rerun, `acliMigrate` preview/apply/backup/rerun, and `acliValidate` clean/blocking.
+- Real-project smoke (2026-12-27, macOS, Android Studio project copy AGP `9.3.0`/Gradle `9.9.3`, plugin from `mavenLocal`): `acliSetup -Pacli.stateManagement=orbit --dry-run` (dry-run preview, config cache stored), apply (configuration cache reused), no-op rerun, `acliValidate` clean, `acliMigrate` current no-op, `acliDoctorFix` preview/apply/no-op, and `assembleDebug testDebugUnitTest` → `BUILD SUCCESSFUL`.
+- Pending (`ACLI-054`): Gradle Plugin Portal/Maven Central publishing pipeline, TestKit compatibility matrix across Gradle/AGP versions, cross-platform real-build verification, docs/release runbook closeout.
 
 ## Module layout and coordinates
 
