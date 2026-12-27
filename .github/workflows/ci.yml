@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          report_files=(build/test-results/test/TEST-*.xml)
+          report_files=(build/test-results/test/TEST-*.xml */build/test-results/test/TEST-*.xml)
           if [ ${#report_files[@]} -eq 0 ]; then
             echo "::error::No test results were produced. The test task likely reported NO-SOURCE."
             exit 1

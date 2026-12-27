@@ -1,11 +1,10 @@
 import java.security.MessageDigest
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
     application
 }
 
-group = "wendev.acli"
+group = "io.github.wendevlife"
 
 val releaseVersion = providers.gradleProperty("releaseVersion")
 if (releaseVersion.isPresent) {
@@ -16,15 +15,22 @@ if (releaseVersion.isPresent) {
 }
 version = releaseVersion.orElse("1.0-SNAPSHOT").get()
 
+allprojects {
+    group = rootProject.group
+    version = rootProject.version
+
+    tasks.withType<org.gradle.api.tasks.bundling.AbstractArchiveTask>().configureEach {
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+    }
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    implementation(libs.clikt)
-    implementation(libs.mordant)
-
-    testImplementation(libs.kotlin.test)
+    implementation(project(":acli-cli"))
 }
 
 application {
@@ -40,23 +46,10 @@ distributions {
     }
 }
 
-kotlin {
-    jvmToolchain(21)
-}
-
-tasks.test {
-    useJUnitPlatform()
-}
-
-tasks.processResources {
-    filesMatching("acli.properties") {
-        expand("version" to project.version)
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
     }
-}
-
-tasks.withType<org.gradle.api.tasks.bundling.AbstractArchiveTask>().configureEach {
-    isPreserveFileTimestamps = false
-    isReproducibleFileOrder = true
 }
 
 val releaseChecksums by tasks.registering {
