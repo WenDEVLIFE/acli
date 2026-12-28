@@ -138,11 +138,13 @@ Fix applied for `v1.2.1`:
 - Local verification on Windows (JDK 21):
   - `.\gradlew.bat test --console=plain` → `BUILD SUCCESSFUL`, 284 tests, 0 failures (`acli-core` 190/26 suites, `acli-cli` 85/13 suites, `acli-gradle-plugin` 9/1 suite).
   - `.\gradlew.bat publishToMavenLocal "-PreleaseVersion=1.2.1" --console=plain` → `BUILD SUCCESSFUL`; produced `io/github/wendevlife/acli-core/1.2.1/acli-core-1.2.1.pom`, `io/github/wendevlife/acli-gradle-plugin/1.2.1/acli-gradle-plugin-1.2.1.pom`, and marker `io/github/wendevlife/acli/io.github.wendevlife.acli.gradle.plugin/1.2.1/io.github.wendevlife.acli.gradle.plugin-1.2.1.pom` declaring plugin id `io.github.wendevlife.acli` (`groupId io.github.wendevlife.acli`, `artifactId io.github.wendevlife.acli.gradle.plugin`, version `1.2.1`, dependency on `io.github.wendevlife:acli-gradle-plugin:1.2.1`). The old `wendev/acli/wendev.acli.gradle.plugin/1.2.1` marker was not recreated.
-- Not yet verified: Portal/Central upload for `v1.2.1` (pending pushing the `v1.2.1` tag with owner publish secrets configured).
+- Release `v1.2.1` (2026-12-28, commit `e82b05b`): tag pushed; Release workflow run [52147125007](https://github.com/WenDEVLIFE/acli/actions/runs/52147125007) succeeded (release job + publish job [161250028931](https://github.com/WenDEVLIFE/acli/actions/runs/52147125007/job/161250028931)); GitHub release published with `acli-1.2.1.zip`, `acli-1.2.1.tar`, and `SHA256SUMS`.
+  - **Maven Central: published.** NMCP uploaded deployment bundle `9b2180e8-99af-4a9e-9e3b-416303d4d419` with `publishingType=AUTOMATIC`; verified live on Maven Central (`repo1.maven.org`): `io.github.wendevlife:acli-core:1.2.1`, `io.github.wendevlife:acli-cli:1.2.1`, `io.github.wendevlife:acli-gradle-plugin:1.2.1`, and marker `io.github.wendevlife.acli:io.github.wendevlife.acli.gradle.plugin:1.2.1`. The marker POM PGP signature verified with the signing key, and a clean consumer project with `pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }` + `id("io.github.wendevlife.acli") version "1.2.1"` resolved the plugin (`gradlew.bat tasks` → `BUILD SUCCESSFUL`).
+  - **Gradle Plugin Portal: submitted for approval.** `publishPlugins` succeeded and reported that the new plugin `io.github.wendevlife.acli` was submitted for approval by Gradle engineers (processing takes a few days; notification by email). Marker resolution through the default `gradlePluginPortal()` repository becomes available after that approval.
 
 ## Limitations and not-verified items
 
-- **Actual upload not executed in this session:** no Gradle Plugin Portal or Maven Central credentials were configured; publish was verified only through `publishToMavenLocal`, `nmcpCheckAggregationFiles`, and the secret-gated release workflow's skip/dry-run paths. First real publish requires the owner actions below.
+- **First real upload timing:** the 2026-12-27 verification session had no publish credentials and covered only `publishToMavenLocal`, `nmcpCheckAggregationFiles`, and the secret-gated workflow's skip/dry-run paths. The first real upload ran on 2026-12-28 with `v1.2.1`: Maven Central is live; Gradle Plugin Portal approval by Gradle engineers is still pending (see the `v1.2.1` section above).
 - **Windows real builds not executed:** Linux is covered by the CI consumer job and macOS by local runs; no Windows host/runner verification of the plugin consumer flow was performed. TestKit consumers run on the current Gradle runtime; Gradle `9.6.0` and `9.9.3` are covered by the macOS consumer/Studio runs.
 - **Javadoc jars are minimal:** Kotlin sources have no Java Javadoc, so generated `*-javadoc.jar` files contain only `META-INF/MANIFEST.MF`; Maven Central requires the classifier to exist.
 - **TestKit fixtures use a stub `com.android.application` plugin** (no AGP runtime dependency); real AGP behavior is covered by the consumer smoke and Studio-project runs.
@@ -151,10 +153,12 @@ Fix applied for `v1.2.1`:
 
 ## Owner actions before first real publish
 
-1. Create a Gradle Plugin Portal API key/secret for the account owning plugin id `io.github.wendevlife.acli`; add `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET`.
-2. Verify the `io.github.wendevlife` namespace (GitHub `WenDEVLIFE`) on Central Portal and generate a token; add `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`.
-3. Provide a PGP signing key + passphrase as `SIGNING_KEY`, `SIGNING_PASSWORD`.
-4. Push a `v<semver>` tag; confirm the `publish-gradle-plugin` job publishes to the Portal and Central, then verify downloaded plugin resolution (`plugins { id("io.github.wendevlife.acli") version "<version>" }`) from a clean consumer project.
+Completed for `v1.2.1` on 2026-12-28 (items 1–4 above remain the checklist for any future reset):
+
+1. ~~Create a Gradle Plugin Portal API key/secret for the account owning plugin id `io.github.wendevlife.acli`; add `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET`.~~ Done (`publishPlugins` accepted; plugin approval pending).
+2. ~~Verify the `io.github.wendevlife` namespace (GitHub `WenDEVLIFE`) on Central Portal and generate a token; add `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`.~~ Done (Central publish accepted).
+3. ~~Provide a PGP signing key + passphrase as `SIGNING_KEY`, `SIGNING_PASSWORD`.~~ Done (signatures verified on Maven Central marker POM).
+4. ~~Push a `v<semver>` tag; confirm the `publish-gradle-plugin` job publishes to the Portal and Central, then verify downloaded plugin resolution (`plugins { id("io.github.wendevlife.acli") version "<version>" }`) from a clean consumer project.~~ Done for `v1.2.1`; Portal-side `plugins { }` resolution waits for Gradle Plugin Portal approval (Maven Central resolution verified).
 
 ## Related documents
 
