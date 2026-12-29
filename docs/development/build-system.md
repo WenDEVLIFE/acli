@@ -10,7 +10,7 @@ ACLI builds with Gradle using the Kotlin DSL and the committed Gradle Wrapper. T
 | Settings plugin | **Implemented** | `org.gradle.toolchains.foojay-resolver-convention` `1.0.0` |
 | Kotlin JVM plugin | **Implemented** | `kotlin("jvm") version "2.4.10"` |
 | JVM toolchain | **Implemented** | `kotlin { jvmToolchain(21) }` |
-| Test task | **Implemented** | `kotlin-test` and JUnit Platform configured; 275 tests execute and pass (CLI, automation contract, inspection, multi-module diagnostics, generator, init, validation, configuration/migration, compatibility, dependency, edit, doctor, generation-plan, generate/integration, generation-matrix, and guided-setup/extended-state-management/backend suites) |
+| Test task | **Implemented** | `kotlin-test` and JUnit Platform configured; 284 tests execute and pass (CLI, automation contract, inspection, multi-module diagnostics, generator, init, validation, configuration/migration, compatibility, dependency, edit, doctor, generation-plan, generate/integration, generation-matrix, and guided-setup/extended-state-management/backend suites) |
 | Version Catalog | **Implemented** | `gradle/libs.versions.toml` centralizes Kotlin, Clikt, Mordant, `kotlin-test`, and `com.gradle.plugin-publish` versions (`ACLI-010`, `ACLI-054`). Settings plugins that cannot resolve catalog aliases stay inline in `settings.gradle.kts` (Foojay resolver and `com.gradleup.nmcp.settings`). resolve catalog aliases |
 | `application` plugin / CLI runtime | **Implemented** | `mainClass.set("wendev.acli.MainKt")`; `run`, `installDist`, `distZip`, and `distTar` tasks available (`ACLI-003`) |
 | Publishing (`ACLI-054`) | **Implemented** | `maven-publish` + `signing` for `acli-core`/`acli-cli`/`acli-gradle-plugin` (POM metadata, sources/javadoc jars, optional in-memory PGP signing), `com.gradle.plugin-publish` 2.2.1 (Portal) and NMCP 1.6.2 (Central aggregation); local `publishToMavenLocal`/`nmcpCheckAggregationFiles` dry-run and secret-gated release publish job |
@@ -109,7 +109,7 @@ Gradle's base/Kotlin JVM lifecycle tasks are available, including `build`, `asse
 | Command | What it does today |
 | --- | --- |
 | `gradlew.bat build --console=plain` (or `./gradlew build --console=plain`) | Compiles, assembles, and runs `check`, including `test`. Verified with the catalog on 2026-12-22: `BUILD SUCCESSFUL`. |
-| `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. Verified on 2026-12-27: 275 tests, 0 failures (`build/test-results/test/`). |
+| `gradlew.bat test --console=plain` (or `./gradlew test --console=plain`) | Runs the test task. Verified on 2026-12-30: 284 tests, 0 failures (`build/test-results/test/`). |
 | `gradlew.bat run --console=plain` (or `./gradlew run --console=plain`) | Compiles and runs `wendev.acli.MainKt` (`AcliCommand`). Verified: succeeded. |
 | `gradlew.bat installDist --console=plain` (or `./gradlew installDist --console=plain`) | Builds the runnable distribution under `build/install/acli/` (includes `LICENSE`/`NOTICE`). Verified: succeeded. The generated Windows launcher requires a Java 21 runtime. |
 | `gradlew.bat releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain` (or `./gradlew releaseArtifacts "-PreleaseVersion=1.0.0" --console=plain`) | Builds `acli-1.0.0.zip`, `acli-1.0.0.tar`, and `SHA256SUMS` under `build/distributions/`. Use `clean releaseArtifacts` for a clean release build; omit `-PreleaseVersion` for development snapshot artifacts. Verified on 2026-12-24: reproducible across two clean builds (identical `SHA256SUMS`); invalid versions fail configuration clearly. |
@@ -135,7 +135,7 @@ Implemented today:
 - Version Catalog centralizing all dependency/plugin versions (`ACLI-010`).
 - Reproducible release archives (`preserveFileTimestamps = false`, `reproducibleFileOrder = true`) plus `SHA256SUMS` via `releaseArtifacts`/`releaseChecksums`; two clean `1.0.0` builds produced identical hashes on Windows/JDK 21 (`ACLI-037`).
 - Licensed distributions (Apache-2.0 `LICENSE`/`NOTICE` included) and tag-driven `.github/workflows/release.yml` publishing verified artifacts.
-- Build verified through the wrapper on Windows (2026-12-27): `BUILD SUCCESSFUL`; 275 tests passed.
+- Build verified through the wrapper on Windows (2026-12-30): `BUILD SUCCESSFUL`; 284 tests passed.
 - CI running the wrapper build, tests, CLI automation smoke, and Linux release-artifact smoke on Java 21 (`ACLI-011`, `ACLI-036`, `ACLI-037`; first green run https://github.com/WenDEVLIFE/acli/actions/runs/51085100347).
 
 Planned:
