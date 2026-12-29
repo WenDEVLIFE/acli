@@ -19,13 +19,18 @@
 
 ---
 
-ACLI is a cross-platform command-line tool and Gradle plugin for creating, configuring, inspecting, validating, generating, and maintaining native Android projects. It keeps project setup, diagnostics, dependency management, code generation, and schema migrations inside one predictable, scriptable workflow — without depending on the Android Gradle Plugin or Android SDK at runtime.
+**ACLI** is a cross-platform command-line tool and Gradle plugin for creating, configuring, inspecting, validating, generating, and maintaining native Android projects. Everything lives in one predictable, scriptable workflow — with **no dependency on the Android Gradle Plugin or Android SDK at runtime**.
+
+- **One workflow, end to end** — `create`, `init`, `inspect`, `validate`, `doctor`, `deps`, `setup`, `generate`, and `migrate` all speak the same config and automation contract.
+- **Scriptable by default** — deterministic output, `--json` on every command, and normalized exit codes (`0`/`1`/`2`/`3`/`4`).
+- **Safe by construction** — conflict detection, `--dry-run` previews, atomic writes, and rollback when validation fails.
+- **Static inspection** — reads project files without executing untrusted build scripts.
 
 > **Project status:** **Complete** — all planned Phases 1–10 (`ACLI-001`–`ACLI-054`) are implemented and verified. Latest release: [**v1.2.1**](https://github.com/WenDEVLIFE/acli/releases/tag/v1.2.1) (first public release: [v1.0.0](https://github.com/WenDEVLIFE/acli/releases/tag/v1.0.0)). Maven Central artifacts are published for `v1.2.1`; Gradle Plugin Portal approval is pending.
 
 ## Quick start
 
-### Install from release archive (Java 21 required)
+### 1. Install from the release archive (Java 21 required)
 
 Download `acli-1.2.1.zip` (or `.tar`) and `SHA256SUMS` from the [v1.2.1 release](https://github.com/WenDEVLIFE/acli/releases/tag/v1.2.1), verify checksums, extract, and run the launcher:
 
@@ -39,7 +44,7 @@ acli-1.2.1/bin/acli --version
 acli-1.2.1\bin\acli.bat --version
 ```
 
-### Build from source
+### 2. Build from source
 
 Use the Gradle Wrapper (never a global `gradle` install). Targets JVM toolchain 21; the Foojay resolver can provision it automatically.
 
@@ -54,7 +59,9 @@ cd acli
 gradlew.bat build --console=plain
 ```
 
-### Common commands
+When running from source, replace `acli ...` in the table below with `./gradlew run --args="..." --console=plain` (or `gradlew.bat` on Windows).
+
+### 3. Try it
 
 | Goal | Command |
 | --- | --- |
@@ -72,8 +79,6 @@ gradlew.bat build --console=plain
 | Add an integration (dry-run) | `acli generate integration room --path path/to/project --dry-run` |
 | List / preview `acli.yaml` migrations | `acli migrate --list` · `acli migrate path/to/project --dry-run` |
 | Machine-readable output (any command) | `acli <command> --json` |
-
-When running from source, replace `acli ...` with `./gradlew run --args="..." --console=plain` (or `gradlew.bat` on Windows).
 
 ## Capabilities
 
@@ -116,7 +121,7 @@ See [docs/specifications/gradle-plugin.md](docs/specifications/gradle-plugin.md)
 | Terminal output | Mordant `3.1.1` ([ADR-001](docs/decisions/ADR-001-cli-technology.md)) | **Implemented** |
 | Configuration parsing | Dependency-free strict YAML-subset loader for schema versions 1–4 ([ADR-004](docs/decisions/ADR-004-configuration-parsing.md)) | **Implemented** |
 | Code generation | Deterministic string-builder templates (`KotlinPoet 2.5.0` / `Mustache 0.9.14` approved in [ADR-003](docs/decisions/ADR-003-code-generation.md), not yet added) | **Implemented** |
-| Testing | JUnit 5 / Kotlin Test (`284` automated tests across `39` suites, `0` failures) | **Implemented** |
+| Testing | JUnit 5 / Kotlin Test (`284` automated tests across `40` suites, `0` failures) | **Implemented** |
 | License | Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)) | **Implemented** |
 
 ## Project structure
